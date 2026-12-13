@@ -1,0 +1,57 @@
+# DurabilityModifier configuration
+#
+# All values apply to armor pieces in the four armor slots only. Elytra and
+# shields are skipped by default (see skip-elytra / skip-shields).
+#
+# Vanilla fires PlayerItemDamageEvent once per armor piece, so a single hit can
+# produce up to four events. Every piece is handled independently; there is no
+# per-hit total to clamp across pieces.
+
+# Maximum durability damage one armor piece may take from a single event.
+# Applied before the multipliers, and re-applied afterwards as a hard ceiling
+# so multipliers and the floor cannot exceed it. -1 disables this cap (other
+# negative values also disable it); 0 prevents wear. The smallest enabled cap
+# across this setting, matching rules, and the item's PDC tag wins.
+max-loss-per-hit: 1
+
+# Global multiplier applied after the cap. 0.5 halves incoming wear.
+multiplier: 0.5
+
+# Minimum result (in durability points) after all multipliers, before
+# probabilistic rounding. 0.0 means "no floor". A floor of e.g. 0.25 keeps the
+# probabilistic rounding from turning everything into 0, unless a cap is lower.
+floor: 0.0
+
+# Chance (0.0 - 1.0) that an event's durability loss is skipped entirely
+# (damage set to 0). Evaluated per armor piece, before the compute order.
+skip-chance: 0.0
+
+# Skip elytra even though it occupies the chest armor slot.
+skip-elytra: true
+
+# Explicit shield skip; shields are never eligible even when this is false.
+skip-shields: true
+
+# Config rules let you target items whose PDC tag was lost or never set, e.g.
+# custom armor from CrazyEnchantments or CustomCrafting. A rule matches when
+# every field it specifies matches the item; multipliers of all matching rules
+# multiply together.
+#
+# Available fields per rule (all optional except multiplier):
+#   material           Bukkit material name, e.g. DIAMOND_CHESTPLATE
+#   lore-contains      substring that must appear in any lore line
+#   name-contains      substring that must appear in the display name
+#   custom-model-data  exact custom model data value
+#   multiplier         required, multiplied into the item multiplier
+#   max-loss           optional per-item cap; -1 (or any negative) disables
+#                      this rule's cap, 0 prevents wear; smallest enabled wins
+rules: []
+# Example:
+# rules:
+#   - material: NETHERITE_CHESTPLATE
+#     multiplier: 0.75
+#   - lore-contains: "Guardian Set"
+#     multiplier: 0.25
+#   - custom-model-data: 1042
+#     multiplier: 1.0
+#     max-loss: 0  # No wear, even with a positive floor.

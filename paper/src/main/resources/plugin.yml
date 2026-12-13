@@ -1,0 +1,106 @@
+name: '${name}'
+main: 'com.badbones69.crazyenchantments.paper.CrazyEnchantments'
+
+authors:
+  - ryderbelserion
+  - BadBones69
+  - TDL
+
+version: '${version}'
+api-version: '${minecraft}'
+description: '${description}'
+
+website: '${website}'
+
+provides: [CrazyEnchantments, GearSets, DurabilityModifier]
+
+softdepend:
+  - WorldGuard
+  - WorldEdit
+  - PlotSquared
+  - SuperiorSkyBlock
+  - GriefPrevention
+  - Towny
+  - Factions
+  - FactionsUUID
+  - Lands
+  - StackMob
+  - WildStacker
+  - Vault
+  - Oraxen
+  - mcMMO
+  - YardWatch
+  - EconomyShopGUI
+  - EconomyShopGUI-Premium
+
+commands:
+  durabilitymodifier:
+    description: DurabilityModifier admin commands.
+    usage: /durabilitymodifier <reload|debug|tag <multiplier> [max_loss]>
+    permission: durabilitymodifier.admin
+
+permissions:
+  crazyenchantments.blacksmith.others:
+    default: op
+
+  crazyenchantments.gkitz:
+    default: true
+
+  crazyenchantments.player.*:
+    default: false
+    children:
+      crazyenchantments.tinker: true
+      crazyenchantments.blacksmith: true
+      crazyenchantments.gkitz: true
+      crazyenchantments.gui: true
+      crazyenchantments.limit: true
+      crazyenchantments.info: true
+
+  crazyenchantments.admin.*:
+    default: false
+    children:
+      crazyenchantments.blacksmith.others: true
+      crazyenchantments.bypass.limit: true
+      crazyenchantments.bypass.aura: true
+      crazyenchantments.bypass.wings: true
+      crazyenchantments.bypass.gkitz: true
+      crazyenchantments.bypass.protectioncrystal: true
+      crazyenchantments.admin: true
+
+  crazyenchantments.admin:
+    default: false
+
+  crazyenchantments.bypass.limit:
+    default: false
+
+  crazyenchantments.bypass.aura:
+    default: false
+
+  crazyenchantments.bypass.wings:
+    default: false
+
+  crazyenchantments.bypass.gkitz:
+    default: false
+
+  crazyenchantments.bypass.protectioncrystal:
+    default: false
+
+  crazyenchantments.gkitz.give:
+    default: op
+
+  crazyenchantments.reset:
+    default: op
+
+  crazyenchantments.access:
+    default: op
+
+  crazyenchantments.procnotify:
+    default: true
+
+  durabilitymodifier.admin:
+    description: Allows reloading, debugging and tagging items.
+    default: op
+
+  gearsets.admin:
+    description: Allows use of /gearsets give, list, reload and debug.
+    default: op

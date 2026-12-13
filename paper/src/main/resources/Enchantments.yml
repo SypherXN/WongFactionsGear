@@ -1,0 +1,4401 @@
+# Enchantment Types:
+# - Armor ~ All armor
+# - Helmet
+# - Boots
+# - Bow
+# - Axe
+# - Sword
+# - PickAxe
+# - Hoe
+# - Tool ~ Axes, Pickaxes, and Shovels
+# - All ~ All items listed here
+##########
+# Chance System
+#
+# Chance-System:
+#   Base: # Starting chance.
+#   Increase: # The amount it goes up each level.
+##########
+# Rarity (optional)
+#
+#   A block whose Categories holds exactly one value may pin its tier with
+#   Rarity. Multi-category books omit it and keep their existing pools.
+#   Allowed: Simple, Unique, Elite, Ultimate, Legendary.
+#
+# Rarity-Format (root key, not under Enchantments)
+#
+#   1 - legacy names: Common, Rare, Legendary, Ultimate, Mythical. The legacy
+#       Legendary is the third tier and resolves to Elite. Absent means 1.
+#   2 - Cosmic names, taken literally: Legendary is the top tier.
+#
+#   The same format governs this file's Categories entries and config.yml's
+#   Categories sections, so rename both before setting 2. A name the chosen
+#   format does not know is warned about and ignored; nothing is remapped in
+#   silence.
+#
+# Tuning (optional)
+#
+#   Per-enchant effect numbers, the same names and values the fork used to
+#   keep in config.yml's CosmicEnchants section.
+##########
+Rarity-Format: 2
+Enchantments:
+  #Do not change this line.
+  Glowing: #Do not change these lines. If so you will get errors in the console.
+    #Whether an enchantment is active
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    #The in-game name of the enchantment.
+    Name: '&7Glowing'
+    #Max lvl the enchantment goes up to.
+    MaxPower: 1
+    #The type of items that can be enchanted with the enchantment.
+    Enchantment-Type: 'Helmet'
+    #Info for the enchantment
+    Info:
+      #Name of the item in the info GUI.
+      Name: '&e&lGlowing &7(&bI&7)'
+      #The description of what it does.
+      Description:
+        - '&7Night Vision while worn.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHelmets'
+    #All the categories the Enchantment can be found in
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+    # List of cEnchants that can't be added to the item if this one is on it.
+    Conflicts: []
+  #Do not change this line.
+  Obsidianshield:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Obsidianshield'
+    MaxPower: 1
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lObsidianshield &7(&bI&7)'
+      Description:
+        - '&7Gives fire resistance'
+        - '&7when you put it on.'
+        - '&7Stacking: One piece is enough; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Piercing:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Piercing'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lPiercing &7(&bI-&bIII&7)'
+      Description:
+        - '&7Has a chance to deal'
+        - '&7double damage to your enemy.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Overload:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Overload'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lOverload &7(&bI-&bV&7)'
+      Description:
+        - '&7+2 max hearts per level'
+        - '&7while worn.'
+        - '&7Stacking: Strongest worn Health Boost wins; extra hearts do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Self Destruct:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Self Destruct'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lSelf Destruct &7(&bI-&bV&7)'
+      Description:
+        - '&7When a player kills you in'
+        - '&7a combat area, your death'
+        - '&7blast damages and knocks'
+        - '&7back enemies and destroys'
+        - '&7unprotected drops.'
+        - '&7Stacking: Each worn piece triggers a separate blast.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Springs:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Springs'
+    MaxPower: 5
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lSprings &7(&bI-&bV&7)'
+      Description:
+        - '&7Jump Boost equal to the'
+        - '&7level while worn.'
+        - '&7Stacking: Boots only; the strongest worn Jump Boost wins.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Gears:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Gears'
+    MaxPower: 3
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lGears &7(&bI-&bIII&7)'
+      Description:
+        - '&7Speed equal to the level'
+        - '&7while worn.'
+        - '&7Stacking: Boots only; worn Speed effects do not add together.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Hulk:
+    Tuning:
+      Duration-Ticks: -1 # Infinite while worn.
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Hulk'
+    MaxPower: 2
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lHulk &7(&bI-&bII&7)'
+      Description:
+        - '&7Strength, Resistance and'
+        - '&7Slowness equal to the'
+        - '&7level while worn.'
+        - '&7Stacking: Highest worn copy counts; levels do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Aquatic:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Aquatic'
+    MaxPower: 1
+    Enchantment-Type: 'Helmet'
+    Info:
+      Name: '&e&lAquatic &7(&bI&7)'
+      Description:
+        - '&7Gives you water breathing'
+        - '&7when you put it on.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHelmets'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Ninja:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Ninja'
+    MaxPower: 2
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lNinja &7(&bI-&bII&7)'
+      Description:
+        - '&7Speed by level and +2 max'
+        - '&7hearts per level while worn.'
+        - '&7Stacking: Strongest worn Health Boost wins; extra hearts do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Vampire:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Cosmic's Vampire heals up to 3 HP a few seconds after a strike (III = 3 HP).
+      # FORK Chance stays the existing 5% + 5% per level. HP healed at levels I-III, never above 3.
+      Heal: [1.0, 2.0, 3.0]
+      # FORK Seconds between the strike and the heal. One heal may be pending per wielder, and a death cancels it.
+      Delay-Seconds: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Vampire'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lVampire &7(&bI-&bIII&7)'
+      Description:
+        - '&7A strike has a chance to heal you'
+        - '&c1 HP&7 per level after &c3 seconds&7.'
+        - '&7By default, only one heal can be pending.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Lifesteal:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Lifesteal'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lLifesteal &7(&bI-&bV&7)'
+      Description:
+        - '&7A hit has a chance to heal you'
+        - '&c1 HP&7 per level. It deals no extra'
+        - '&7damage to your enemy.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Healing:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Healing'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lHealing &7(&bI-&bIII&7)'
+      Description:
+        - '&7Arrow hits restore health to allies.'
+        - '&7Higher levels heal more; the arrow'
+        - '&7can still deal damage.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Boom:
+    Tuning:
+      Radius: 3.0
+      Damage-HP: 5.0
+      Knockback-Strength: 1.0
+      Knockback-Upward: 0.5
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Boom'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 20
+      Increase: 10
+    Info:
+      Name: '&e&lBoom &7(&bI-&bIII&7)'
+      Description:
+        - '&7Arrow impacts can damage and knock'
+        - '&7back nearby enemies and clear drops.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Venom:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Venom'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lVenom &7(&bI-&bV&7)'
+      Description:
+        - '&7Arrow hits can deal bonus damage and'
+        - '&7briefly poison enemies.'
+        - '&7Higher levels hit harder and poison more.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Ice Aspect:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Ice Aspect'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lIce Aspect &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance to slow your'
+        - '&7enemy with &cSlowness II-IV&7 for'
+        - '&c3 seconds&7 by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Blind:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Blind'
+    MaxPower: 2
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 1
+    Info:
+      Name: '&e&lBlind &7(&bI-&bII&7)'
+      Description:
+        - '&7Hits have a chance to blind your'
+        - '&7enemy for &c3 seconds&7.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Poison:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Poison'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lPoison &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance to poison your'
+        - '&7enemy with &cPoison II-IV&7 for &c5 seconds&7.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Anti Gravity:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Anti Gravity'
+    MaxPower: 3
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lAnti Gravity &7(&bI-&bIII&7)'
+      Description:
+        - '&7Grants Jump Boost III, IV, or V'
+        - '&7while worn, depending on rank.'
+        - '&7Stacking: Boots only; the strongest worn Jump Boost wins.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Fast Turn:
+    Tuning:
+      Bonus-Damage-Divisor: 3.0 # Final damage is original + original / divisor.
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Fast Turn'
+    MaxPower: 2
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lFast Turn &7(&bI-&bII&7)'
+      Description:
+        - '&7Hits have a chance to deal extra'
+        - '&7damage: by default, an extra third'
+        - '&7of the hit.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Featherweight:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Featherweight'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lFeatherweight &7(&bI-&bIII&7)'
+      Description:
+        - '&7Your hits can grant you &cHaste&7 for'
+        - '&c5 seconds&7. Higher levels grant'
+        - '&7stronger Haste.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Blessed:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Blessed'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lBlessed &7(&bI-&bIII&7)'
+      Description:
+        - '&7Your hits can clear Blindness, Nausea,'
+        - '&7Hunger, Poison, Slowness, Mining Fatigue,'
+        - '&7Weakness and Wither, but not Bleed.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  # Template for a new enchantment block: Enabled, Sound, Name, MaxPower,
+  # Enchantment-Type, Chance-System (Base/Increase), Info (Name/Description),
+  # and Categories. Keep the key and Name unique (see RegistryCollisionTest).
+  Bleed:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Seconds between Bleed damage ticks. 1.0 = one tick per second.
+      Cadence-Seconds: 1.0
+      # FORK HP per stack each tick. Damage goes through normal damage, so armor applies.
+      Damage-Per-Stack-Per-Tick: 0.5
+      # FORK Maximum stacks a victim can carry.
+      Stack-Cap: 5
+      # FORK Seconds a stack refresh lasts.
+      Duration-Seconds: 5.0
+      # FORK Movement-speed percentage points removed per stack.
+      Slow-Per-Stack-PP: 5.0
+      # FORK Maximum movement-speed percentage points Bleed may remove.
+      Slow-Cap-PP: 60.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Bleed'
+    MaxPower: 6
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 8
+      Increase: 2
+    Info:
+      Name: '&e&lBleed &7(&bI-&bVI&7)'
+      Description:
+        - '&7Hits stack bleeding up to &c5 stacks&7 by'
+        - '&7default. Each deals &c0.5 HP/s&7 before'
+        - '&7armor and slows &c5%&7. Stacks refresh'
+        - '&7and fade after &c5 seconds&7 without a hit.'
+        - '&7Stacking: Main hand only; hits can build Bleed stacks up to its cap.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Elite'
+      - 'Legendary'
+  #Do not change this line.
+  Deep Wounds:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Always-on (no chance system). Only the wielder's own main-hand weapon counts.
+      # DOC The normal Bleed roll is unchanged; a failed roll makes one extra roll at
+      # DOC boostedChance - baseChance, where boostedChance is capped at 100%.
+      # FORK Bleed-chance multiplier at levels I-III: 8% becomes 10/12/14%.
+      Factors: [1.25, 1.50, 1.75]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Deep Wounds'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lDeep Wounds &7(&bI-&bIII&7)'
+      Description:
+        - '&7While this axe is in your main hand,'
+        - '&7your Bleed chance is multiplied by'
+        - '&c1.25&7 (&c1.5&7, &c1.75&7) by level.'
+        - '&7Stacking: Needs Bleed on the same weapon; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Devour:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK Relative bonus damage (%) against a bleeding target, per level.
+      Level-I: 5.0
+      Level-II: 10.0
+      Level-III: 15.0
+      Level-IV: 20.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Devour'
+    MaxPower: 4
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lDevour &7(&bI-&bIV&7)'
+      Description:
+        - '&7Your hits deal extra damage to a'
+        - '&7bleeding enemy: &c+5%&7 to &c+20%&7 by level.'
+        - '&7Always active while the target bleeds.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Pummel:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). A proc slows the victim and every enemy around it; allies and the wielder are skipped.
+      # FORK Block radius around the victim (the victim is always included).
+      Radius: 3.0
+      # FORK Slowness amplifier (1 = Slowness II).
+      Slowness-Amplifier: 1
+      # FORK Slowness seconds at levels I, II, III. A level past the list uses the last entry.
+      Duration-Seconds: [3.0, 4.0, 5.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Pummel'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 8
+      Increase: 4
+    Info:
+      Name: '&e&lPummel &7(&bI-&bIII&7)'
+      Description:
+        - '&7On a proc, slows your target and up to'
+        - '&731 other enemies within &c3 blocks&7 with'
+        - '&cSlowness II&7 for &c3-5 seconds&7 by level.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Cleave:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). A proc splashes part of the primary hit's final damage to nearby enemies.
+      # DOC Splash damage is attributed to the wielder, respects protections and never triggers any enchant (no chaining).
+      # FORK Share of the primary hit's final damage dealt to each splash target (0.35 = 35%).
+      Splash-Share: 0.35
+      # FORK Most other enemies one proc may hit; the nearest are picked first. The primary victim is never hit again.
+      Max-Targets: 4
+      # FORK Splash radius is Base-Radius + Radius-Per-Level x level (1.5 at I up to 4.5 at VII).
+      Base-Radius: 1.0
+      # FORK Blocks added to the splash radius per level.
+      Radius-Per-Level: 0.5
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Cleave'
+    MaxPower: 7
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 12
+      Increase: 2
+    Info:
+      Name: '&e&lCleave &7(&bI-&bVII&7)'
+      Description:
+        - '&7On a proc, splashes &c35%&7 of the hit to'
+        - '&7up to &c4&7 other enemies near your target'
+        - '&7by default. Range grows with level and'
+        - '&7splash damage never chains.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Arrow Break:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Arrow Break'
+    MaxPower: 6
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lArrow Break &7(&bI-&bVI&7)'
+      Description:
+        - '&7While held in your main hand, has'
+        - '&7a chance to break an arrow that'
+        - '&7hits you: no damage, arrow removed.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Blacksmith:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). Only against a player victim. A proc cuts the hit and repairs the attacker's
+      # DOC most damaged worn armor piece (largest missing durability; nothing is repaired when no piece is damaged).
+      # FORK Multiplier on the hit's damage (0.5 = half damage).
+      Damage-Multiplier: 0.5
+      # FORK Durability points repaired (points, not pieces) at levels I-V.
+      Repair-Points: [1, 1, 1, 2, 2]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Blacksmith'
+    MaxPower: 5
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 6
+      Increase: 3
+    Info:
+      Name: '&e&lBlacksmith &7(&bI-&bV&7)'
+      Description:
+        - '&7On a proc against a player, the hit'
+        - '&7deals &c50%&7 damage by default and repairs'
+        - '&7your most damaged worn armor piece by'
+        - '&c1&7 (&c2&7 at IV and V) durability.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Anti Gank:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only. Counts distinct players who damaged the wielder recently,
+      # DOC excluding the current victim. The bonus needs more than (6 - level) of them (2 at IV, so 3 attackers give the first bonus).
+      # FORK Seconds an attacker stays counted after hitting the wielder.
+      Window-Seconds: 5.0
+      # FORK Extra damage fraction per attacker over the threshold (0.10 = +10% each).
+      Bonus-Per-Extra-Attacker: 0.10
+      # FORK Hard cap on the multiplier (1.5 = +50%).
+      Cap: 1.5
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Anti Gank'
+    MaxPower: 4
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lAnti Gank &7(&bI-&bIV&7)'
+      Description:
+        - '&7When more than &c6&7 minus level enemies'
+        - '&7(&c3&7 at IV) hit you within &c5 seconds&7,'
+        - '&7your melee hits deal &c10%&7 more damage'
+        - '&7per extra enemy, up to &c50%&7 by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Barbarian:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only. Applies when the target's main hand is an axe.
+      # FORK Relative bonus percentage points per level (5/10/15/20% at I-IV).
+      Bonus-Per-Level-PP: 5.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Barbarian'
+    MaxPower: 4
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lBarbarian &7(&bI-&bIV&7)'
+      Description:
+        - '&7Deal &c5%&7 more damage per level to'
+        - '&7enemies holding an axe in their'
+        - '&7main hand.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Insanity:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only. Applies when the target's main hand is a sword.
+      # FORK Relative bonus percentage points per level (2.5% at I up to 20% at VIII).
+      Bonus-Per-Level-PP: 2.5
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Insanity'
+    MaxPower: 8
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lInsanity &7(&bI-&bVIII&7)'
+      Description:
+        - '&7Deal &c2.5%&7 more damage per level to'
+        - '&7enemies holding a sword in their'
+        - '&7main hand.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Rogue:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Always-on (no chance system, no souls or currency). Direct melee only. Behind = the horizontal angle between
+      # DOC the victim's facing and the victim-to-attacker vector is at least Rear-Angle-Degrees.
+      # FORK Damage multiplier at levels I, II, III. A level past the list uses the last entry.
+      Rear-Multipliers: [1.10, 1.15, 1.20]
+      # FORK Minimum angle in degrees for a hit to count as from behind (135 = a 90-degree rear cone).
+      Rear-Angle-Degrees: 135.0
+      # FORK Seconds before the same attacker can earn the bonus again.
+      Cooldown-Seconds: 2.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Rogue'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lRogue &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits from behind your target deal'
+        - '&c10%&7 (&c15%&7, &c20%&7) more damage by'
+        - '&7default, at most once every &c2 seconds&7.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Blood Lust:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK HP healed per successful proc.
+      Heal: 0.5
+      # FORK Seconds between heals for one wearer.
+      Cooldown-Seconds: 1.0
+      # FORK Block radius on each axis. 3 gives the 7x7x7 footprint.
+      Radius: 3
+      # FORK Scales the chance declared in Enchantments.yml (Base 5, +3 per level).
+      Chance-Multiplier: 1.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Blood Lust'
+    MaxPower: 6
+    Enchantment-Type: 'Chestplate'
+    Chance-System:
+      Base: 5
+      Increase: 3
+    Info:
+      Name: '&e&lBlood Lust &7(&bI-&bVI&7)'
+      Description:
+        - '&7Your landed hits and Bleed'
+        - '&7ticks on nearby enemies can'
+        - '&7heal you 0.5 HP, at most'
+        - '&7once per second, within'
+        - '&73 blocks per axis.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplate'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Ravenous:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Ravenous'
+    MaxPower: 5
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lRavenous &7(&bI-&bV&7)'
+      Description:
+        - '&7Your hits while not full restore'
+        - '&c2 hunger&7 per level, up to a full'
+        - '&7bar. It never lowers your hunger.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Confusion:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Confusion'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lConfusion &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance to give your enemy'
+        - '&7Nausea for &c9 seconds&7 plus &c1 second&7'
+        - '&7per level by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Berserk:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Berserk'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 1
+    Info:
+      Name: '&e&lBerserk &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance to grant you'
+        - '&cStrength&7 and Mining Fatigue at'
+        - '&7the same level, I-III, for &c5s&7 plus'
+        - '&c1s&7 per level.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Cursed:
+    Tuning:
+      Base-Duration-Seconds: 9 # Adds one second per enchantment level.
+      Amplifier: 1
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Cursed'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lCursed &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance to give your enemy'
+        - '&7Mining Fatigue II for &c9 seconds&7 plus'
+        - '&c1 second&7 per level by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Rekt:
+    Tuning:
+      Damage-Multiplier: 2.0
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Rekt'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 5
+      Increase: 1
+    Info:
+      Name: '&e&lRekt &7(&bI-&bIII&7)'
+      Description:
+        - '&7Has a chance to'
+        - '&7deal double the damage.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Legendary'
+  Tree Feller:
+    Tuning:
+      Horizontal-Radius: 5
+      Log-Limit-Per-Level: 5
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Tree Feller'
+    MaxPower: 5
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 5
+      Increase: 1
+    Info:
+      Name: '&e&lTree Feller &7(&bI-&bV&7)'
+      Description:
+        - '&7Breaking a log can fell logs linked'
+        - '&7by logs or leaves. Higher levels cut'
+        - '&7more: up to &c5 extra logs per level + 1&7'
+        - '&7by default, within a limited reach.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Enlightened:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Enlightened'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lEnlightened &7(&bI-&bV&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7heal you 1 HP per level'
+        - '&7before damage.'
+        - '&7Stacking: Each piece can heal separately.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Frozen:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Frozen'
+    MaxPower: 2
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lFrozen &7(&bI-&bII&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7give the attacker Slowness'
+        - '&7III, or IV at level II,'
+        - '&7for 3 seconds.'
+        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Molten:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Molten'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 1
+    Info:
+      Name: '&e&lMolten &7(&bI-&bV&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7ignite the attacker for'
+        - '&72 seconds per level.'
+        - '&7Stacking: The latest proc sets burn time; burns do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Poisoned:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Poisoned'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lPoisoned &7(&bI-&bIV&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7poison the attacker for'
+        - '&73 seconds. Poison II at I,'
+        - '&7stronger with level.'
+        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Diminish:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Diminish'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lDiminish &7(&bI-&bV&7)'
+      Description:
+        - '&7Each worn piece can halve'
+        - '&7a direct enemy hit before'
+        - '&7armor.'
+        - '&7Stacking: Each successful piece applies another reduction.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Nursery:
+    Tuning:
+      Heal-HP: 1.0
+      Interval-Ticks: 20
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Nursery'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lNursery &7(&bI-&bV&7)'
+      Description:
+        - '&7Crossing into another block'
+        - '&7horizontally can heal you.'
+        - '&7Default: 1 HP, at most'
+        - '&7once per second.'
+        - '&7Stacking: Pieces share one cooldown; only one proc at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Auto Smelt:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Auto Smelt'
+    MaxPower: 5
+    Enchantment-Type: 'PickAxe'
+    Chance-System:
+      Base: 25
+      Increase: 25
+    Info:
+      Name: '&e&lAuto Smelt &7(&bI-&bV&7)'
+      Description:
+        - '&7Mining ore can turn raw metal drops'
+        - '&7into ingots and grant extra drops.'
+        - '&7Higher levels can give more items.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Experience:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Experience'
+    MaxPower: 3
+    Enchantment-Type: 'PickAxe'
+    Chance-System:
+      Base: 25
+      Increase: 25
+    Info:
+      Name: '&e&lExperience &7(&bI-&bIII&7)'
+      Description:
+        - '&7Blocks that drop XP can give extra XP.'
+        - '&7Higher levels give more bonus XP.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Telepathy:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Telepathy'
+    MaxPower: 1
+    Enchantment-Type: 'Tool'
+    Info:
+      Name: '&e&lTelepathy &7(&bI&7)'
+      Description:
+        - '&7Block drops go straight to your inventory.'
+        - '&7Anything that does not fit drops at your feet.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Haste:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Haste'
+    MaxPower: 3
+    Enchantment-Type: 'Tool'
+    Info:
+      Name: '&e&lHaste &7(&bI-&bIII&7)'
+      Description:
+        - '&7Click with this tool in your main hand'
+        - '&7for 5 seconds of Haste. Higher levels'
+        - '&7grant stronger Haste.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Oxygenate:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Oxygenate'
+    MaxPower: 1
+    Enchantment-Type: 'Tool'
+    Info:
+      Name: '&e&lOxygenate &7(&bI&7)'
+      Description:
+        - '&7Click with this tool in your main hand'
+        - '&7for 5 seconds of Water Breathing.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Magnet:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # FORK Block radius the pull reaches from the holder.
+      Radius: 5.0
+      # FORK Ticks between pulls (20 = once per second).
+      Interval-Ticks: 20
+      # FORK Velocity the pulled orb or drop receives toward the holder.
+      Pull-Strength: 0.4
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Magnet'
+    MaxPower: 1
+    Enchantment-Type: 'Tool'
+    Info:
+      Name: '&e&lMagnet &7(&bI&7)'
+      Description:
+        - '&7While this tool is in your main hand,'
+        - '&7nearby dropped items and XP orbs'
+        - '&7are pulled toward you once per second.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Snare:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Snare'
+    MaxPower: 1
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 25
+      Increase: 10
+    Info:
+      Name: '&e&lSnare &7(&bI&7)'
+      Description:
+        - '&7Arrow hits can inflict Slowness II'
+        - '&7for 5 seconds.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Lightning:
+    Enabled: true
+    Tuning:
+      # FORK Radius of the impact burst, in blocks.
+      Radius: 2.0
+      # FORK Damage dealt to each nearby enemy; the arrow's own target is skipped.
+      Damage-HP: 5.0
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Lightning'
+    MaxPower: 1
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 25
+      Increase: 10
+    Info:
+      Name: '&e&lLightning &7(&bI&7)'
+      Description:
+        - '&7Arrow impacts can call down lightning'
+        - '&7that damages nearby enemies, but not'
+        - '&7the enemy hit directly by the arrow.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Decapitation:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Decapitation'
+    MaxPower: 5
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 10
+    Info:
+      Name: '&e&lDecapitation &7(&bI-&bV&7)'
+      Description:
+        - '&7Kills credited to you can drop'
+        - '&7a player or eligible mob head'
+        - '&7while this axe is held.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Execute:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Cosmic's Execute adds damage against a low-HP target (max VII). Its own threshold, not the
+      # DOC Heroic version's under-6-HP rule. Always-on (no chance system), direct melee only.
+      # FORK Target health at or below this percent of its max health counts as low.
+      Threshold-PP: 30.0
+      # FORK Percentage points of extra damage per level against a low target (21 at VII).
+      Bonus-Per-Level-PP: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Execute'
+    MaxPower: 7
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lExecute &7(&bI-&bVII&7)'
+      Description:
+        - '&7Deals &c3%&7 more damage per level'
+        - '&7to an enemy at or below 30% health.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Headless:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Headless'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 10
+      Increase: 10
+    Info:
+      Name: '&e&lHeadless &7(&bI-&bV&7)'
+      Description:
+        - '&7Kills credited to you can drop'
+        - '&7a player or eligible mob head'
+        - '&7while this sword is held.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Inquisitive:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Inquisitive'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 50
+      Increase: 25
+    Info:
+      Name: '&e&lInquisitive &7(&bI-&bV&7)'
+      Description:
+        - '&7Kills can multiply the XP they drop,'
+        - '&7from &c2x&7 at level I up to &c6x&7 at'
+        - '&7level V.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Insomnia:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Insomnia'
+    MaxPower: 1
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lInsomnia &7(&bI&7)'
+      Description:
+        - '&7Hits have a chance to give'
+        - '&7an enemy player Slowness II,'
+        - '&7Mining Fatigue II and'
+        - '&7Nausea for &c3 seconds&7.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Nutrition:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Nutrition'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lNutrition &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits can raise your saturation.'
+        - '&7They do not add hunger points.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Obliterate:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Obliterate'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lObliterate &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits can launch your target up and'
+        - '&7in the direction you face, unless'
+        - '&7Shackle prevents the knockback.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Paralyze:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Paralyze'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lParalyze &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits can flash lightning and give'
+        - '&7your target &cSlowness III&7 and Mining'
+        - '&7Fatigue III for &c3 seconds&7, and damage'
+        - '&7enemies near you.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Skill Swipe:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Skill Swipe'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lSkill Swipe &7(&bI-&bV&7)'
+      Description:
+        - '&7Hits on players can steal up to'
+        - '&c4 XP points&7 plus &c1&7 per enchantment'
+        - '&7level, limited by the target''s XP.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Trap:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Trap'
+    MaxPower: 2
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lTrap &7(&bI-&bII&7)'
+      Description:
+        - '&7Hits have a chance to give your'
+        - '&7enemy &cSlowness III&7 for &c3 seconds&7.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Wither:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Cosmic's Wither is an armor enchant (max V). Chance-based: the existing 10% + 3% per level.
+      # FORK A worn piece that procs when its wearer is hit gives the attacker Wither. The effect is the one
+      # FORK the enchant had on swords: Wither III (amplifier 2) for 2 seconds.
+      Amplifier: 2
+      Duration-Seconds: 2.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Wither'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 3
+    Info:
+      Name: '&e&lWither &7(&bI-&bV&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7give the attacker Wither'
+        - '&7III for 2 seconds by'
+        - '&7default.'
+        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Rage:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Rage'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lRage &7(&bI-&bIII&7)'
+      Description:
+        - '&7Follow-up hits build bonus damage,'
+        - '&7up to a limit. By default, &c+10%&7 per'
+        - '&7level, and it resets after &c2 seconds&7'
+        - '&7without a hit.'
+        - '&7Stacking: Main hand only; builds across hits, not from extra weapons.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Valor:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Cosmic's Valor reduces incoming damage by up to 22.5% at V while a sword is held, and stacks per piece.
+      # DOC Always-on (no chance system).
+      # FORK Percentage points of incoming damage removed per level, per worn piece, only while the wearer holds a
+      # FORK sword. A full set of V pieces is 22.5. Sums with the other armor reductions under the shared cap.
+      Reduction-Per-Level-PP: 1.125
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Valor'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lValor &7(&bI-&bV&7)'
+      Description:
+        - '&7A sword in your main hand'
+        - '&7cuts damage from entity'
+        - '&7hits.'
+        - '&7Default: 1.125% per level'
+        - '&7per worn piece.'
+        - '&7Stacking: Applicable pieces add up to the shared damage reduction cap.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Smoke Bomb:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Smoke Bomb'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lSmoke Bomb &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7give the attacker Blindness'
+        - '&7I and Slowness II for'
+        - '&73 seconds.'
+        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Drunk:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Drunk'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lDrunk &7(&bI-&bIII&7)'
+      Description:
+        - '&7Strength, Mining Fatigue'
+        - '&7and Slowness equal to the'
+        - '&7level while worn.'
+        - '&7Stacking: Highest worn copy counts; levels do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Voodoo:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Voodoo'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lVoodoo &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7give the attacker Weakness'
+        - '&7for 5 seconds. Weakness II'
+        - '&7at I, stronger with level.'
+        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Multi Arrow:
+    Tuning:
+      Extra-Arrows-Per-Level: 1
+      Spread: 0.2
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Multi Arrow'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 25
+      Increase: 10
+    Info:
+      Name: '&e&lMulti Arrow &7(&bI-&bV&7)'
+      Description:
+        - '&7Firing can launch 1 extra arrow per'
+        - '&7level, with a slight spread.'
+        - '&7Stacking: Fired bow only; extra arrows use its enchants separately.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Recover:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Recover'
+    MaxPower: 1
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lRecover &7(&bI&7)'
+      Description:
+        - '&7When a player kills you in'
+        - '&7a combat area, the killer'
+        - '&7gains Absorption III for 8s'
+        - '&7and Regeneration II for 5s.'
+        - '&7Stacking: One piece is enough; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Cactus:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Cactus'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 25
+      Increase: 25
+    Info:
+      Name: '&e&lCactus &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7deal 1 HP per level back'
+        - '&7to the attacker.'
+        - '&7Stacking: Each piece can trigger its own retaliation.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Rocket Escape:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Cosmic's Rocket Escape blasts the wearer upward at low HP (max III). Always-on (no chance system).
+      # FORK Being hit at or below this percent of max health launches the wearer.
+      Trigger-PP: 30.0
+      # FORK Upward velocity at levels I-III.
+      Velocity: [4.5, 5.0, 5.5]
+      # FORK Seconds before the same wearer can launch again, at levels I-III. Starts when a launch is accepted.
+      Cooldown-Seconds: [30.0, 25.0, 20.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Rocket Escape'
+    MaxPower: 3
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lRocket Escape &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct hit at low health'
+        - '&7launches you up before'
+        - '&7damage. Higher levels'
+        - '&7launch higher, cool down'
+        - '&7faster and resist falls.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Ender Shift:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Cosmic's Ender Shift gives speed and a health boost at low HP (max III), on helmet or boots.
+      # DOC Always-on (no chance system).
+      # FORK Health at or below this percent of max health starts the shift.
+      Trigger-PP: 35.0
+      # FORK Health above this percent of max health ends the shift. Must not be below Trigger-PP.
+      Clear-PP: 40.0
+      # FORK Speed amplifier at levels I-III (0 = Speed I, 1 = Speed II).
+      Speed-Amplifier: [0, 0, 1]
+      # FORK Health Boost amplifier (0 = Health Boost I, +4 max HP).
+      Health-Boost-Amplifier: 0
+      # FORK Seconds each effect lasts; refreshed every second while the wearer stays low.
+      Effect-Seconds: 5.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Ender Shift'
+    MaxPower: 3
+    Enchantment-Type: 'Helmet-and-Boots'
+    Info:
+      Name: '&e&lEnder Shift &7(&bI-&bIII&7)'
+      Description:
+        - '&7At low health you gain max'
+        - '&7hearts and Speed. The'
+        - '&7highest worn level counts'
+        - '&7and it ends once you'
+        - '&7recover.'
+        - '&7Stacking: Highest level across helmet and boots; no added boost.'
+        - ''
+        - '&6Enchantable Items: &aHelmets, Boots'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Protection:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Protection'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lProtection &7(&bI-&bV&7)'
+      Description:
+        - '&7Moving can give you and'
+        - '&7nearby allies Regeneration I'
+        - '&7for 3s. Range: 4 blocks plus'
+        - '&7level, at most once per'
+        - '&7second.'
+        - '&7Stacking: Pieces share one cooldown; only one proc at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Hell Forged:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Hell Forged'
+    MaxPower: 4
+    Enchantment-Type: 'Damaged-Items'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lHell Forged &7(&bI-&bIV&7)'
+      Description:
+        - '&7Moving can repair an'
+        - '&7enchanted held or worn'
+        - '&7item, 1 durability per level,'
+        - '&7at most once per second.'
+        - '&7Stacking: Held and worn items share one repair cooldown.'
+        - ''
+        - '&6Enchantable Items: &aArmor, Swords, Bows, Axes, Pickaxes, and Shovels'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Commander:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Commander'
+    MaxPower: 5
+    Enchantment-Type: 'Helmet'
+    Info:
+      Name: '&e&lCommander &7(&bI-&bV&7)'
+      Description:
+        - '&7Moving can give you and'
+        - '&7nearby allies Haste II for 3s.'
+        - '&7Range: 4 blocks plus'
+        - '&7level, at most once per'
+        - '&7second.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHelmets'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Stormcaller:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Stormcaller'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lStormcaller &7(&bI-&bV&7)'
+      Description:
+        - '&7A direct enemy hit can'
+        - '&7call lightning on the'
+        - '&7attacker and damage'
+        - '&7enemies near you.'
+        - '&7Stacking: Each piece can trigger its own retaliation.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Leadership:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Leadership'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lLeadership &7(&bI-&bV&7)'
+      Description:
+        - '&7On a direct hit against a'
+        - '&7player, each worn piece can'
+        - '&7deal +0.5 HP per nearby ally.'
+        - '&7Range grows with level.'
+        - '&7Stacking: Successful procs from several pieces add up.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Implants:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Cosmic's Implants passively restores 1 HP and 1 hunger every few seconds (max III).
+      # DOC Always-on (no chance system): it procs on its interval, standing still or not.
+      # FORK Seconds between restores at levels I-III.
+      Interval-Seconds: [6.0, 5.0, 4.0]
+      # FORK HP restored per proc, never above max health.
+      Heal: 1.0
+      # FORK Food points restored per proc (1 = half a drumstick), never above a full bar.
+      Hunger: 1
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Implants'
+    MaxPower: 3
+    Enchantment-Type: 'Helmet'
+    Info:
+      Name: '&e&lImplants &7(&bI-&bIII&7)'
+      Description:
+        - '&7While worn, restores health'
+        - '&7and a food point at set'
+        - '&7intervals. Default: 6/5/4s'
+        - '&7at levels I-III.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHelmets'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Wings:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Wings'
+    MaxPower: 1
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lWings &7(&bI&7)'
+      Description:
+        - '&7Flight in any world that is'
+        - '&7not blacklisted. A visible'
+        - '&7nearby enemy can ground you.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Vein Miner:
+    Tuning:
+      Search-Depth-Per-Level: 1
+      Max-Blocks: 0 # No extra block cap; positive values include the original block.
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Vein Miner'
+    MaxPower: 6
+    Enchantment-Type: 'PickAxe'
+    Info:
+      Name: '&e&lVein Miner &7(&bI-&bVI&7)'
+      Description:
+        - '&7Mining ore also breaks ore blocks'
+        - '&7that share a face. Higher levels reach'
+        - '&7farther along the vein.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxes'
+    Categories:
+      - 'Legendary'
+    Conflicts:
+      - "Detonate"
+  #Do not change this line.
+  Detonate:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Detonate'
+    MaxPower: 3
+    Enchantment-Type: 'PickAxe'
+    Info:
+      Name: '&e&lDetonate &7(&bI-&bIII&7)'
+      Description:
+        - '&7Mining breaks eligible blocks in a 3x3'
+        - '&7area, with 1 layer per enchant level.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxes'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+    Conflicts:
+      - "Vein Miner"
+  #Do not change this line.
+  Excavator:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Excavator'
+    MaxPower: 3
+    Enchantment-Type: 'Shovel'
+    Info:
+      Name: '&e&lExcavator &7(&bI-&bIII&7)'
+      Description:
+        - '&7Digging dirt, sand, gravel, clay'
+        - '&7or soul sand also breaks the 3x3'
+        - '&7around it, with one layer deeper'
+        - '&7per enchant level.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aShovels'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Blizzard:
+    Tuning:
+      Radius: 3.0
+      Duration-Ticks: 100
+      Amplifier: 0 # At level I; adds one per higher enchantment level.
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Blizzard'
+    MaxPower: 1
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lBlizzard &7(&bI&7)'
+      Description:
+        - '&7When you or a nearby enemy'
+        - '&7player crosses a block edge,'
+        - '&7that enemy gets Slow I for'
+        - '&75s by default. Range: 3'
+        - '&7blocks per axis by default.'
+        - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Acid Rain:
+    Tuning:
+      Radius: 3.0
+      Duration-Ticks: 80
+      Amplifier: 1
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Acid Rain'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lAcid Rain &7(&bI-&bIII&7)'
+      Description:
+        - '&7When you or a nearby enemy'
+        - '&7player crosses a block edge,'
+        - '&7a chance to poison them'
+        - '&7(Poison II for 4s by default).'
+        - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Sand Storm:
+    Tuning:
+      Radius: 3.0
+      Duration-Ticks: 200
+      Amplifier: 0
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Sand Storm'
+    MaxPower: 1
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lSand Storm &7(&bI&7)'
+      Description:
+        - '&7When you or a nearby enemy'
+        - '&7player crosses a block edge,'
+        - '&7a chance to blind them for'
+        - '&710s by default.'
+        - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Radiant:
+    Tuning:
+      Radius: 3.0
+      Duration-Ticks: 100
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Radiant'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lRadiant &7(&bI-&bIII&7)'
+      Description:
+        - '&7When you or a nearby enemy'
+        - '&7player crosses a block edge,'
+        - '&7the enemy ignites for 5s'
+        - '&7by default.'
+        - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Intimidate:
+    Tuning:
+      Radius: 3.0
+      Duration-Ticks: 60
+      Amplifier: 0 # At level I; adds one per higher enchantment level.
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Intimidate'
+    MaxPower: 2
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lIntimidate &7(&bI-&bII&7)'
+      Description:
+        - '&7When you or a nearby enemy'
+        - '&7player crosses a block edge,'
+        - '&7the enemy gets Weakness I'
+        - '&7(stronger with level) for 3s'
+        - '&7by default.'
+        - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Pull:
+    Tuning:
+      Pull-Strength: 3.0
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Pull'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 25
+      Increase: 10
+    Info:
+      Name: '&e&lPull &7(&bI-&bIII&7)'
+      Description:
+        - '&7Arrow hits can pull enemies toward you.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Tamer:
+    Tuning:
+      Count-Per-Level: 1
+      Duration-Seconds: 60
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Tamer'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lTamer &7(&bI-&bV&7)'
+      Description:
+        - '&7A direct melee hit you land,'
+        - '&7or take from any attacker, can'
+        - '&7summon 1 wolf per level for'
+        - '&760s. 2m cooldown for this enchant.'
+        - '&7Stacking: Each piece can summon its own allies on the same hit.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Guardians:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Guardians'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lGuardians &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct melee hit you land,'
+        - '&7or take from any attacker, can'
+        - '&7summon 1 golem per level'
+        - '&7for 60s. 2m cooldown for this enchant.'
+        - '&7Stacking: Each piece can summon its own allies on the same hit.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Infestation:
+    Tuning:
+      Count-Per-Level: 3 # Per mob type.
+      Duration-Seconds: 60
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Infestation'
+    MaxPower: 2
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lInfestation &7(&bI-&bII&7)'
+      Description:
+        - '&7A direct melee hit you land,'
+        - '&7or take from any attacker, can'
+        - '&7summon 3 endermites and 3'
+        - '&7silverfish per level for 60s.'
+        - '&72m cooldown for this enchant.'
+        - '&7Stacking: Each piece can summon its own allies on the same hit.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Undead Ruse:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Undead Ruse'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lUndead Ruse &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct melee hit you land,'
+        - '&7or take from any attacker, can'
+        - '&7summon 2 zombies per level'
+        - '&7for 60s. 2m cooldown for this enchant.'
+        - '&7Stacking: Each piece can summon its own allies on the same hit.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Bee Keeper:
+    Tuning:
+      Count-Per-Level: 1
+      Duration-Seconds: 60
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Bee Keeper'
+    MaxPower: 2
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lBee Keeper &7(&bI-&bII&7)'
+      Description:
+        - '&7A direct melee hit you land,'
+        - '&7or take from any attacker, can'
+        - '&7summon 1 bee per level for'
+        - '&760s. 2m cooldown for this enchant.'
+        - '&7Stacking: Each piece can summon its own allies on the same hit.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Dodge:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Dodge'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lDodge &7(&bI-&bIII&7)'
+      Description:
+        - '&7Each worn piece can cancel'
+        - '&7a direct enemy hit. Does'
+        - '&7not dodge arrows or'
+        - '&7hazards.'
+        - '&7Stacking: Each piece can roll; the first success is enough.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Crouch:
+    Tuning:
+      Base-Reduction-PP: 10.0
+      Reduction-Per-Level-PP: 5.0
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Crouch'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lCrouch &7(&bI-&bIII&7)'
+      Description:
+        - '&7While sneaking, a direct'
+        - '&7enemy hit can be reduced.'
+        - '&7The reduction applies after'
+        - '&7armor, which then applies'
+        - '&7again.'
+        - '&7Stacking: Each successful piece applies another reduction.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Shockwave:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Shockwave'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lShockwave &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct enemy hit can fling'
+        - '&7the attacker up and in the'
+        - '&7direction you face.'
+        - '&7Stacking: Each piece can roll; pushes do not add together.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Death God:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Death God'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lDeath God &7(&bI-&bIII&7)'
+      Description:
+        - '&7A direct enemy hit that'
+        - '&7would kill you can be'
+        - '&7cancelled and restore'
+        - '&7full health.'
+        - '&7Stacking: Each piece can roll; the first success is enough.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Sticky Shot:
+    Tuning:
+      Web-Duration-Ticks: 100
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Sticky Shot'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 10
+      Increase: 10
+    Info:
+      Name: '&e&lSticky Shot &7(&bI-&bIII&7)'
+      Description:
+        - '&7Arrow impacts can leave a cobweb for'
+        - '&75 seconds. Hitting an entity can leave'
+        - '&7a 3x3 patch instead.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Simple'
+      - 'Unique'
+      - 'Elite'
+  #Do not change this line.
+  Charge:
+    Tuning:
+      Base-Radius: 4 # Adds one block per enchantment level.
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Charge'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lCharge &7(&bI-&bV&7)'
+      Description:
+        - '&7Killing a player grants you and'
+        - '&7nearby allies &cSpeed II&7 for &c10 seconds&7.'
+        - '&7The range grows with the level.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Revenge:
+    Tuning:
+      Radius: 10
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Revenge'
+    MaxPower: 1
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lRevenge &7(&bI&7)'
+      Description:
+        - '&7When an ally dies near you while'
+        - '&7you hold this, you gain &cSpeed II&7,'
+        - '&cRegeneration I&7 and &cHaste II&7 for'
+        - '&c5 seconds&7. Radius: 10 blocks.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Battle Cry:
+    Tuning:
+      Radius: 3.0
+      Knockback-Strength: 1.0
+      Vertical-Offset: 0.5
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Battle Cry'
+    MaxPower: 5
+    Enchantment-Type: 'Axe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lBattle Cry &7(&bI-&bV&7)'
+      Description:
+        - '&7Hits can fling nearby non-allied'
+        - '&7entities away from you, with a'
+        - '&7small upward push.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxe'
+    Categories:
+      - 'Elite'
+  Demon Forged:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Demon Forged is a sword enchant (max IV). Chance-based:
+      # DOC the existing 10% + 5% per level.
+      # FORK Durability points one proc wears from a random worn armor piece of a player target. Each point respects
+      # FORK Unbreaking.
+      Durability-Points: 1
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Demon Forged'
+    MaxPower: 4
+    Enchantment-Type: 'Sword-with-Copper'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lDemon Forged &7(&bI-&bIV&7)'
+      Description:
+        - '&7Hits on players can wear durability'
+        - '&7from one random armor piece that'
+        - '&7can take damage.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Famished:
+    Tuning:
+      Duration-Ticks: 200
+      Amplifier: 1
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Famished'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lFamished &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance to give your enemy'
+        - '&cHunger II&7 for &c10 seconds&7 by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Green Thumb:
+    Tuning:
+      Durability-Points: 1
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Green Thumb'
+    MaxPower: 3
+    Enchantment-Type: 'Hoe'
+    Chance-System:
+      Base: 10
+      Increase: 10
+    Info:
+      Name: '&e&lGreen Thumb &7(&bI-&bIII&7)'
+      Description:
+        - '&7Right-clicking a young crop can wear'
+        - '&7down the hoe without growing the crop.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHoe'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Harvester:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Harvester'
+    MaxPower: 1
+    Enchantment-Type: 'Hoe'
+    Info:
+      Name: '&e&lHarvester &7(&bI&7)'
+      Description:
+        - '&7Currently does not harvest nearby crops.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHoe'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Tiller:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Tiller'
+    MaxPower: 1
+    Enchantment-Type: 'Hoe'
+    Info:
+      Name: '&e&lTiller &7(&bI&7)'
+      Description:
+        - '&7Right-click soil to till eligible dirt'
+        - '&7and grass in a 3x3 area.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHoe'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Planter:
+    Enabled: true
+    Rarity: 'Simple'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Planter'
+    MaxPower: 1
+    Enchantment-Type: 'Hoe'
+    Info:
+      Name: '&e&lPlanter &7(&bI&7)'
+      Description:
+        - '&7Right-click farmland or soul sand to'
+        - '&7plant, or plant while tilling. Uses the'
+        - '&7off-hand first, then hotbar left to right.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHoe'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Cyborg:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Cyborg'
+    MaxPower: 1
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lCyborg &7(&bI&7)'
+      Description:
+        - '&7Worn: Speed, Strength and'
+        - '&7Jump Boost.'
+        - '&7Stacking: One piece is enough; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Poison Shot:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Poison Shot'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 25
+      Increase: 5
+    Info:
+      Name: '&e&lPoison Shot &7(&bI-&bIII&7)'
+      Description:
+        - '&7Arrow hits can inflict Poison I-III'
+        - '&7for 5 seconds.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Armored:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK Percentage points of incoming sword damage removed per level, per worn piece.
+      Reduction-Per-Level-PP: 1.85
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Armored'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lArmored &7(&bI-&bIV&7)'
+      Description:
+        - '&7Reduces incoming sword damage'
+        - '&7by &c1.85%&7 per level on every'
+        - '&7worn piece.'
+        - '&7Stacking: Applicable pieces add up to the shared damage reduction cap.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Heavy:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # FORK Percentage points of incoming arrow damage removed per level, per worn piece.
+      Reduction-Per-Level-PP: 2.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Heavy'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lHeavy &7(&bI-&bV&7)'
+      Description:
+        - '&7Reduces incoming arrow damage'
+        - '&7by &c2%&7 per level on every'
+        - '&7worn piece.'
+        - '&7Stacking: Applicable pieces add up to the shared damage reduction cap.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Tank:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Percentage points of incoming axe damage removed per level, per worn piece.
+      Reduction-Per-Level-PP: 1.85
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Tank'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lTank &7(&bI-&bIV&7)'
+      Description:
+        - '&7Reduces incoming axe damage'
+        - '&7by &c1.85%&7 per level on every'
+        - '&7worn piece.'
+        - '&7Stacking: Applicable pieces add up to the shared damage reduction cap.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Marksman:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Percentage points of outgoing arrow damage added per level, per worn piece.
+      Bonus-Per-Level-PP: 1.5
+      # FORK Maximum outgoing arrow bonus from all worn pieces.
+      Bonus-Cap-PP: 25.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Marksman'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lMarksman &7(&bI-&bIV&7)'
+      Description:
+        - '&7Increases your own arrow damage'
+        - '&7by &c1.5%&7 per level on every'
+        - '&7worn piece, up to &c25%&7.'
+        - '&7Stacking: Bonuses from pieces add up to the cap.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Deathbringer:
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Deathbringer'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 3
+      Increase: 2
+    Info:
+      Name: '&e&lDeathbringer &7(&bI-&bIII&7)'
+      Description:
+        - '&7Each worn piece can boost'
+        - '&7your outgoing hit by 50%.'
+        - '&7At most one boost per hit.'
+        - '&7Stacking: Each piece can roll; the 50% bonus applies at most once.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Clarity:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Blocks Blindness up to the highest worn Clarity level (amplifier 0 is level I).
+      # FORK Additional cap on the displayed Blindness level that Clarity may block.
+      Max-Blocked-Level: 3
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Clarity'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lClarity &7(&bI-&bIII&7)'
+      Description:
+        - '&7Blocks Blindness at or below the'
+        - '&7highest worn Clarity level.'
+        - '&7Stacking: Highest worn level counts; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Arrow Deflect:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Only a damaging enemy arrow starts the window; blocked hits do not restart it.
+      # FORK Milliseconds per level on the highest worn piece (750/1500/2250/3000 by default).
+      Interval-Per-Level-Millis: 750
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Arrow Deflect'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lArrow Deflect &7(&bI-&bIV&7)'
+      Description:
+        - '&7After an enemy arrow'
+        - '&7damages you, briefly blocks'
+        - '&7further enemy arrows.'
+        - '&7Default: 0.75s per level on'
+        - '&7the highest worn piece.'
+        - '&7Stacking: Highest worn level counts; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Ender Walker:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC All levels prevent Poison and Wither damage; only levels IV and V heal.
+      # FORK HP healed per eligible cancelled tick.
+      Heal: 0.5
+      # FORK Seconds between heals for one wearer (shared by Poison and Wither).
+      Cooldown-Seconds: 1.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Ender Walker'
+    MaxPower: 5
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lEnder Walker &7(&bI-&bV&7)'
+      Description:
+        - '&7Prevents Poison and Wither damage.'
+        - '&7At levels IV and V, a prevented tick'
+        - '&7heals &c0.5 HP&7, at most once per second.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Assassin:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only. Distance is attacker-to-victim in blocks.
+      # DOC Formula-bounded (max 1.25x) but still spends DamageModifiers.Bonus-Damage-Cap-HP.
+      # FORK Relative bonus percentage points per level when within range (1.05x at I up to 1.25x at V).
+      Bonus-Per-Level-PP: 5.0
+      # FORK Hits at or inside this many blocks earn the bonus; exactly this distance still counts as close.
+      Close-Range-Blocks: 2.0
+      # FORK Flat multiplier beyond Close-Range-Blocks. The bonus is lost entirely (0.9 = 10% less damage).
+      Far-Multiplier: 0.9
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Assassin'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lAssassin &7(&bI-&bV&7)'
+      Description:
+        - '&7Melee hits from 2 blocks or closer'
+        - '&7deal &c5%&7 more damage per level.'
+        - '&7Hits from farther away lose the'
+        - '&7bonus and deal &c10%&7 less damage.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Enrage:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only. Uses current and max health; absorption is ignored.
+      # DOC Bonus % = PP-Per-Level x level x missingFraction, missingFraction = 1 - health / maxHealth.
+      # DOC Formula-bounded (max +30% at III) but still spends DamageModifiers.Bonus-Damage-Cap-HP.
+      # FORK Percentage points per level at 100% missing health (level III: +30% at 100% missing, +15% at 50%).
+      PP-Per-Level: 10.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Enrage'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lEnrage &7(&bI-&bIII&7)'
+      Description:
+        - '&7The more health you are missing, the'
+        - '&7harder you hit: up to &c10%&7 more damage'
+        - '&7per level, and &c5%&7 per level at half'
+        - '&7health, by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Block:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). A proc negates the incoming melee hit and reflects a share of its
+      # DOC pre-mitigation damage to the attacker. Reflected hits never roll Block or any CE enchant.
+      # FORK Percent of the blocked hit's damage reflected at level I.
+      Level-I: 25.0
+      # FORK Percent reflected at level II.
+      Level-II: 35.0
+      # FORK Percent reflected at level III.
+      Level-III: 45.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Block'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 6
+      Increase: 3
+    Info:
+      Name: '&e&lBlock &7(&bI-&bIII&7)'
+      Description:
+        - '&7While held, a proc cancels an incoming'
+        - '&7melee hit and reflects &c25%&7 (&c35%&7, &c45%&7)'
+        - '&7of its damage before defenses by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Thundering Blow:
+    Enabled: true
+    Rarity: 'Simple'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). A proc strikes a visual-only lightning effect (no fire, no damage,
+      # DOC no persistent entity) and adds flat damage to the hit with no target condition.
+      # FORK Flat bonus HP per level (1/2/3 at I-III).
+      HP-Per-Level: 1.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Thundering Blow'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 3
+    Info:
+      Name: '&e&lThundering Blow &7(&bI-&bIII&7)'
+      Description:
+        - '&7On a proc, a visual lightning effect'
+        - '&7strikes your target and the hit deals'
+        - '&c1 HP&7 more damage per level by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Double Strike:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). Direct melee only. An accepted proc deals a second attributed hit equal to
+      # DOC the first hit's pre-multiplier damage, so it can never re-roll any enchant or trigger Cleave splash.
+      # FORK Seconds before the same attacker can proc Double Strike again.
+      Cooldown-Seconds: 1.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Double Strike'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 3
+    Info:
+      Name: '&e&lDouble Strike &7(&bI-&bIII&7)'
+      Description:
+        - '&7On a proc, the same hit deals extra'
+        - '&7damage based on its damage before'
+        - '&7sword enchant bonuses. At most once'
+        - '&7per second by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Inversion:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). While the sword is held, an accepted proc cancels an incoming direct
+      # DOC melee hit and heals the wearer; projectiles never proc it.
+      # FORK Seconds before the same wearer can proc Inversion again.
+      Cooldown-Seconds: 2.0
+      # FORK HP healed at levels I-IV. A level past the list uses the last entry.
+      Heal: [1.0, 2.0, 2.0, 3.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Inversion'
+    MaxPower: 4
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 4
+      Increase: 2
+    Info:
+      Name: '&e&lInversion &7(&bI-&bIV&7)'
+      Description:
+        - '&7On a proc when hit in melee, negates'
+        - '&7the hit and heals &c1 HP&7 (&c2&7, &c2&7, &c3&7)'
+        - '&7by level, at most once every &c2 seconds&7.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Disintegrate:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). Only a player victim. Every worn armor piece loses durability,
+      # DOC never below one point remaining.
+      # FORK Final damage per durability point (4.0 = one point per 4 damage, rounded down, at least one).
+      Damage-Per-Point: 4.0
+      # FORK Most durability points one piece may lose per proc.
+      Cap-Per-Piece: 4
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Disintegrate'
+    MaxPower: 4
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 3
+    Info:
+      Name: '&e&lDisintegrate &7(&bI-&bIV&7)'
+      Description:
+        - '&7Landed player hits can wear every'
+        - '&7worn armor piece. The amount scales'
+        - '&7with damage and is capped; the wear'
+        - '&7never breaks a piece.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Greatsword:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only. Applies when the target's main hand is a bow or crossbow.
+      # FORK Relative bonus percentage points per level (4/8/12/16/20% at I-V).
+      Bonus-Per-Level-PP: 4.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Greatsword'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Info:
+      Name: '&e&lGreatsword &7(&bI-&bV&7)'
+      Description:
+        - '&7Deals &c4%&7 more melee damage per level'
+        - '&7to enemies holding a bow or crossbow'
+        - '&7by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSword'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Shackle:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Shackle'
+    MaxPower: 3
+    Enchantment-Type: 'Sword-with-Copper'
+    Chance-System:
+      Base: 50
+      Increase: 25
+    Info:
+      Name: '&e&lShackle &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hits have a chance not to knock back'
+        - '&7mobs spawned by spawners.'
+        - '&7Stacking: Only the attacking weapon counts.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Blight:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK Healing reduction percentage points at level I, plus this much per extra level (25/37.5/50 at I-III).
+      Base-Reduction-PP: 25
+      Reduction-Per-Level-PP: 12.5
+      # FORK Window length in seconds at level I, plus this much per extra level (3/4/5s at I-III).
+      Base-Duration-Seconds: 3
+      Duration-Per-Level-Seconds: 1
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Blight'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 15
+      Increase: 5
+    Info:
+      Name: '&e&lBlight &7(&bI-&bIII&7)'
+      Description:
+        - '&7Struck enemies heal less for a few'
+        - '&7seconds. Higher levels heal less'
+        - '&7and last longer.'
+        - '&7Default: 25-50% for 3-5s.'
+        - '&7Stacking: Main hand only; repeat hits extend the window.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Bounty:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Vault payout range on a successful mob-kill proc (no cooldown).
+      Min-Payout: 2
+      Max-Payout: 8
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Bounty'
+    MaxPower: 3
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lBounty &7(&bI-&bIII&7)'
+      Description:
+        - '&7Killing a mob can pay out a small'
+        - '&7Vault reward. Player kills never pay.'
+        - '&7Default: $2-$8 per proc.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Kill Aura:
+    # DOC Requires WildStacker. Uses the chance in Enchantments.yml and kills up to one extra mob per level.
+    Enabled: true
+    Rarity: 'Legendary'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Kill Aura'
+    MaxPower: 5
+    Enchantment-Type: 'Sword'
+    Chance-System:
+      Base: 3
+      Increase: 1
+    Info:
+      Name: '&e&lKill Aura &7(&bI-&bV&7)'
+      Description:
+        - '&7While holding this sword, a stacked mob'
+        - '&7you hit within &c5 seconds&7 can lose up'
+        - '&7to &c1 extra mob&7 per level. Requires'
+        - '&7WildStacker.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aSwords'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Reforged:
+    Enabled: true
+    Rarity: 'Elite'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Reforged'
+    MaxPower: 10
+    Enchantment-Type: 'Weapons-and-Tools'
+    Chance-System:
+      Base: 4
+      Increase: 4
+    Info:
+      Name: '&e&lReforged &7(&bI-&bX&7)'
+      Description:
+        - '&7Has a chance to prevent durability loss'
+        - '&7on the held weapon or tool.'
+        - '&7Stacking: Only the item losing durability counts.'
+        - ''
+        - '&6Enchantable Items: &aSwords, Bows, Axes, Pickaxes, and Shovels'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Skilling:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # FORK Percentage points of extra mcMMO gathering XP per level while held. The total CE bonus cannot exceed 30%.
+      # FORK Only direct gameplay awards (PvE or PvP) from qualifying skills are boosted; command and generic plugin awards are not.
+      Bonus-Per-Level-PP: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Skilling'
+    MaxPower: 10
+    Enchantment-Type: 'Tool'
+    Info:
+      Name: '&e&lSkilling &7(&bI-&bX&7)'
+      Description:
+        - '&7Gain &c+3%&7 mcMMO gathering XP per level'
+        - '&7by default while held, up to &c+30%&7.'
+        - '&7Covers Mining, Woodcutting, Herbalism,'
+        - '&7Excavation and Fishing. Requires mcMMO.'
+        - '&7Stacking: Higher level between hands; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Training:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # FORK Percentage points of extra mcMMO combat XP per level while held. The total CE bonus cannot exceed 30%.
+      # FORK Only direct gameplay awards (PvE or PvP) from qualifying skills are boosted; command and generic plugin awards are not.
+      Bonus-Per-Level-PP: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Training'
+    MaxPower: 10
+    Enchantment-Type: 'Sword-Axe-and-Bow'
+    Info:
+      Name: '&e&lTraining &7(&bI-&bX&7)'
+      Description:
+        - '&7Gain &c+3%&7 mcMMO combat XP per level'
+        - '&7by default while held, up to &c+30%&7.'
+        - '&7Covers Swords, Axes, Archery, Unarmed'
+        - '&7and Taming. Requires mcMMO.'
+        - '&7Stacking: Higher level between hands; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aSwords, Axes and Bows'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Fuse:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Fuse'
+    MaxPower: 1
+    Enchantment-Type: 'Pickaxe'
+    Info:
+      Name: '&e&lFuse &7(&bI&7)'
+      Description:
+        - '&7Always smelts eligible drops from Detonate.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxe'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Auto Sell:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Always-on (no chance system), Pickaxe, Mythical. Requires EconomyShopGUI or EconomyShopGUI-Premium; without it every drop is kept.
+      # DOC Sells the drops of the block that was broken (never the inventory) at EconomyShopGUI's sell price for that player, after Vault confirms payment. Unpriced or unpaid drops are kept.
+      # DOC Only a single positive price in the default Vault currency is sold; other prices keep the drop.
+      # DOC Known limitation: no shop transaction runs, so EconomyShopGUI's Pre/PostTransactionEvent and its transaction log do not see these sales. Stock, sell limits and dynamic pricing are still updated.
+      # FORK Sent once per broken block when something sold. Placeholders: %items% and %price%. Leave empty to send nothing.
+      Message: '&aAuto Sell: &e%items% &aitems for &6$%price%&a.'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Auto Sell'
+    MaxPower: 1
+    Enchantment-Type: 'Pickaxe'
+    Info:
+      Name: '&e&lAuto Sell &7(&bI&7)'
+      Description:
+        - '&7Sells eligible mined drops at the shop'
+        - '&7price. Unsold drops stay.'
+        - '&7Needs EconomyShopGUI or Premium,'
+        - '&7plus a Vault-backed economy.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxe'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Prospector:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Bonus XP and Vault money ranges on a successful proc (no cooldown).
+      Xp-Min: 1
+      Xp-Max: 3
+      Money-Min: 1
+      Money-Max: 3
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Prospector'
+    MaxPower: 3
+    Enchantment-Type: 'Pickaxe'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lProspector &7(&bI-&bIII&7)'
+      Description:
+        - '&7Mining ores or stone can drop'
+        - '&7bonus XP and a small Vault reward.'
+        - '&7Default: 1-3 XP and $1-$3 per proc.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxes'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Obsidian Destroyer:
+    Enabled: true
+    Rarity: 'Unique'
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Obsidian Destroyer'
+    MaxPower: 5
+    Enchantment-Type: 'Pickaxe'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lObsidian Destroyer &7(&bI-&bV&7)'
+      Description:
+        - '&7Has a chance to instantly break'
+        - '&7plain obsidian.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aPickaxe'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Unfocus:
+    Enabled: true
+    Rarity: 'Simple'
+    Tuning:
+      # FORK Outgoing bow damage reduction and duration at I-V.
+      Reduction-PP: [10.0, 20.0, 30.0, 40.0, 50.0]
+      Duration-Seconds: [2.0, 4.0, 6.0, 8.0, 10.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Unfocus'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 8
+      Increase: 3
+    Info:
+      Name: '&e&lUnfocus &7(&bI-&bV&7)'
+      Description:
+        - '&7Arrow hits can weaken the target''s'
+        - '&7bow and crossbow damage. Higher levels'
+        - '&7weaken it more and last longer.'
+        - '&7Stacking: Fired bow only; repeat hits extend the effect, not add copies.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Arrow Lifesteal:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK Share of arrow damage actually dealt, capped in HP per proc.
+      Damage-Share: 0.20
+      Cap-HP: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Arrow Lifesteal'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 5
+      Increase: 3
+    Info:
+      Name: '&e&lArrow Lifesteal &7(&bI-&bV&7)'
+      Description:
+        - '&7Hitting an enemy with an arrow can heal'
+        - '&7you for a share of the health it removes.'
+        - '&7Default: 20%, up to 3 HP per hit.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Pacify:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # FORK Rage gain freeze duration at I-IV.
+      Duration-Seconds: [1.0, 1.7, 2.3, 3.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Pacify'
+    MaxPower: 4
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lPacify &7(&bI-&bIV&7)'
+      Description:
+        - '&7Arrow hits can stop enemy players'
+        - '&7from building Rage. Higher levels'
+        - '&7keep them from building it longer.'
+        - '&7Stacking: Fired bow only; repeat hits extend the effect, not add copies.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Longbow:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Relative damage bonus per level against enemies holding a bow or crossbow.
+      Bonus-Per-Level-PP: 5.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Longbow'
+    MaxPower: 4
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lLongbow &7(&bI-&bIV&7)'
+      Description:
+        - '&7Arrows deal more damage to enemies'
+        - '&7with a bow or crossbow in their main'
+        - '&7hand. Default: 5% more per level.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Eagle Eye:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Each band adds a point of armor wear, from one at close range to four.
+      Band-Width-Blocks: 15.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Eagle Eye'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 6
+      Increase: 3
+    Info:
+      Name: '&e&lEagle Eye &7(&bI-&bV&7)'
+      Description:
+        - '&7Arrow hits can wear down each piece'
+        - '&7of enemy armor. Longer shots cause'
+        - '&7more wear, up to 4 durability per piece.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Infernal:
+    Enabled: true
+    Rarity: 'Simple'
+    Tuning:
+      Radius: 2.0
+      Damage-HP: 1.0
+      Ignite-Seconds: [3.0, 4.0, 5.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Infernal'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 6
+      Increase: 3
+    Info:
+      Name: '&e&lInfernal &7(&bI-&bIII&7)'
+      Description:
+        - '&7Arrow impacts can damage and ignite'
+        - '&7nearby enemies. Higher levels make'
+        - '&7them burn longer.'
+        - '&7Stacking: Fired bow only; these three can add to the same blast.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Explosive:
+    Enabled: true
+    Rarity: 'Simple'
+    Tuning:
+      Radius: 3.0
+      Base-Damage-HP: 3.0
+      Damage-Per-Level-HP: 0.5
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Explosive'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 8
+      Increase: 3
+    Info:
+      Name: '&e&lExplosive &7(&bI-&bV&7)'
+      Description:
+        - '&7Arrow impacts can explode and damage'
+        - '&7nearby enemies. Higher levels deal'
+        - '&7more blast damage.'
+        - '&7Stacking: Fired bow only; these three can add to the same blast.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Hellfire:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Always-on, hard-limited to five procs per shooter per rolling second.
+      Radius: 2.0
+      Base-Damage-HP: 1.5
+      Damage-Per-Level-HP: 0.25
+      Ignite-Seconds: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Hellfire'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lHellfire &7(&bI-&bV&7)'
+      Description:
+        - '&7Arrow impacts blast nearby enemies'
+        - '&7and set the direct target on fire.'
+        - '&7Higher levels deal more blast damage.'
+        - '&7Up to 5 blasts per second per shooter.'
+        - '&7Stacking: Fired bow only; these three can add to the same blast.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Sniper:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Always-on (no chance system). Only the shooter's own bow arrows, only above the draw-force floor,
+      # DOC and only when the arrow lands in the top of the victim's bounding box.
+      # FORK Damage multiplier at levels I-V.
+      Multipliers: [1.5, 2.0, 2.5, 3.0, 3.5]
+      # FORK Minimum bow draw force (0-1) that can headshot; a weaker shot is a normal hit.
+      Min-Draw-Force: 0.9
+      # FORK Share of the victim's box height that counts as the head (0.25 = top quarter).
+      Head-Fraction: 0.25
+      # FORK Seconds a captured draw force stays usable, so a missed arrow cannot leak it.
+      Force-TTL-Seconds: 60.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Sniper'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lSniper &7(&bI-&bV&7)'
+      Description:
+        - '&7Headshots deal extra damage with a'
+        - '&7nearly full draw or better (90% by default).'
+        - '&7Higher levels deal more headshot damage.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Virus:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). A proc extends the victim's Wither and Poison and strips Regeneration.
+      # DOC With neither debuff present the proc does nothing, Regeneration included.
+      # FORK Share of the remaining duration added at levels I-IV (100 = the effect lasts twice as long).
+      Extension-PP: [25.0, 50.0, 75.0, 100.0]
+      # FORK Hard ceiling on the total remaining duration of either effect.
+      Max-Remaining-Seconds: 20.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Virus'
+    MaxPower: 4
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 8
+      Increase: 4
+    Info:
+      Name: '&e&lVirus &7(&bI-&bIV&7)'
+      Description:
+        - '&7Arrow hits can extend active Poison'
+        - '&7and Wither and remove Regeneration.'
+        - '&7At least one timed debuff must be active.'
+        - '&7Higher levels add more time.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Teleportation:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). Only an arrow that lands on an ally the shooter is friendly with.
+      # FORK Blocks between the shooter and the hit ally at the moment of the hit.
+      Range-Blocks: 30.0
+      # FORK Radius searched around the ally for a safe landing (whole blocks).
+      Search-Radius-Blocks: 2.0
+      # FORK Seconds before the same shooter can teleport again; only a real teleport spends it.
+      Cooldown-Seconds: 10.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Teleportation'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 8
+      Increase: 4
+    Info:
+      Name: '&e&lTeleportation &7(&bI-&bV&7)'
+      Description:
+        - '&7An arrow hit on a nearby ally can'
+        - '&7teleport you to a safe spot beside them.'
+        - '&7Default: 30-block range, 10s cooldown.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Farcast:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). A direct melee hit on a bow-holding player pushes the attacker away.
+      # FORK Horizontal velocity magnitude given to the attacker (2.0, matching the PULL/BATTLECRY convention).
+      # FORK This is a velocity, not a measured displacement: the real distance travelled is larger than 2 blocks.
+      Push-Strength: 2.0
+      # FORK Seconds before the same bow holder can proc Farcast again.
+      Cooldown-Seconds: 3.0
+      # FORK Health cut in percent of max health; at or below it the chance is multiplied.
+      Low-Health-PP: 40.0
+      # FORK Relative chance multiplier at or below the low-health cut.
+      Low-Health-Chance-Multiplier: 1.5
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Farcast'
+    MaxPower: 5
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 8
+      Increase: 4
+    Info:
+      Name: '&e&lFarcast &7(&bI-&bV&7)'
+      Description:
+        - '&7With this bow in your main hand, melee'
+        - '&7hits can push attackers away. Triggers'
+        - '&7more often at low health.'
+        - '&7Default: 40% health or less, 3s cooldown.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBow'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Aegis:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee from players only. Attackers are ranked by their first hit inside the window.
+      # DOC Needs more than (8 - level) distinct attackers (more than 2 at VI); every attacker past that many has its hit scaled, once.
+      # FORK Seconds an attacker stays counted after hitting the wearer.
+      Window-Seconds: 5.0
+      # FORK Damage multiplier for a hit past the threshold (0.5 = half damage), applied to the base damage before armor.
+      Damage-Multiplier: 0.5
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Aegis'
+    MaxPower: 6
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lAegis &7(&bI-&bVI&7)'
+      Description:
+        - '&7Distinct player melee'
+        - '&7attackers are counted over a'
+        - '&75s window by default. Past'
+        - '&7&c8 minus level&7, further players'
+        - '&7deal 50% less melee damage'
+        - '&7by default, before armor.'
+        - '&7Stacking: Highest worn level counts; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Creeper Armor:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Always-on (no chance system). Explosion damage only. Worn pieces add up (capped at 100) and apply once per hit.
+      # FORK Percent of the final explosion damage removed at levels I, II, III.
+      Reduction-PP: [33.0, 67.0, 100.0]
+      # DOC Level III also cancels explosion knockback for the wearer.
+      # FORK HP healed by an explosion hit at level III.
+      Heal: 1.0
+      # FORK Seconds between heals for one wearer.
+      Heal-Cooldown-Seconds: 3.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Creeper Armor'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lCreeper Armor &7(&bI-&bIII&7)'
+      Description:
+        - '&7Explosion protection stacks'
+        - '&7across pieces (default'
+        - '&733%/67%/100% at I-III).'
+        - '&7A level III piece blocks'
+        - '&7blast knockback and can'
+        - '&7heal 1 HP per 3s when an'
+        - '&7explosion hits you.'
+        - '&7Stacking: Blast reduction adds up; highest level sets the other effects.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Hardened:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Always-on (no chance system). Worn armor only; held items are never touched.
+      # FORK Percent chance, at levels I, II, III, that each durability point is skipped (each point rolls on its own).
+      Skip-PP: [10.0, 20.0, 30.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Hardened'
+    MaxPower: 3
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lHardened &7(&bI-&bIII&7)'
+      Description:
+        - '&7Each durability point this piece would'
+        - '&7lose is skipped with &c10%&7 chance per'
+        - '&7level, rolled separately for each point.'
+        - '&7Stacking: Each piece protects only itself.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Ragdoll:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Always-on (no chance system). Direct melee only; never arrows, thorns, explosions, allies or self.
+      # FORK Horizontal velocity added away from the attacker at levels I-IV.
+      Horizontal-Velocity: [1.05, 1.35, 1.65, 1.95]
+      # FORK Vertical velocity added with every push.
+      Vertical-Velocity: 0.1
+      # FORK Seconds before the same wearer can be pushed again.
+      Cooldown-Seconds: 1.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Ragdoll'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Info:
+      Name: '&e&lRagdoll &7(&bI-&bIV&7)'
+      Description:
+        - '&7A landed enemy melee hit'
+        - '&7pushes you away from the'
+        - '&7attacker. The highest worn'
+        - '&7level pushes harder.'
+        - '&7Not arrows or hazards.'
+        - '&7Stacking: Highest worn level counts; copies do not add.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Metaphysical:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Always-on (no chance system). Boots only. Resists Slowness from another source; other effects are untouched.
+      # DOC The wearer's own potion, milk, commands and CE's own permanent armor effects are never resisted.
+      # FORK Percent chance, at levels I-IV, that an incoming Slowness is ignored.
+      Resist-PP: [30.0, 50.0, 70.0, 90.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Metaphysical'
+    MaxPower: 4
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lMetaphysical &7(&bI-&bIV&7)'
+      Description:
+        - '&7Slowness from another source is ignored'
+        - '&7with &c30%&7, &c50%&7, &c70%&7 or &c90%&7 chance at'
+        - '&7levels I-IV. Other effects still apply.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Angelic:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK HP (not hearts) healed per pulse; one Angelic heal run per wearer, no refresh while it runs.
+      Heal-Per-Second: 0.5
+      # FORK Seconds an Angelic run lasts: 0.5 HP per second for 5.0 s = 2.5 HP total.
+      Duration-Seconds: 5.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Angelic'
+    MaxPower: 5
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 6
+      Increase: 3
+    Info:
+      Name: '&e&lAngelic &7(&bI-&bV&7)'
+      Description:
+        - '&7Enemy hits can heal you for &c0.5 HP'
+        - '&7per second for &c5 seconds&7.'
+        - '&7Cannot refresh while already healing.'
+        - '&7Stacking: Pieces improve the odds of one proc; highest level sets the effect.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Spirits:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # FORK Blocks around each summoned blaze in which allies (and the wearer) are healed.
+      Radius: 4.0
+      # FORK HP (not hearts) each pulse heals to a living ally.
+      Heal: 1.0
+      # FORK Seconds between Spirit heal pulses.
+      Cadence-Seconds: 2.0
+      # FORK Seconds a summoned blaze lives before it is removed.
+      Lifetime-Seconds: 10.0
+      # FORK Seconds before the same wearer can summon spirits again; claimed once per summon.
+      Cooldown-Seconds: 30.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Spirits'
+    MaxPower: 10
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 4
+      Increase: 1
+    Info:
+      Name: '&e&lSpirits &7(&bI-&bX&7)'
+      Description:
+        - '&7Damage from living enemies'
+        - '&7can summon healing blazes.'
+        - '&7Nearby allies and you heal'
+        - '&7near each. More at IV, VII'
+        - '&7and X. Default: 1 HP every'
+        - '&72s, 30s cooldown.'
+        - '&7Stacking: Pieces improve the odds of one proc; highest level sets the effect.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Spirit Link:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # FORK Blocks around the wearer in which allies and faction members are healed.
+      Radius: 6.0
+      # FORK HP (not hearts) healed at level I.
+      Base-Heal: 1.0
+      # FORK Extra HP healed per level above I.
+      Heal-Per-Level: 0.25
+      # FORK Seconds before the same wearer can trigger Spirit Link again.
+      Cooldown-Seconds: 2.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Spirit Link'
+    MaxPower: 5
+    Enchantment-Type: 'Chestplate'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lSpirit Link &7(&bI-&bV&7)'
+      Description:
+        - '&7Enemy hits can heal allies within &c6 blocks&7'
+        - '&7for &c1 HP&7 plus &c0.25 HP&7 per level after I.'
+        - '&7Does not heal you. Cooldown: &c2 seconds&7.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplate'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Lifebloom:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # FORK Blocks around the dying wearer in which allies are healed to full health.
+      Radius: 8.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Lifebloom'
+    MaxPower: 5
+    Enchantment-Type: 'Leggings'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lLifebloom &7(&bI-&bV&7)'
+      Description:
+        - '&7On death, can fully heal allies'
+        - '&7within &c8 blocks&7.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aLeggings'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Curse:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Always-on (no chance system). Chestplate only. While health is at or below the cut the wearer keeps Strength I, Slowness I and Resistance I (II at V).
+      # DOC Effects are only ever added into a gap: a present effect of the same type is never overwritten, refreshed or removed, because potion effects carry no source tag. The buff can therefore lapse for up to 2 seconds after leaving the cut or taking the chestplate off.
+      # DOC Above the cut nothing is removed; the enchant only re-arms Hysteresis-PP above the cut, so health hovering on the line cannot flicker.
+      # FORK Health cut in percent of max health at levels I-V.
+      Trigger-PP: [20.0, 25.0, 30.0, 35.0, 40.0]
+      # FORK Percentage points of max health above the level's cut needed before the enchant arms again.
+      Hysteresis-PP: 5.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Curse'
+    MaxPower: 5
+    Enchantment-Type: 'Chestplate'
+    Info:
+      Name: '&e&lCurse &7(&bI-&bV&7)'
+      Description:
+        - '&7At low health, fills in'
+        - '&7missing Strength I, Slowness'
+        - '&7I and Resistance I; II at V.'
+        - '&7Briefly lingers after'
+        - '&7recovery, then re-arms.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplate'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Destruction:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). Helmet only. Each roll hits one random enemy, never the wearer or an ally.
+      # FORK Seconds between rolls while the helmet is worn.
+      Cadence-Seconds: 3.0
+      # FORK Blocks around the wearer a target is picked from.
+      Radius: 4.0
+      # FORK HP (not hearts) dealt to the chosen target on a proc.
+      Damage-HP: 1.5
+      # FORK Ships off. When true the same target also gets Slowness I.
+      Apply-Slowness: false
+      # FORK Seconds Slowness I lasts on the target. Only read when Apply-Slowness is true.
+      Slowness-Seconds: 2.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Destruction'
+    MaxPower: 5
+    Enchantment-Type: 'Helmet'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lDestruction &7(&bI-&bV&7)'
+      Description:
+        - '&7Every &c3 seconds&7 the helmet can hit one'
+        - '&7random enemy within &c4 blocks&7 for &c1.5 HP&7.'
+        - '&7Enemies only, never you or your allies.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aHelmet'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Plague Carrier:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # DOC Always-on (no chance system). Leggings only. One combined trigger when health is at or below Trigger-PP, re-armed only strictly above Rearm-PP. Health is read on the wearer's tick, so equipping at low health or a max-health change also fires it.
+      # DOC Creepers are tagged, passive and removed when they burst, or on death, quit, disable or reload. The poison is applied even when no creeper could be spawned, and only when the target has no Poison of its own: an existing Poison is never overwritten or extended.
+      # DOC The "triggered, waiting for recovery" latch survives a reconnect but expires after 10 minutes without a recovery, and a recovery still requires the leggings to be worn.
+      # FORK Health cut in percent of max health that fires the enchant.
+      Trigger-PP: 30.0
+      # FORK Health in percent of max health needed before the enchant can fire again.
+      Rearm-PP: 50.0
+      # FORK Seconds between two triggers for the same wearer.
+      Cooldown-Seconds: 60.0
+      # FORK Seconds a summoned creeper waits before its visual-only burst.
+      Fuse-Seconds: 4.0
+      # FORK Blocks around a bursting creeper that take Explosion-Damage-HP.
+      Explosion-Radius: 3.0
+      # FORK HP (not hearts) a burst deals to each enemy in Explosion-Radius.
+      Explosion-Damage-HP: 4.0
+      # FORK Blocks around the wearer poisoned at the moment of the trigger.
+      Poison-Radius: 4.0
+      # FORK Seconds Poison I lasts on those enemies.
+      Poison-Seconds: 4.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Plague Carrier'
+    MaxPower: 8
+    Enchantment-Type: 'Leggings'
+    Info:
+      Name: '&e&lPlague Carrier &7(&bI-&bVIII&7)'
+      Description:
+        - '&7At low health, poisons'
+        - '&7unpoisoned enemies around you'
+        - '&7and may summon creepers that'
+        - '&7blast enemies after a delay.'
+        - '&7More at higher levels;'
+        - '&7re-arms after recovery or'
+        - '&7timeout.'
+        - '&7Stacking: One eligible armor slot; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aLeggings'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Feign Death:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). Any armor slot. Hides the wearer without killing, healing or moving them.
+      # FORK Health in percent of max health a hit must leave the wearer at (or below) to trigger.
+      Health-PP: 25.0
+      # FORK Seconds the vanish lasts at most.
+      Duration-Seconds: 6.0
+      # FORK Seconds before the same wearer can vanish again.
+      Cooldown-Seconds: 120.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Feign Death'
+    MaxPower: 4
+    Enchantment-Type: 'Armor'
+    Chance-System:
+      Base: 5
+      Increase: 5
+    Info:
+      Name: '&e&lFeign Death &7(&bI-&bIV&7)'
+      Description:
+        - '&7A direct hit that would'
+        - '&7leave you at 25% health or'
+        - '&7below can be cancelled,'
+        - '&7hiding you from other'
+        - '&7players. No heal or'
+        - '&7teleport. Ends after 1 hit'
+        - '&7per level on players.'
+        - '&7Default: 6s, 120s cooldown.'
+        - '&7Stacking: Pieces improve the odds of one proc; highest level sets the effect.'
+        - ''
+        - '&6Enchantable Items: &aArmor'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Last Stand:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Health percentage of max health a hit may leave the wearer at to trigger.
+      Trigger-Percent: 20
+      # FORK Seconds before the same wearer can trigger it again.
+      Cooldown-Seconds: 75
+      # FORK Absorption length and amplifier (1 = Absorption II, 4 HP).
+      Absorption-Seconds: 5
+      Absorption-Amplifier: 1
+      # FORK Resistance length and amplifier (0 = Resistance I).
+      Resistance-Seconds: 4
+      Resistance-Amplifier: 0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Last Stand'
+    MaxPower: 1
+    Enchantment-Type: 'Chestplate'
+    Info:
+      Name: '&e&lLast Stand &7(&bI&7)'
+      Description:
+        - '&7When a hit would leave you at'
+        - '&720% health or below, briefly gain'
+        - '&7Absorption II and Resistance I.'
+        - '&7Default: 75s cooldown.'
+        - '&7Stacking: Chestplate only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplates'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Overdraw:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK Seconds a bow must be held before Overdraw starts ramping.
+      Full-Draw-Seconds: 1.0
+      # FORK Seconds of extra holding needed for the ramp to reach its cap.
+      Ramp-Seconds: 3.0
+      # FORK Percentage points of arrow damage added per level at a complete ramp.
+      Damage-Bonus-Per-Level-PP: 25.0
+      # FORK Percentage points of arrow speed added per level at a complete ramp.
+      Speed-Bonus-Per-Level-PP: 5.0
+      # FORK Hard caps on the damage and speed bonuses, whatever the level.
+      Max-Damage-Bonus-PP: 75.0
+      Max-Speed-Bonus-PP: 20.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Overdraw'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lOverdraw &7(&bI-&bIII&7)'
+      Description:
+        - '&7Hold a fully drawn bow to ramp'
+        - '&7arrow damage and speed over &c3 seconds&7.'
+        - '&7Up to &c+25% damage&7 per level (max &c75%&7).'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Straight Shot:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # FORK Ticks an arrow may fly before it is removed (20 ticks = 1 second).
+      Max-Flight-Ticks: 200
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Straight Shot'
+    MaxPower: 1
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lStraight Shot &7(&bI&7)'
+      Description:
+        - '&7Arrows fly without gravity and'
+        - '&7are removed after &c10 seconds&7 in flight.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Tether:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Sprint lock at level I, plus this many ticks per extra level.
+      Base-Duration-Ticks: 20
+      Duration-Per-Level-Ticks: 20
+      # FORK Slowness amplifier for mobs (0 = Slowness I, 1 = Slowness II).
+      Mob-Slowness-Amplifier: 1
+      # FORK Whether players also cannot start sprinting again during the lock.
+      Block-Re-Sprint: true
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Tether'
+    MaxPower: 2
+    Enchantment-Type: 'Bow'
+    Chance-System:
+      Base: 10
+      Increase: 10
+    Info:
+      Name: '&e&lTether &7(&bI-&bII&7)'
+      Description:
+        - '&7Arrow hits can stop a player'
+        - '&7sprinting for &c1-2 seconds&7 by level.'
+        - '&7Mobs receive Slowness instead.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Quickdraw:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Draw percentage needed at level I.
+      Base-Threshold-PP: 70.0
+      # FORK Percentage points the threshold drops per extra level.
+      Decrease-Per-Level-PP: 10.0
+      # FORK The threshold never drops below this percentage.
+      Min-Threshold-PP: 30.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Quickdraw'
+    MaxPower: 3
+    Enchantment-Type: 'Bow'
+    Info:
+      Name: '&e&lQuickdraw &7(&bI-&bIII&7)'
+      Description:
+        - '&7Release at &c70%&7 draw, less per level,'
+        - '&7to launch at full draw speed.'
+        - '&7Counts as fully drawn for Sniper.'
+        - '&7Overdraw still needs a real fully drawn hold.'
+        - '&7Stacking: Fired bow only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBows'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Bulwark:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # FORK Share of the first hit absorbed at level I.
+      Base-Absorb-PP: 30.0
+      # FORK Percentage points added per extra level.
+      Absorb-Per-Level-PP: 10.0
+      # FORK Hard cap on the absorbed share.
+      Max-Absorb-PP: 75.0
+      # FORK Seconds before the next hit can be absorbed.
+      Cooldown-Seconds: 9
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Bulwark'
+    MaxPower: 3
+    Enchantment-Type: 'Chestplate'
+    Info:
+      Name: '&e&lBulwark &7(&bI-&bIII&7)'
+      Description:
+        - '&7The first hit after a &c9 second&7'
+        - '&7cooldown is &c30%&7 absorbed.'
+        - '&7Higher levels absorb more.'
+        - '&7Stacking: Chestplate only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplates'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Undying:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # FORK Health the wearer is left with when a lethal hit is saved.
+      Leave-Health-HP: 1.0
+      # FORK Seconds before Undying can save the same wearer again.
+      Cooldown-Seconds: 90
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Undying'
+    MaxPower: 1
+    Enchantment-Type: 'Chestplate'
+    Info:
+      Name: '&e&lUndying &7(&bI&7)'
+      Description:
+        - '&7A lethal hit leaves you at &c1 HP&7'
+        - '&7instead of killing you, once every'
+        - '&c90 seconds&7. If it saves you, a'
+        - '&7Totem of Undying is not consumed.'
+        - '&7Stacking: Chestplate only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplates'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
+  Tenacity:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # FORK Health percentage below which the reduction starts to grow.
+      Threshold-Percent: 60.0
+      # FORK Percentage points of reduction per level at the deepest point.
+      Reduction-Per-Level-PP: 10.0
+      # FORK Hard cap on the reduction, whatever the level.
+      Max-Reduction-PP: 35.0
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Tenacity'
+    MaxPower: 3
+    Enchantment-Type: 'Chestplate'
+    Info:
+      Name: '&e&lTenacity &7(&bI-&bIII&7)'
+      Description:
+        - '&7Below &c60%&7 health, incoming damage'
+        - '&7is reduced, growing as health drops.'
+        - '&7Default: up to &c10%&7 per level, cap &c35%&7.'
+        - '&7Stacking: Chestplate only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aChestplates'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Stripper:
+    Enabled: true
+    Rarity: 'Unique'
+    Tuning:
+      # FORK Connected logs stripped at level I.
+      Base-Limit: 4
+      # FORK Extra connected logs per level after the first.
+      Limit-Per-Level: 2
+      # FORK Hard cap on connected logs, whatever the level.
+      Max-Limit: 16
+      # FORK Durability points the whole strip costs (0 = free).
+      Durability-Cost: 1
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Stripper'
+    MaxPower: 3
+    Enchantment-Type: 'Axe'
+    Info:
+      Name: '&e&lStripper &7(&bI-&bIII&7)'
+      Description:
+        - '&7Right-click a log to strip up to'
+        - '&c4&7 connected logs, &c+2&7 per level.'
+        - '&7Costs &c1&7 durability by default.'
+        - '&7Stacking: Main hand only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aAxes'
+    Categories:
+      - 'Unique'
+  #Do not change this line.
+  Wade:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # FORK WATER_MOVEMENT_EFFICIENCY added per level.
+      Water-Efficiency-Per-Level: 0.15
+      # FORK MOVEMENT_EFFICIENCY added per level.
+      Land-Efficiency-Per-Level: 0.05
+      # FORK Caps on the two attribute amounts.
+      Max-Water-Efficiency: 0.75
+      Max-Land-Efficiency: 0.25
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Wade'
+    MaxPower: 3
+    Enchantment-Type: 'Boots'
+    Info:
+      Name: '&e&lWade &7(&bI-&bIII&7)'
+      Description:
+        - '&7Move more freely in water and'
+        - '&7over rough ground while worn.'
+        - '&7Higher levels add more.'
+        - '&7Stacking: Boots only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aBoots'
+    Categories:
+      - 'Elite'

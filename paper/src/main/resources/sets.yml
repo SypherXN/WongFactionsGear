@@ -1,0 +1,210 @@
+# GearSets configuration.
+#
+# A piece belongs to a set through two PersistentDataContainer tags:
+#   gearsets:set    the set id
+#   gearsets:piece  head / chest / legs / feet
+# A set is active only while all four armour slots hold pieces with the same set id, the piece tag
+# for their own slot, and the configured material.
+#
+# pieces: exactly four entries; slot is head/chest/legs/feet and material must fit that slot.
+# effects.damage-dealt: +X% PvP damage dealt (percent).
+# effects.damage-taken: -Y% damage taken from entity hits (percent, 0-100).
+# effects.knockback: -Z% knockback taken (percent, 0-100; 0 disables).
+# effects.mob-damage-dealt: +X% damage to mobs (percent; melee and player-fired projectiles,
+#   never PvP). Spawner-spawned mobs still take it; only their XP/drops are excluded.
+# effects.mob-xp-multiplier: XP multiplier for mobs the wearer kills (1.0 = unchanged, max 10).
+# effects.mob-drops-multiplier: multiplier for eligible common vanilla mob drops (1.0 = unchanged,
+#   max 10). Extra copies are added; originals, rare loot and custom rewards are untouched.
+# effects.bow-damage-dealt: +X% damage from arrows actually fired with a bow (percent; crossbows,
+#   tridents and dispenser shots are excluded). Applies to PvP and PvE.
+# effects.potion-effects: optional list of TYPE:level (level 1 = amplifier 0). Applied as short
+#   refreshed pulses while the set is complete, never over a stronger or equal external effect.
+#   Example (Phantom): "SPEED:4".
+# display.color: hex colour used by the aura, item names and leather tint.
+# display.particles.interval-ticks: aura interval per player, in 10-tick task steps (minimum 10).
+# display.leather-tint: dye leather pieces with the set colour when given.
+# display.item-name-color: colour set item names with the set colour.
+# Scoreboard glow is intentionally not supported; it conflicts with other scoreboard plugins.
+
+sets:
+  yeti:
+    name: Yeti
+    pieces:
+      - slot: head
+        material: LEATHER_HELMET
+        name: Yeti Hood
+      - slot: chest
+        material: LEATHER_CHESTPLATE
+        name: Yeti Coat
+      - slot: legs
+        material: LEATHER_LEGGINGS
+        name: Yeti Leggings
+      - slot: feet
+        material: LEATHER_BOOTS
+        name: Yeti Boots
+    effects:
+      damage-dealt: 10.0
+      damage-taken: 10.0
+      knockback: 0.0
+    display:
+      color: "#9BE7FF"
+      particles:
+        enabled: true
+        type: DUST
+        count: 8
+        interval-ticks: 10
+      leather-tint: true
+      item-name-color: true
+
+  phantom:
+    name: Phantom
+    pieces:
+      - slot: head
+        material: LEATHER_HELMET
+        name: Phantom Mask
+      - slot: chest
+        material: LEATHER_CHESTPLATE
+        name: Phantom Vest
+      - slot: legs
+        material: LEATHER_LEGGINGS
+        name: Phantom Trousers
+      - slot: feet
+        material: LEATHER_BOOTS
+        name: Phantom Steps
+    effects:
+      damage-dealt: 25.0
+      damage-taken: 0.0
+      knockback: 0.0
+      potion-effects:
+        - "SPEED:4"
+    display:
+      color: "#FF4E6A"
+      particles:
+        enabled: true
+        type: DUST
+        count: 8
+        interval-ticks: 10
+      leather-tint: true
+      item-name-color: true
+
+  yijki:
+    name: Yijki
+    pieces:
+      - slot: head
+        material: LEATHER_HELMET
+        name: Yijki Crown
+      - slot: chest
+        material: LEATHER_CHESTPLATE
+        name: Yijki Robe
+      - slot: legs
+        material: LEATHER_LEGGINGS
+        name: Yijki Wraps
+      - slot: feet
+        material: LEATHER_BOOTS
+        name: Yijki Sandals
+    effects:
+      damage-dealt: 0.0
+      damage-taken: 20.0
+      knockback: 0.0
+    display:
+      color: "#FFCC33"
+      particles:
+        enabled: true
+        type: DUST
+        count: 8
+        interval-ticks: 10
+      leather-tint: true
+      item-name-color: true
+
+  traveller:
+    name: Traveller
+    pieces:
+      - slot: head
+        material: LEATHER_HELMET
+        name: Traveller Hat
+      - slot: chest
+        material: LEATHER_CHESTPLATE
+        name: Traveller Coat
+      - slot: legs
+        material: LEATHER_LEGGINGS
+        name: Traveller Trousers
+      - slot: feet
+        material: LEATHER_BOOTS
+        name: Traveller Boots
+    effects:
+      damage-dealt: 35.0
+      damage-taken: 0.0
+      knockback: 0.0
+    display:
+      color: "#8A6BFF"
+      particles:
+        enabled: true
+        type: DUST
+        count: 8
+        interval-ticks: 10
+      leather-tint: true
+      item-name-color: true
+
+  grinder:
+    name: Grinder
+    pieces:
+      - slot: head
+        material: LEATHER_HELMET
+        name: Grinder Hood
+      - slot: chest
+        material: LEATHER_CHESTPLATE
+        name: Grinder Coat
+      - slot: legs
+        material: LEATHER_LEGGINGS
+        name: Grinder Leggings
+      - slot: feet
+        material: LEATHER_BOOTS
+        name: Grinder Boots
+    effects:
+      damage-dealt: 0.0
+      damage-taken: 0.0
+      knockback: 0.0
+      mob-damage-dealt: 25.0
+      mob-xp-multiplier: 2.0
+      mob-drops-multiplier: 2.0
+    display:
+      color: "#F07824"
+      particles:
+        enabled: true
+        type: DUST
+        count: 8
+        interval-ticks: 10
+      leather-tint: true
+      item-name-color: true
+
+  ranger:
+    name: Ranger
+    pieces:
+      - slot: head
+        material: LEATHER_HELMET
+        name: Ranger Hood
+      - slot: chest
+        material: LEATHER_CHESTPLATE
+        name: Ranger Coat
+      - slot: legs
+        material: LEATHER_LEGGINGS
+        name: Ranger Trousers
+      - slot: feet
+        material: LEATHER_BOOTS
+        name: Ranger Boots
+    effects:
+      damage-dealt: 0.0
+      damage-taken: 5.0
+      knockback: 0.0
+      bow-damage-dealt: 30.0
+      potion-effects:
+        - "SPEED:4"
+    display:
+      color: "#4E9B40"
+      particles:
+        enabled: true
+        type: DUST
+        count: 8
+        interval-ticks: 10
+      leather-tint: true
+      item-name-color: true

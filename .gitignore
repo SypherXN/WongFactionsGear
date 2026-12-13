@@ -1,3 +1,29 @@
 .code-review-graph/
 opencode-usage.json
 plans/
+.sources/
+
+### IntelliJ
+.kotlin/
+.idea/
+!.idea/icon.png
+
+### Gradle
+.gradle
+build/
+
+### Servers
+run/
+
+### Output
+jars/
+
+### Local only
+/enchants-dump2.txt
+# Third-party Factions build dependency; no redistribution rights, supply it locally.
+/libs/
+*.log
+
+### Local analysis output
+/reports/
+/research_notes/
