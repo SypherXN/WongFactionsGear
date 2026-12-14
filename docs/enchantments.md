@@ -1,0 +1,289 @@
+# CrazyEnchantments — Complete Enchantment Reference
+
+All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` are enabled by default (`Enabled: true`). Base/default enchant limit per item is `9` (`config.yml`).
+
+## Global Mechanics
+
+- **Chance formula (`CEnchantment.java`):** `chance + chanceIncrease * (level - 1)`, rolled against `0..100` (`<= scaledChance` passes; `DEATHBRINGER` rolls `0..99 < scaledChance`).
+- **Shared damage caps (`config.yml`, `DamageModifiers`, `HitAccumulator`):**
+  - `Incoming-Reduction-Cap-PP`: `80.0%` additive cap across `Valor`, `Armored`, `Heavy`, and `Tank`.
+  - `Bonus-Damage-Cap-HP`: `0.0` (uncapped by default; when positive, caps total outgoing bonus HP across `Venom` + `HIGHEST` bonus lanes).
+- **Heal reduction (`BlightState`):** `Blight` scales all CE heals and `EntityRegainHealthEvent`.
+- **Known broken / no-op enchants:**
+  - **Harvester** (`Hoe`): returns early when the crop is grown (`HoeEnchantments.java:158`).
+  - **Green Thumb** (`Hoe`): consumes durability and spawns particles, but `VanillaCropSupport.growCrop()` checks `instanceof Farmland` instead of `Ageable`, so crops never grow (`VanillaCropSupport.java:31-37`).
+
+---
+
+## Boots
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Gears** (`GEARS`) | Legendary | 3 | Equipped | Infinite `SPEED` at `level`. |
+| **Wings** (`WINGS`) | Legendary | 1 | Passive / Move | Grants flight in non-blacklisted worlds; grounds wearer if a visible nearby enemy is present. |
+| **Rocket Escape** (`ROCKET`) | Elite | 3 | On-damaged | At `<= 30%` max HP, launches wearer up after 1 tick (`Y = [4.5, 5.0, 5.5]`), grants fall immunity, explosion particle. CD: `[30, 25, 20]s`. |
+| **Springs** (`SPRINGS`) | Elite | 5 | Equipped | Infinite `JUMP_BOOST` at `level` (strongest worn Jump Boost wins). |
+| **Anti Gravity** (`ANTIGRAVITY`) | Elite | 3 | Equipped | Infinite `JUMP_BOOST` at `level + 2` (Jump Boost III–V). |
+| **Ender Walker** (`ENDER_WALKER`) | Ultimate | 5 | On-damaged | Cancels `POISON` and `WITHER` damage ticks; levels IV–V heal `0.5 HP` per cancelled tick (1s shared CD). |
+| **Metaphysical** (`METAPHYSICAL`) | Ultimate | 4 | Passive | Resists external `SLOWNESS` with `[30, 50, 70, 90]%` chance (ignores self/infinite CE armor effects). |
+| **Wade** (`WADE`) | Elite | 3 | Equipped | Transient attributes: `+0.15/lvl` `WATER_MOVEMENT_EFFICIENCY` (cap `0.75`), `+0.05/lvl` `MOVEMENT_EFFICIENCY` (cap `0.25`). |
+
+*(Boots can also roll **Ender Shift** — see Helmet & Boots.)*
+
+---
+
+## Helmet & Boots
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Ender Shift** (`ADRENALINE`) | Unique | 3 | Ticking | Uses highest worn level across helmet/boots. At `<= 35%` max HP, grants `SPEED` (I/I/II) and `HEALTH_BOOST I` (+4 max HP) for `5s` (refreshed); clears above `40%` max HP. |
+
+---
+
+## Helmets
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Glowing** (`GLOWING`) | Simple | 1 | Equipped | Infinite `NIGHT_VISION`. |
+| **Aquatic** (`MERMAID`) | Simple | 1 | Equipped | Infinite `WATER_BREATHING I`. |
+| **Implants** (`IMPLANTS`) | Ultimate | 3 | Ticking | Every `[6, 5, 4]s`, restores `1.0 HP` and `1` food point if below max. |
+| **Commander** (`COMMANDER`) | Unique | 5 | On-move | Grants wearer and allies within `4 + level` blocks `HASTE II` for `3s`. |
+| **Destruction** (`DESTRUCTION`) | Legendary | 5 | Ticking (`10% + 5%/lvl`) | Every `3s`, rolls to deal `1.5 HP` (`SyntheticHit`) to 1 random enemy within `4` blocks (optional `SLOWNESS I` ships disabled). |
+
+---
+
+## Chestplates
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Blood Lust** (`BLOODLUST`) | Legendary | 6 | On-hit / bleed (`5% + 3%/lvl`) | On landed melee hit or nearby enemy bleed tick within `3` blocks per axis (7×7×7), heals `0.5 HP` (1s shared CD). |
+| **Spirit Link** (`SPIRIT_LINK`) | Elite | 5 | On-damaged (`10% + 5%/lvl`) | Heals allies within `6` blocks (excludes wearer) for `1.0 + 0.25 * (level - 1) HP` (2s CD). |
+| **Curse** (`CURSE`) | Unique | 5 | Ticking | At `<= [20, 25, 30, 35, 40]%` max HP, fills missing `STRENGTH I`, `SLOWNESS I`, and `RESISTANCE` (`I` at I–IV, `II` at V). Disarms above cut; re-arms `+5%` above cut. |
+| **Last Stand** (`LAST_STAND`) | Ultimate | 1 | On-damaged | If hit would leave wearer `<= 20%` max HP, flushes accumulator and grants `ABSORPTION II` (`5s`) + `RESISTANCE I` (`4s`). CD: `75s`. |
+| **Bulwark** (`BULWARK`) | Elite | 3 | On-damaged (`NORMAL`) | Reduces final damage on next uncancelled hit by `30% + 10% * (level - 1)` (cap `75%`); `9s` CD spent at `MONITOR`. |
+| **Undying** (`UNDYING`) | Legendary | 1 | On-damaged (`MONITOR`) | Retargets lethal final damage to leave `1.0 HP` (prevents Totem use). CD: `90s`. |
+| **Tenacity** (`TENACITY`) | Ultimate | 3 | On-damaged (`LOW`) | Below `60%` HP, reduces final damage linearly as HP drops, up to `10% * level` (cap `35%`). |
+
+---
+
+## Leggings
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Lifebloom** (`LIFEBLOOM`) | Unique | 5 | On-death (`10% + 5%/lvl`) | Fully heals allies within `8` blocks on wearer's death. |
+| **Plague Carrier** (`PLAGUE_CARRIER`) | Unique | 8 | Ticking | At `<= 30%` max HP, poisons unpoisoned enemies within `4` blocks (`POISON I`, `4s`) and spawns passive creepers that burst after `4s` for `4.0 HP` in `3` blocks. `60s` CD; re-arms above `50%` HP or 10m timeout. |
+
+---
+
+## Armor (All Pieces)
+
+### Passive Stat / Potion / Utility
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Hulk** (`HULK`) | Legendary | 2 | Equipped | Infinite `STRENGTH`, `RESISTANCE`, `SLOWNESS` at `level`. |
+| **Drunk** (`DRUNK`) | Legendary | 3 | Equipped | Infinite `STRENGTH`, `MINING_FATIGUE`, `SLOWNESS` at `level`. |
+| **Ninja** (`NINJA`) | Elite | 2 | Equipped | Infinite `SPEED`, `HEALTH_BOOST` at `level`. |
+| **Overload** (`OVERLOAD`) | Legendary | 5 | Equipped | Infinite `HEALTH_BOOST` at `level` (+2 hearts/lvl; strongest worn wins). |
+| **Obsidianshield** (`BURNSHIELD`) | Elite | 1 | Equipped | Infinite `FIRE_RESISTANCE`. |
+| **Cyborg** (`CYBORG`) | Elite | 1 | Equipped | Infinite `SPEED I`, `STRENGTH I`, `JUMP_BOOST I`. |
+| **Clarity** (`CLARITY`) | Elite | 3 | Passive | Cancels `BLINDNESS` effects with level `<= highest(3, wornLevel)`. |
+| **Hardened** (`HARDENED`) | Elite | 3 | On-armor-wear (`HIGH`) | Each remaining durability wear point has `[10, 20, 30]%` chance to be skipped. |
+| **Nursery** (`NURSERY`) | Simple | 5 | On-move (`5% + 5%/lvl`) | Heals `1.0 HP` at most once per `20` ticks. |
+| **Protection** (`ANGEL`) | Ultimate | 5 | On-move | Grants wearer and allies within `4 + level` blocks `REGENERATION I` for `3s`. |
+
+### Damage Reduction & Outgoing Multipliers
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Valor** (`VALOR`) | Ultimate | 5 | On-damaged | `-1.125% * level` incoming damage per piece while holding a sword (shares 80pp cap). |
+| **Armored** (`ARMORED`) | Legendary | 4 | On-damaged | `-1.85% * level` incoming sword melee damage per piece (shares 80pp cap). |
+| **Heavy** (`HEAVY`) | Unique | 5 | On-damaged | `-2.0% * level` incoming arrow damage per piece (shares 80pp cap). |
+| **Tank** (`TANK`) | Ultimate | 4 | On-damaged | `-1.85% * level` incoming axe melee damage per piece (shares 80pp cap). |
+| **Marksman** (`MARKSMAN`) | Ultimate | 4 | On-bow-hit | `+1.5% * level` outgoing arrow damage per piece, capped at `25%`. |
+| **Deathbringer** (`DEATHBRINGER`) | Legendary | 3 | On-hit (`3% + 2%/lvl`/pc) | Each piece rolls (`0..99 < chance`); `>= 1` proc multiplies outgoing hit by `1.5×` once. |
+| **Diminish** (`SAVIOR`) | Legendary | 5 | On-damaged (`15% + 5%/lvl`/pc) | Halves incoming base damage (`× 0.5`) per procced piece. |
+| **Crouch** (`CROUCH`) | Ultimate | 3 | On-damaged (`10% + 5%/lvl`/pc) | While sneaking, scales incoming base damage by `max(0, 1 - (0.10 + 0.05 * level))` per procced piece. |
+| **Leadership** (`LEADERSHIP`) | Ultimate | 5 | On-hit (`10% + 5%/lvl`/pc) | Adds `+0.5 HP` flat damage per friendly player within `4 + level` blocks. |
+| **Aegis** (`AEGIS`) | Ultimate | 6 | On-damaged (`HIGH`) | Tracks distinct melee player attackers over `5s`; attackers past `8 - highestLevel` deal `0.5×` base damage. |
+| **Creeper Armor** (`CREEPER_ARMOR`) | Unique | 3 | On-explosion (`HIGH`) | Reduces final explosion damage (and folded bow splash) by `[33, 67, 100]%` summed across pieces (cap `100%`). Level 3 blocks knockback and heals `1.0 HP` (`3s` CD). |
+
+### Defensive Procs, Saves, Counter-Attacks & Death Effects
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Dodge** (`MANEUVER`) | Legendary | 3 | On-damaged (`10% + 5%/lvl`/pc) | Cancels incoming `EntityDamageByEntityEvent`. |
+| **Death God** (`SYSTEMREBOOT`) | Legendary | 3 | On-damaged (`10% + 5%/lvl`/pc) | If `health <= finalDamage`, cancels hit and restores full health. |
+| **Feign Death** (`FEIGN_DEATH`) | Legendary | 4 | On-damaged (`5% + 5%/lvl`) | If direct hit would leave wearer `<= 25%` max HP, cancels hit and hides wearer for `6s` (or until `level` outgoing player hits). CD: `120s`. |
+| **Arrow Deflect** (`ARROW_DEFLECT`) | Ultimate | 4 | On-arrow-hit | After an enemy arrow deals damage, blocks further enemy arrows for `750ms * highestLevel`. |
+| **Enlightened** (`ENLIGHTENED`) | Legendary | 5 | On-damaged (`10% + 5%/lvl`/pc) | Heals wearer `level` HP before damage. |
+| **Angelic** (`ANGELIC`) | Ultimate | 5 | On-damaged (`6% + 3%/lvl`) | Heals `0.5 HP/s` for `5s` (`2.5 HP` total); no refresh while active. |
+| **Spirits** (`SPIRITS`) | Elite | 10 | On-damaged (`4% + 1%/lvl`) | Summons invulnerable Blazes (more at IV/VII/X) for `10s` that heal allies/wearer within `4` blocks for `1.0 HP` every `2s` (`30s` CD). |
+| **Wither** (`WITHER`) | Elite | 5 | On-damaged (`10% + 3%/lvl`/pc) | Inflicts `WITHER III` (`2s`) on attacker. |
+| **Frozen** (`FREEZE`) | Unique | 2 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `SLOWNESS` (II/III, `3s`) on attacker. |
+| **Poisoned** (`PAINGIVER`) | Unique | 4 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `POISON` (`level`, `3s`) on attacker. |
+| **Smoke Bomb** (`SMOKEBOMB`) | Unique | 3 | On-damaged (`5% + 5%/lvl`/pc) | Inflicts `SLOWNESS II` and `BLINDNESS I` (`3s`) on attacker. |
+| **Voodoo** (`VOODOO`) | Unique | 3 | On-damaged (`15% + 5%/lvl`/pc) | Inflicts `WEAKNESS` (`level`, `5s`) on attacker. |
+| **Molten** (`MOLTEN`) | Simple | 5 | On-damaged (`10% + 1%/lvl`/pc) | Ignites attacker for `2 * level` seconds. |
+| **Cactus** (`CACTUS`) | Simple | 3 | On-damaged (`25% + 25%/lvl`/pc) | Deals `level` HP back to attacker. |
+| **Stormcaller** (`STORMCALLER`) | Elite | 5 | On-damaged (`10% + 5%/lvl`/pc) | Lightning at attacker (`5.0` dmg) + `5.0` lightning dmg to entities within `2` blocks of wearer. |
+| **Shockwave** (`SHOCKWAVE`) | Elite | 3 | On-damaged (`10% + 5%/lvl`/pc) | Flings attacker (`wearer.dir * 2`, `Y = 1.25`). |
+| **Ragdoll** (`RAGDOLL`) | Unique | 4 | On-melee (`MONITOR`) | Pushes wearer away 1 tick later (horiz `[1.05, 1.35, 1.65, 1.95]`, `Y = 0.1`, `1s` CD). |
+| **Self Destruct** (`SELFDESTRUCT`) | Simple | 5 | On-PvP-death | Explodes for `5.0` dmg + knockback in `3` blocks and removes item drops (in combat area). |
+| **Recover** (`RECOVER`) | Simple | 1 | On-PvP-death | Grants killer `ABSORPTION III` (`8s`) and `REGENERATION II` (`5s`) (in combat area). |
+
+### Auras (On-Move, `3.0`-Block Radius) & Ally Summons (`2m` CD, `60s` Lifespan)
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Blizzard** (`BLIZZARD`) | Simple | 1 | Aura | Inflicts `SLOWNESS` (`level`, `5s`). |
+| **Acid Rain** (`ACIDRAIN`) | Unique | 3 | Aura (`5% + 5%/lvl`) | Inflicts `POISON II` (`4s`). |
+| **Sand Storm** (`SANDSTORM`) | Unique | 1 | Aura (`5% + 5%/lvl`) | Inflicts `BLINDNESS I` (`10s`). |
+| **Radiant** (`RADIANT`) | Simple | 3 | Aura | Ignites enemy for `5s`. |
+| **Intimidate** (`INTIMIDATE`) | Simple | 2 | Aura | Inflicts `WEAKNESS` (`level`, `3s`). |
+| **Tamer** (`TAMER`) | Unique | 5 | On-combat | Summons `1 * level` Wolves. |
+| **Guardians** (`GUARDS`) | Ultimate | 3 | On-combat | Summons `level` Iron Golems. |
+| **Bee Keeper** (`BEEKEEPER`) | Simple | 2 | On-combat | Summons `1 * level` Bees. |
+| **Undead Ruse** (`NECROMANCER`) | Elite | 3 | On-combat | Summons `2 * level` Zombies. |
+| **Infestation** (`INFESTATION`) | Simple | 2 | On-combat | Summons `3 * level` Endermites and `3 * level` Silverfish. |
+
+---
+
+## Swords
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Rage** (`RAGE`) | Legendary | 3 | On-hit | Stacks multiplier by `level * 0.1` up to `MaxRageLevel` (`4`); resets after `2s` without a hit (or on taking damage if `Break-Rage-On-Damage: true`). |
+| **Fast Turn** (`FASTTURN`) | Legendary | 2 | On-hit (`5% + 5%/lvl`) | Multiplies hit by `1 + 1/3` (`1.333×`). |
+| **Execute** (`EXECUTE`) | Elite | 7 | Direct melee | `+3.0% * level` damage to targets at `<= 30%` max HP. |
+| **Assassin** (`ASSASSIN`) | Ultimate | 5 | Direct melee | `<= 2.0` blocks: `+5.0% * level` damage; `> 2.0` blocks: `0.9×` damage. |
+| **Enrage** (`ENRAGE`) | Elite | 3 | Direct melee | `+10.0% * level * (1 - health/maxHealth)` damage. |
+| **Greatsword** (`GREATSWORD`) | Unique | 5 | Direct melee | `+4.0% * level` damage to targets holding a bow/crossbow. |
+| **Thundering Blow** (`THUNDERING_BLOW`) | Simple | 3 | Direct melee (`5% + 3%/lvl`) | Visual lightning + `1.0 * level` flat bonus HP. |
+| **Double Strike** (`DOUBLE_STRIKE`) | Legendary | 3 | Direct melee (`5% + 3%/lvl`) | Adds a second instance of pre-multiplier damage at `MONITOR` (`1s` CD). |
+| **Block** (`BLOCK`) | Ultimate | 3 | On-melee (`6% + 3%/lvl`) | While held, cancels incoming melee hit and reflects `[25, 35, 45]%` of pre-mitigation damage. |
+| **Inversion** (`INVERSION`) | Ultimate | 4 | On-melee (`4% + 2%/lvl`) | While held, cancels incoming melee hit and heals `[1, 2, 2, 3] HP` (`2s` CD). |
+| **Disintegrate** (`DISINTEGRATE`) | Ultimate | 4 | PvP `MONITOR` (`5% + 3%/lvl`) | Wears all enemy armor by `clamp(floor(finalDamage / 4), 1, 4)` per piece (never breaks a piece). |
+| **Vampire** (`VAMPIRE`) | Unique | 3 | On-hit (`5% + 5%/lvl`) | Schedules `[1, 2, 3] HP` heal after `3s` (1 pending per wielder). |
+| **Lifesteal** (`LIFESTEAL`) | Legendary | 5 | On-hit (`15% + 5%/lvl`) | Heals wielder `level` HP immediately. |
+| **Nutrition** (`NUTRITION`) | Simple | 3 | On-hit (`15% + 5%/lvl`) | Adds `2 * level` saturation (cap `20`). |
+| **Skill Swipe** (`SKILLSWIPE`) | Unique | 5 | On-hit PvP (`5% + 5%/lvl`) | Transfers up to `4 + level` XP points from victim to attacker. |
+| **Obliterate** (`OBLITERATE`) | Simple | 3 | On-hit (`15% + 5%/lvl` yml) | Launches victim (`dir * 8, Y = 5.0`) unless Shackle suppresses knockback. |
+| **Paralyze** (`PARALYZE`) | Elite | 3 | On-hit (`15% + 5%/lvl`) | Visual lightning + `SLOWNESS III` & `MINING_FATIGUE III` (`3s`) + `5.0` magic dmg within `2` blocks of attacker. |
+| **Ice Aspect** (`SLOWMO`) | Ultimate | 3 | On-hit (`5% + 5%/lvl`) | `SLOWNESS` (II–IV, `3s`). |
+| **Trap** (`TRAP`) | Elite | 2 | On-hit (`10% + 5%/lvl`) | `SLOWNESS III` (`3s`). |
+| **Poison** (`VIPER`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `POISON` (II–IV, `5s`). |
+| **Blind** (`BLINDNESS`) | Elite | 2 | On-hit (`5% + 1%/lvl`) | `BLINDNESS` (`level`, `3s`). |
+| **Famished** (`FAMISHED`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `HUNGER II` (`10s`). |
+| **Insomnia** (`INSOMNIA`) | Simple | 1 | Direct PvP (`10% + 5%/lvl`) | `SLOWNESS II`, `MINING_FATIGUE II`, `NAUSEA I` (`3s`). |
+| **Blight** (`BLIGHT`) | Legendary | 3 | On-hit (`15% + 5%/lvl`) | Reduces victim's healing by `25% + 12.5% * (level - 1)` for `3 + (level - 1)s`. |
+| **Bounty** (`BOUNTY`) | Ultimate | 3 | On-mob-kill (`5% + 5%/lvl`) | Pays `$2–$8` Vault currency. |
+| **Inquisitive** (`INQUISITIVE`) | Legendary | 5 | On-kill (`50% + 25%/lvl`) | Multiplies dropped XP by `level + 1`. |
+| **Headless** (`HEADLESS`) | Simple | 5 | On-kill (`10% + 10%/lvl`) | Drops player head or eligible mob head. |
+| **Charge** (`CHARGE`) | Unique | 5 | On-player-kill | Grants killer and allies within `4 + level` blocks `SPEED II` (`10s`). |
+| **Revenge** (`REVENGE`) | Unique | 1 | On-ally-death | When an ally dies within `10` blocks, grants `SPEED II`, `REGENERATION I`, `HASTE II` (`5s`). |
+| **Demon Forged** (`DEMONFORGED`) | Elite | 4 | Direct PvP (`10% + 5%/lvl`) | Wears 1 random enemy armor piece by `1` durability. (`Sword-with-Copper`) |
+| **Shackle** (`SHACKLE`) | Elite | 3 | On-hit (`50% + 25%/lvl`) | Cancels knockback to spawner-spawned mobs. (`Sword-with-Copper`) |
+| **Kill Aura** (`KILL_AURA`) | Legendary | 5 | On-kill (`3% + 1%/lvl`) | Kills up to `level` extra mobs in a WildStacker stack if damaged within `5s`. |
+
+---
+
+## Axes
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Rekt** (`REKT`) | Legendary | 3 | On-hit (`5% + 1%/lvl`) | Multiplies hit by `2.0×`. |
+| **Confusion** (`CONFUSION`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `NAUSEA I` for `9 + level` seconds. |
+| **Cursed** (`CURSED`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `MINING_FATIGUE II` for `9 + level` seconds. |
+| **Ravenous** (`FEEDME`) | Unique | 5 | On-hit (`10% + 5%/lvl`) | Restores `2 * level` food points (up to `20`). |
+| **Berserk** (`BERSERK`) | Unique | 3 | On-hit (`10% + 1%/lvl`) | Grants wielder `STRENGTH` & `MINING_FATIGUE` at `level` for `5 + level` seconds. |
+| **Blessed** (`BLESSED`) | Ultimate | 3 | On-hit (`10% + 5%/lvl`) | Clears `BLINDNESS`, `NAUSEA`, `HUNGER`, `POISON`, `SLOWNESS`, `MINING_FATIGUE`, `WEAKNESS`, `WITHER` from wielder (not Bleed). |
+| **Bleed** (`BLEED`) | Ultimate | 6 | Direct `MONITOR` (`8% + 2%/lvl`) | Applies 1 Bleed stack (cap `5`, `5s`): `0.5 HP/stack` every `1s` (armor applies) + `5%/stack` move slow (cap `60%`). |
+| **Deep Wounds** (`DEEP_WOUNDS`) | Unique | 3 | Passive | Multiplies Bleed proc chance by `[1.25, 1.50, 1.75]`. |
+| **Devour** (`DEVOUR`) | Legendary | 4 | Direct melee | `+[5, 10, 15, 20]%` damage to bleeding targets. |
+| **Decapitation** (`DECAPITATION`) | Simple | 5 | On-kill (`10% + 10%/lvl`) | Drops player head or eligible mob head. |
+| **Battle Cry** (`BATTLECRY`) | Elite | 5 | On-hit (`10% + 5%/lvl`) | Flings non-allied entities within `3` blocks away (`strength 1.0, Y = 0.5`). |
+| **Tree Feller** (`TREEFELLER`) | Simple | 5 | On-mine (`5% + 1%/lvl`) | Fells connected logs within `5` horiz blocks, up to `5 * level + 1` logs. |
+| **Stripper** (`STRIPPER`) | Unique | 3 | Right-click log | Strips up to `min(16, 4 + 2 * (level - 1))` connected logs (`1` durability). |
+| **Pummel** (`PUMMEL`) | Elite | 3 | `MONITOR` (`8% + 4%/lvl`) | `SLOWNESS II` for `[3, 4, 5]s` on victim + up to 31 enemies within `3` blocks. |
+| **Cleave** (`CLEAVE`) | Ultimate | 7 | `MONITOR` (`12% + 2%/lvl`) | Splashes `35%` of final damage (`SyntheticHit`, no chaining) to up to `4` nearest enemies within `1.0 + 0.5 * level` blocks. |
+| **Arrow Break** (`ARROW_BREAK`) | Elite | 6 | On-arrow (`10% + 5%/lvl`) | While held, cancels incoming arrow hit and removes arrow. |
+| **Blacksmith** (`BLACKSMITH`) | Legendary | 5 | Direct PvP (`6% + 3%/lvl`) | Halves hit (`0.5×`) and repairs wearer's most damaged armor by `[1, 1, 1, 2, 2]` durability at `MONITOR`. |
+| **Anti Gank** (`ANTI_GANK`) | Legendary | 4 | Direct melee | When `> (6 - level)` distinct players hit wielder in `5s`, `+10%` damage per extra attacker (cap `1.5×`). |
+| **Barbarian** (`BARBARIAN`) | Ultimate | 4 | Direct melee | `+5.0% * level` damage to targets holding an axe. |
+| **Insanity** (`INSANITY`) | Legendary | 8 | Direct melee | `+2.5% * level` damage to targets holding a sword. |
+| **Rogue** (`ROGUE`) | Ultimate | 3 | Direct melee | Hits from `>= 135°` behind victim deal `[1.10, 1.15, 1.20]×` damage (`2s` CD). |
+
+---
+
+## Bows
+
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Boom** (`BOOM`) | Ultimate | 3 | On-land (`20% + 10%/lvl`) | Explodes (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`), clears drops, removes arrow. |
+| **Pull** (`PULL`) | Unique | 3 | On-hit (`25% + 10%/lvl`) | Pulls enemy toward shooter (`velocity 3.0`). |
+| **Venom** (`VENOM`) | Ultimate | 5 | On-hit (`10% + 5%/lvl`) | Adds `1.25 * level` HP burst at `LOWEST` + `POISON` (`level`, `2s`) at `MONITOR`. |
+| **Healing** (`DOCTOR`) | Simple | 3 | On-ally-hit | Heals hit ally `1 + level` HP 1 tick later. |
+| **Piercing** (`PIERCING`) | Legendary | 3 | On-hit (`5% + 5%/lvl`) | Multiplies arrow damage by `2×`. |
+| **Snare** (`SNARE`) | Elite | 1 | On-hit (`25% + 10%/lvl`) | `SLOWNESS II` (`5s`). |
+| **Lightning** (`LIGHTNING`) | Simple | 1 | On-land (`25% + 10%/lvl`) | Visual lightning + `5.0 HP` (`SyntheticHit`) to enemies within `2` blocks (skips direct arrow victim). |
+| **Multi Arrow** (`MULTIARROW`) | Legendary | 5 | On-shoot (`25% + 10%/lvl`) | Fires `1 * level` extra arrows (`0.2` spread). |
+| **Sticky Shot** (`STICKY_SHOT`) | Elite | 3 | On-land/hit (`10% + 10%/lvl`) | Places temporary cobweb (`5s`) at impact or 3×3 cube around hit entity; removes arrow. |
+| **Poison Shot** (`POISON_SHOT`) | Elite | 3 | On-hit (`25% + 5%/lvl`) | `POISON` (`level`, `5s`). |
+| **Unfocus** (`UNFOCUS`) | Simple | 5 | `MONITOR` (`8% + 3%/lvl`) | Reduces target's outgoing bow/crossbow damage by `[10, 20, 30, 40, 50]%` for `[2, 4, 6, 8, 10]s`. |
+| **Arrow Lifesteal** (`ARROW_LIFESTEAL`) | Legendary | 5 | `MONITOR` (`5% + 3%/lvl`) | Heals shooter `20%` of dealt arrow damage (cap `3.0 HP`). |
+| **Pacify** (`PACIFY`) | Unique | 4 | `MONITOR` (`10% + 5%/lvl`) | Freezes enemy player's Rage gain for `[1.0, 1.7, 2.3, 3.0]s`. |
+| **Longbow** (`LONGBOW`) | Ultimate | 4 | On-hit | `+5.0% * level` damage to targets holding a bow/crossbow. |
+| **Eagle Eye** (`EAGLE_EYE`) | Ultimate | 5 | `MONITOR` (`6% + 3%/lvl`) | Wears all enemy armor by `1–4` durability scaling by `15`-block distance bands. |
+| **Infernal** (`INFERNAL`) | Simple | 3 | `MONITOR` (`6% + 3%/lvl`) | `2`-block blast dealing `1.0 HP` and igniting for `[3, 4, 5]s`. |
+| **Explosive** (`EXPLOSIVE`) | Simple | 5 | `MONITOR` (`8% + 3%/lvl`) | `3`-block blast dealing `3.0 + 0.5 * (level - 1) HP`. |
+| **Hellfire** (`HELLFIRE`) | Elite | 5 | `MONITOR` (5 procs/s cap) | `2`-block blast dealing `1.5 + 0.25 * (level - 1) HP` + ignites direct target (`3s`). |
+| **Sniper** (`SNIPER`) | Legendary | 5 | On-hit | With `>= 0.9` draw (or Quickdraw) hitting top `25%` of hitbox, multiplies damage by `[1.5, 2.0, 2.5, 3.0, 3.5]×`. |
+| **Virus** (`VIRUS`) | Unique | 4 | On-hit (`8% + 4%/lvl`) | Extends active timed Poison/Wither by `[25, 50, 75, 100]%` (cap `20s`) and strips `REGENERATION`. |
+| **Teleportation** (`TELEPORTATION`) | Unique | 5 | On-ally-hit (`8% + 4%/lvl`) | Teleports shooter to safe spot within `2` blocks of hit ally if within `30` blocks (`10s` CD). |
+| **Farcast** (`FARCAST`) | Unique | 5 | On-melee (`8% + 4%/lvl`) | While bow held, pushes attacker away (`vel 2.0`); `1.5×` chance at `<= 40%` HP (`3s` CD). |
+| **Overdraw** (`OVERDRAW`) | Legendary | 3 | On-shoot | Holding full draw past `1s` ramps over `3s` up to `+25% * level` damage (cap `75%`) and `+5% * level` speed (cap `20%`). |
+| **Straight Shot** (`STRAIGHT_SHOT`) | Elite | 1 | On-shoot | Disables arrow gravity and removes arrow after `10s`. |
+| **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR` (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). |
+| **Quickdraw** (`QUICKDRAW`) | Ultimate | 3 | On-shoot | Releasing at `>= 70% - 10% * (level - 1)` draw (min `30%`) fires at full-draw velocity and counts as full draw for Sniper. |
+
+---
+
+## Pickaxes, Shovels, Tools, Hoes & Multi-Item
+
+### Pickaxes
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Vein Miner** (`VEINMINER`) | Legendary | 6 | On-mine | Breaks connected ores up to `level` search depth (conflicts with Detonate). |
+| **Detonate** (`BLAST`) | Ultimate | 3 | On-mine | Breaks 3×3 area `level` layers deep for `BlastBlockList` blocks (conflicts with Vein Miner). |
+| **Auto Smelt** (`AUTOSMELT`) | Simple | 5 | On-mine (`25% + 25%/lvl`) | Smelts raw metal/ore drops and rolls `level` times for `+1` bonus drop each. |
+| **Experience** (`EXPERIENCE`) | Simple | 3 | On-mine (`25% + 25%/lvl`) | Adds `level + 2` bonus XP to blocks that already drop XP. |
+| **Fuse** (`FUSE`) | Ultimate | 1 | On-mine (with Detonate) | Always smelts eligible ore drops broken by Detonate. |
+| **Obsidian Destroyer** (`OBSIDIAN_DESTROYER`) | Unique | 5 | On-damage (`10% + 5%/lvl`) | Sets `instaBreak(true)` on `OBSIDIAN`. |
+| **Auto Sell** (`AUTO_SELL`) | Legendary | 1 | On-mine (`MONITOR`) | Sells `BlockDropItemEvent` drops via EconomyShopGUI + Vault; keeps unsold items. |
+| **Prospector** (`PROSPECTOR`) | Ultimate | 3 | On-mine (`5% + 5%/lvl`) | Grants `1–3` bonus XP and `$1–$3` Vault currency on ore/stone/deepslate/netherrack. |
+
+### Shovels
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Excavator** (`EXCAVATOR`) | Ultimate | 3 | On-mine | Breaks 3×3 shovel-appropriate blocks `level` layers deep. |
+
+### Tools (Axes, Pickaxes, Shovels)
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Haste** (`HASTE`) | Simple | 3 | On-click | Grants `HASTE` at `level` (`5s`). |
+| **Telepathy** (`TELEPATHY`) | Unique | 1 | On-mine (`MONITOR`) | Moves block drops directly into player inventory. |
+| **Oxygenate** (`OXYGENATE`) | Simple | 1 | On-click | Grants `WATER_BREATHING VI` (`5s`). |
+| **Magnet** (`MAGNET`) | Elite | 1 | Held | Pulls items & XP orbs within `5` blocks every `20` ticks (`vel 0.4`). |
+| **Skilling** (`SKILLING`) | Unique | 10 | Held (main/off) | `+3.0% * level` mcMMO gathering XP (cap `30%`). |
+
+### Hoes
+| Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- |
+| **Green Thumb** (`GREENTHUMB`) | Elite | 3 | Right-click (`10% + 10%/lvl`) | **[NO-OP BUG]** Consumes `1` durability + particles, but `growCrop()` checks `Farmland` instead of `Ageable`. |
+| **Harvester** (`HARVESTER`) | Simple | 1 | On-mine | **[NO-OP BUG]** Returns early if crop is already grown. |
+| **Tiller** (`TILLER`) | Simple | 1 | Right-click soil | Tills 3×3 dirt/grass to farmland, hydrates if water within `4` blocks, triggers Planter if present. |
+| **Planter** (`PLANTER`) | Simple | 1 | Right-click farmland | Plants seeds from offhand then hotbar (also supports soul sand). |
+
+### Multi-Item
+| Enchant (`Key`) | Type | Tier | Max | Trigger / Chance | Exact Behavior |
+| --- | --- | --- | --- | --- | --- |
+| **Reforged** (`REFORGED`) | Weapons & Tools | Elite | 10 | Held (`4% + 4%/lvl`) | Cancels `PlayerItemDamageEvent` on held weapons/tools. |
+| **Training** (`TRAINING`) | Sword / Axe / Bow | Unique | 10 | Held (main/off) | `+3.0% * level` mcMMO combat XP (cap `30%`). |
+| **Hell Forged** (`HELLFORGED`) | Damaged Items | Unique | 4 | On-move (`5% + 5%/lvl`) | Repairs worn armor or held items by `level` durability points. |

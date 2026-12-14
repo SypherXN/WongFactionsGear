@@ -1,0 +1,219 @@
+package com.badbones69.customenchantments.paper.api.utils;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.function.DoubleUnaryOperator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pure maths and ordering for the new bow, axe and chestplate enchants. No
+ * server, no scheduler: every assertion is a function of the tuning records.
+ */
+class NewEnchantsLogicTest {
+
+    private static final double EPS = 1.0e-9;
+
+    @Test
+    void overdrawRampsAfterFullDrawAndCaps() {
+        final ForkEnchantSettings.Overdraw overdraw =
+                new ForkEnchantSettings.Overdraw(1.0, 3.0, 10.0, 5.0, 40.0, 20.0);
+
+        assertEquals(0.0, overdraw.rampFraction(1.0), EPS);
+        assertEquals(1.0 / 3.0, overdraw.rampFraction(2.0), EPS);
+        assertEquals(1.0, overdraw.rampFraction(4.0), EPS);
+
+        assertEquals(1.10, overdraw.damageMultiplier(1, 4.0), EPS);
+        assertEquals(1.20, overdraw.damageMultiplier(2, 4.0), EPS);
+        assertEquals(1.40, overdraw.damageMultiplier(9, 4.0), EPS);
+        assertEquals(1.20, overdraw.speedMultiplier(9, 4.0), EPS);
+    }
+
+    @Test
+    void quickdrawThresholdDropsPerLevelAndFiresOnlyPartialDraws() {
+        final ForkEnchantSettings.Quickdraw quickdraw = new ForkEnchantSettings.Quickdraw(70.0, 10.0, 30.0);
+
+        assertEquals(0.70, quickdraw.threshold(1), EPS);
+        assertEquals(0.60, quickdraw.threshold(2), EPS);
+        assertEquals(0.50, quickdraw.threshold(3), EPS);
+        assertEquals(0.30, quickdraw.threshold(9), EPS);
+
+        assertTrue(quickdraw.activates(1, 0.70f));
+        assertTrue(quickdraw.activates(3, 0.50f));
+        assertFalse(quickdraw.activates(1, 0.699f));
+        assertFalse(quickdraw.activates(1, 1.0f));
+        assertEquals(1.0 / 0.6f, quickdraw.velocityMultiplier(0.6f), EPS);
+    }
+
+    @Test
+    void tetherDurationGrowsWithLevel() {
+        final ForkEnchantSettings.Tether tether = new ForkEnchantSettings.Tether(40, 20, 1, true);
+
+        assertEquals(40, tether.durationTicks(1));
+        assertEquals(60, tether.durationTicks(2));
+        assertEquals(80, tether.durationTicks(3));
+    }
+
+    @Test
+    void bulwarkAbsorbsAndHonoursItsCooldown() {
+        final ForkEnchantSettings.Bulwark bulwark = new ForkEnchantSettings.Bulwark(30.0, 10.0, 75.0, 9);
+
+        assertEquals(0.30, bulwark.absorb(1), EPS);
+        assertEquals(0.40, bulwark.absorb(2), EPS);
+        assertEquals(0.50, bulwark.absorb(3), EPS);
+        assertEquals(0.75, bulwark.absorb(10), EPS);
+
+        assertTrue(ChestplateDamageLogic.ready(null, 1_000L, 9_000L));
+        assertFalse(ChestplateDamageLogic.ready(1_000L, 9_999L, 9_000L));
+        assertTrue(ChestplateDamageLogic.ready(1_000L, 10_000L, 9_000L));
+    }
+
+    @Test
+    void tenacityOnlyReducesBelowItsThresholdAndScalesWithLevel() {
+        final ForkEnchantSettings.Tenacity tenacity = new ForkEnchantSettings.Tenacity(60.0, 10.0, 35.0);
+
+        assertEquals(0.0, tenacity.reduction(1, 20.0, 20.0), EPS);
+        assertEquals(0.0, tenacity.reduction(1, 12.0, 20.0), EPS); // Exactly 60%.
+        assertEquals(0.05, tenacity.reduction(1, 6.0, 20.0), EPS); // 30% health, half depth.
+        assertEquals(0.10, tenacity.reduction(1, 0.0, 20.0), EPS);
+        assertEquals(0.30, tenacity.reduction(3, 0.0, 20.0), EPS);
+        assertEquals(0.35, tenacity.reduction(9, 0.0, 20.0), EPS);
+    }
+
+    @Test
+    void undyingSavesOnlyLethalHitsAndLeavesTheConfiguredHealth() {
+        final ForkEnchantSettings.Undying undying = new ForkEnchantSettings.Undying(1.0, 300);
+
+        assertFalse(undying.saves(20.0, 19.9));
+        assertTrue(undying.saves(10.0, 10.0));
+        assertEquals(9.0, undying.damageAfterSave(10.0), EPS);
+        assertEquals(0.0, undying.damageAfterSave(1.0), EPS);
+        assertEquals(0.0, undying.damageAfterSave(0.5), EPS);
+        assertEquals(300_000L, undying.cooldownMillis());
+    }
+
+    @Test
+    void chestplateChainRunsTenacityThenBulwarkThenLastStandThenUndying() {
+        final ForkEnchantSettings.Tenacity tenacity = new ForkEnchantSettings.Tenacity(60.0, 10.0, 35.0);
+        final ForkEnchantSettings.Bulwark bulwark = new ForkEnchantSettings.Bulwark(30.0, 10.0, 75.0, 9);
+        final ForkEnchantSettings.LastStand lastStand = new ForkEnchantSettings.LastStand(20.0, 75, 5, 1, 4, 0);
+        final ForkEnchantSettings.Undying undying = new ForkEnchantSettings.Undying(1.0, 300);
+
+        // Tenacity (at 50% health) and Bulwark turn a lethal 12 into 8.26, which
+        // is no longer lethal, so Undying must not fire.
+        final ChestplateDamageLogic.Outcome notLethal = ChestplateDamageLogic.resolve(
+                10.0, 20.0, 12.0, 1, 1, 1, 1,
+                true, true, true, tenacity, bulwark, lastStand, undying);
+
+        assertTrue(notLethal.bulwark());
+        assertTrue(notLethal.lastStand());
+        assertFalse(notLethal.undying());
+        assertFalse(notLethal.consumesTotem(10.0));
+        assertEquals(8.26, notLethal.damage(), 1.0e-6);
+
+        // At 4 HP the same hit stays lethal, so Undying saves and leaves 1 HP.
+        final ChestplateDamageLogic.Outcome saved = ChestplateDamageLogic.resolve(
+                4.0, 20.0, 12.0, 1, 1, 1, 1,
+                true, true, true, tenacity, bulwark, lastStand, undying);
+
+        assertTrue(saved.undying());
+        assertEquals(3.0, saved.damage(), EPS);
+        assertFalse(saved.consumesTotem(4.0));
+
+        // With Undying on cooldown the hit is still lethal, so the vanilla totem
+        // is the next save and would be consumed.
+        final ChestplateDamageLogic.Outcome onCooldown = ChestplateDamageLogic.resolve(
+                4.0, 20.0, 12.0, 1, 1, 1, 1,
+                true, true, false, tenacity, bulwark, lastStand, undying);
+
+        assertFalse(onCooldown.undying());
+        assertTrue(onCooldown.consumesTotem(4.0));
+    }
+
+    @Test
+    void finalDamageTargetFindsABaseUnderAnArmorLikeCurve() {
+        // Simulates armor plus absorption: half the base, then two points eaten.
+        final DoubleUnaryOperator armor = damage -> Math.max(0.0, damage * 0.5 - 2.0);
+
+        final double base = DamageModifiers.baseForFinal(20.0, 4.0, armor);
+
+        assertEquals(4.0, armor.applyAsDouble(base), 1.0e-6);
+        assertTrue(armor.applyAsDouble(base) <= 4.0 + 1.0e-9);
+        assertEquals(0.0, DamageModifiers.baseForFinal(20.0, 0.0, armor), EPS);
+        assertEquals(20.0, DamageModifiers.baseForFinal(20.0, 100.0, armor), EPS);
+    }
+
+    @Test
+    void stripperLimitRespectsTheHardCapAndConnectedWalkStopsAtTheLimit() {
+        assertEquals(0, StripperLogic.limit(4, 2, 16, 0));
+        assertEquals(4, StripperLogic.limit(4, 2, 16, 1));
+        assertEquals(6, StripperLogic.limit(4, 2, 16, 2));
+        assertEquals(8, StripperLogic.limit(4, 2, 16, 3));
+        assertEquals(16, StripperLogic.limit(4, 2, 16, 20));
+
+        final StripperLogic.Pos start = new StripperLogic.Pos(0, 0, 0);
+        final Set<StripperLogic.Pos> column = Set.of(
+                start,
+                new StripperLogic.Pos(0, 1, 0),
+                new StripperLogic.Pos(0, 2, 0),
+                new StripperLogic.Pos(0, 3, 0),
+                new StripperLogic.Pos(0, 4, 0),
+                new StripperLogic.Pos(0, 5, 0));
+
+        final List<StripperLogic.Pos> found = StripperLogic.connected(start, 5, column::contains);
+
+        assertEquals(5, found.size());
+        assertTrue(found.contains(start));
+        assertFalse(found.contains(new StripperLogic.Pos(0, 5, 0)));
+
+        // A diagonal log is not connected through a face.
+        final Set<StripperLogic.Pos> diagonal = Set.of(start, new StripperLogic.Pos(1, 1, 0));
+
+        assertEquals(1, StripperLogic.connected(start, 8, diagonal::contains).size());
+    }
+
+    @Test
+    void wiringPinsTheOrderAndThePaperEventGuards() throws IOException {
+        final String plugin = read("src/main/java/com/badbones69/customenchantments/paper/CrazyEnchantments.java");
+        final int feign = plugin.indexOf("feignDeath.clearDamage");
+        final int bulwark = plugin.indexOf("onBulwarkResolved(hit)");
+        final int undying = plugin.indexOf("onUndying(hit)");
+        final int tether = plugin.indexOf("onTetherResolved(hit)");
+        final int lifesteal = plugin.indexOf("onArrowLifestealResolved(hit)");
+
+        assertTrue(feign >= 0 && bulwark > feign, "Bulwark commits after Feign Death's cancel");
+        assertTrue(undying > bulwark, "Undying runs after the deferred Bulwark commit");
+        assertTrue(tether > undying, "Tether runs after Undying");
+        assertTrue(lifesteal > tether, "lifesteal resolves after Tether");
+
+        final String armor = read("src/main/java/com/badbones69/customenchantments/paper/enchantments/ArmorEnchantments.java");
+        assertFalse(armor.contains("@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)\n    public void onUndying"),
+                "Undying must only be registered explicitly at the ordered MONITOR point");
+        assertTrue(armor.contains("removeWade(player)"));
+
+        final String bow = read("src/main/java/com/badbones69/customenchantments/paper/enchantments/BowEnchantments.java");
+        assertTrue(bow.contains("new DrawKey(player.getUniqueId(), hand)"));
+        assertTrue(bow.contains("originalForce < 0.999f"));
+        assertTrue(bow.contains("setPersistent(false)"));
+
+        final String axe = read("src/main/java/com/badbones69/customenchantments/paper/enchantments/AxeEnchantments.java");
+        assertTrue(axe.contains("EntityChangeBlockEvent"));
+        assertTrue(axe.contains("instanceof Orientable source"));
+        assertTrue(axe.contains("useItemInHand() == Event.Result.DENY"));
+    }
+
+    private static String read(final String relative) throws IOException {
+        Path root = Path.of(System.getProperty("user.dir"));
+
+        if (!Files.exists(root.resolve(relative))) root = root.resolve("paper");
+
+        return Files.readString(root.resolve(relative));
+    }
+}

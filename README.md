@@ -6,7 +6,7 @@ A single Paper plugin combining three formerly separate plugins:
 - **GearSets**: armor set bonuses (`/gearsets`, `/gs`, config `sets.yml`).
 - **DurabilityModifier**: armor durability scaling (`/durabilitymodifier`, config `durability.yml`).
 
-Existing item data keeps its original PDC namespaces (`crazyenchantments`, `gearsets`, `durabilitymodifier`).
+PDC namespaces: `customenchantments` (clean break — legacy `crazyenchantments:*` item tags are ignored; root command is `/customenchantments`, permissions use `customenchantments.*`), `gearsets`, `durabilitymodifier`.
 The plugin data folder is now `plugins/WongFactionsGear/`; move old CrazyEnchantments files there.
 
 ## Build

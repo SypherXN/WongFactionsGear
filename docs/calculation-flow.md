@@ -1,0 +1,100 @@
+# Overall Calculation Flow
+
+End-to-end order of damage, durability, healing, and re-entry calculations across `CrazyEnchantments`, `GearSets`, and `DurabilityModifier`.
+
+> **Ordering note:** Bukkit/Paper dispatches priority buckets `LOWEST → LOW → NORMAL → HIGH → HIGHEST → MONITOR`, running listeners within each bucket in registration order (`CrazyEnchantments.java:128-262`). `GearSetsListeners` is the last `HIGHEST` damage lane only because `GearSetsModule.enable()` runs immediately before `DamageFinalizerListener` is registered (`CrazyEnchantments.java:253-262`).
+
+---
+
+## 1. High-Level Combat Hit Pipeline
+
+```mermaid
+flowchart TD
+    A["LOWEST: Venom burst (spends first slice of outgoing budget)"] --> B["LOW: Tenacity (final-damage retarget)"]
+    B --> C["NORMAL: Strength trim + Bulwark (stages claim, retargets final damage)"]
+    C --> D["HIGH: Aegis, Creeper Armor, KillAura unstack"]
+    D --> E["HIGHEST: Block / Inversion (early cancel)"]
+    E --> F["HIGHEST Lanes (HitAccumulator):<br/>DamageModifier -> Sword -> FeignDeath -> Armor -> Bow -> Deflect -> GearSets"]
+    F --> G["HIGHEST Final: DamageFinalizerListener<br/>(HitAccumulator.finish: single 2dp round + setDamage)"]
+    G --> H["MONITOR: Double Strike, Disintegrate, Blast Fold, FeignDeath retry,<br/>Bulwark commit, Undying, Tether, Venom, Arrow Lifesteal"]
+```
+
+---
+
+## 2. Core `HitAccumulator` & Math Rules
+
+- **Ordered lane folding:** Lanes fold strictly in registration order as `((raw * m1 + a1) * m2 + a2)…` inside `HitAccumulator` (`ThreadLocal<WeakHashMap<EntityDamageEvent, Hit>>`).
+- **Single write & single round:** `DamageFinalizerListener` (`HIGHEST`, registered last) calls `HitAccumulator.finish(event)`, which rounds once to 2 decimal places (`DamageModifiers.roundDamage` with a `Math.ulp(damage) >= 0.01` guard) and skips `event.setDamage()` on a no-op.
+  - *Exception:* When `Last Stand` triggers in `ArmorEnchantments`, it calls `HitAccumulator.flush(event)` before granting Absorption/Resistance so vanilla mitigation sees the accumulated damage; a `Last Stand` proc therefore writes twice (flush + finalizer).
+- **Shared outgoing bonus budget:** `Venom` (`LOWEST`) calls `DamageModifiers.applyOutgoingBonus(...)`, creating an `OutgoingBonus` budget (`bonusDamageCapHp`, `0` = uncapped). `HitAccumulator.hit()` adopts that budget so every `HIGHEST` `addBonus(...)` lane (`Marksman×Deathbringer`, `Assassin×Enrage×Greatsword`, `Execute`, `Thundering Blow`, `Longbow`) shares one cap per hit. Penalties below `1.0` (e.g., `Assassin` penalty) use `multiply(...)` and never draw from the budget.
+- **Mid-hit final-damage probes:** `HitAccumulator.finalDamage(event)` temporarily writes the current accumulated base damage, reads `event.getFinalDamage()`, and restores the original value in `finally`. Used by `Insomnia`, `Feign Death`, `System Reboot`, `Last Stand`, and `Arrow Deflect`.
+- **Base-space vs final-space:**
+  - `Crouch` is a **base-space** `HitAccumulator.multiply` in `HIGHEST` (deliberately *not* a final-damage scale).
+  - `Tenacity` (`LOW`), `Bulwark` (`NORMAL`), and `Undying` (`MONITOR`) retarget **final damage** using `DamageModifiers.baseForFinal` (40-iteration bisection).
+
+---
+
+## 3. Step-by-Step `EntityDamageEvent` Dispatch Order
+
+### `LOWEST`
+1. `ArmorEnchantments.onPlayerFallDamage` — fall damage only.
+2. `BowEnchantments.onVenomHit` — rolls `Venom` once, spends the first slice of the outgoing bonus budget via `DamageModifiers.applyOutgoingBonus`, and stages `PendingVenom`.
+
+### `LOW`
+3. `ArmorEnchantments.onTenacity` — final-damage cut via `targetFinalDamage`.
+
+### `NORMAL`
+4. `DamageModifierListener.onStrengthDamage` — trims vanilla Strength's `+3/level` bonus before `HIGHEST` multipliers.
+5. `ArmorEnchantments.onBulwark` — retargets final damage and records `BulwarkClaim` (cooldown is not spent yet).
+
+### `HIGH`
+6. `ArmorEnchantments.onAegisHit` & `onExplosionDamage` (`Creeper Armor`).
+7. `KillAuraListener.onUnstack` (when WildStacker is present).
+
+### `HIGHEST` (Accumulator Lanes)
+8. `BlockListener.onHit` — cancels hit and stages reflection.
+9. `InversionListener.onInversion` — cancels hit and heals victim before any attacker procs run.
+10. `DamageModifierListener.onDamage` — **first `HitAccumulator` lane**:
+    - Incoming reduction: `Heavy` (arrows only) / `Armored` / `Tank` (via `DamageModifiers.reductionFor`) + `Valor`, summed and capped at `incomingReductionCapPp` (`80pp`), applied via `HitAccumulator.multiply(event, 1 - pp / 100)`.
+    - Outgoing: `Marksman` × `Deathbringer` via `HitAccumulator.addBonus`.
+11. `PickaxeEnchantments`, then `SwordEnchantments.onPlayerDamage`:
+    - Captures `baseDamage = HitAccumulator.current(event)` before CE multipliers.
+    - `Rage` (`multiply`), `Fast Turn`, `Insomnia` (gated on `finalDamage > 0`), `Lifesteal` heal, `Vampire` delayed heal.
+    - Duel enchants: `Assassin×Enrage×Greatsword` (`addBonus`), `Assassin` < 1 penalty (`multiply`), `Execute` (`addBonus`), `Thundering Blow` flat (`addBonus`, still budgeted), `Double Strike` (stages `PendingStrike(baseDamage)`).
+12. `BlockListener.onHitResolved` — fires `SyntheticHit.damage` reflection only if the hit is still cancelled.
+13. `FeignDeathListener.onDamage` — probes `finalDamage`; cancels + zeroes if lethal and caches a tri-state decision.
+14. `ArmorEnchantments.onPlayerDamage` — armor potion/damage enchants (`multiply`), `Maneuver` cancel, **`Crouch`** base-space `multiply`, `Shockwave`, `System Reboot` (`health <= finalDamage`), `Rocket Escape`, `Wither`, `Enlightened`, `Molten`, `Savior` (`multiply 0.5`), `Cactus`, `Stormcaller`, attacker `Leadership` (`addFlat`), and **`Last Stand`** (probe + `HitAccumulator.flush` + Absorption/Resistance).
+15. `AllyEnchantments`, `ToolEnchantments`, `BootEnchantments`, `AxeEnchantments`.
+16. `BowEnchantments`: `onArrowDamage` (overdraw `multiply`, `Pull`, bow potion/damage lanes, headshot, `Virus` deferral, `Tether` staging) and `onBowDamageModifiers` (`Unfocus` `multiply`, `Longbow` `addBonus`).
+17. `HoeEnchantments`, `ShovelEnchantments`, `ShackleListener.onKnockback`, `KillAuraListener.onDamage`.
+18. `DefensiveArmorListener.onArrowDamage` — `Arrow Deflect` (cancels if `finalDamage > 0`, else stages `pendingArrowHits`); `onDamageTick` (poison/wither cancel + `Ender Walker`).
+19. **`GearSetsListeners.onDamage`** — last damage lane: victim `damageTaken` (`multiply`), attacker `damageDealt` (+ `bowDamageDealt` for plain `BOW` arrows), mob branch, then `HitAccumulator.clampNonNegative` (zero floor).
+20. **`DamageFinalizerListener.onDamage`** — `HitAccumulator.finish(event)` (single 2dp round, single `setDamage`).
+
+### `MONITOR` (Post-Hit Observers & Explicit Callbacks)
+21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` `wearArmor` clamped to 1 durability left), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `BowEnchantments` (`Farcast`, blast fold + `Arrow Lifesteal` staging), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
+22. Explicit `MONITOR` callbacks registered in `CrazyEnchantments.java:198-227`:
+    - `feignDeath.onDamageResolved` (retries only if `HIGHEST` was "eligible, not yet lethal") → `feignDeath.clearDamage`
+    - `armorEnchantments.onBulwarkResolved` (commits cooldown only if uncancelled and `finalDamage > 0`)
+    - `armorEnchantments.onUndying` (last-chance save: retargets final damage, restores `leaveHealthHp` floor, claims cooldown)
+    - `bow.onTetherResolved`, `bow.onVenomResolved` (poison + deferred `Virus`), `bow.onArrowLifestealResolved`
+
+---
+
+## 4. Parallel & Post-Hit Flows
+
+### Armor & Tool Durability (`PlayerItemDamageEvent`)
+Runs independently of `EntityDamageEvent` (vanilla fires up to 4 separate events per hit—one per armor slot—with no cross-piece total clamp):
+1. **`NORMAL` — `ArmorDamageListener` (`DurabilityModifier`):** skip-chance short-circuit → PDC (`durabilitymodifier:*`) or `durability.yml` rule lookup → `DurabilityMath.scale` + `probabilisticRound`.
+2. **`HIGH` — `ArmorEnchantments.onArmorWear` (`Hardened`):** rolls per-point skip against the *already-scaled* durability loss (cancels or shrinks).
+3. **`HIGHEST` — `ToolEnchantments.onReforgedWear` (`Reforged`):** cancels tool wear (discards any prior scaling).
+
+### Healing & `Blight`
+Healing never modifies `HitAccumulator`. `Lifesteal`, `Vampire`, `Blood Lust`, `Enlightened`, `Arrow Lifesteal`, and `Ender Walker` all scale through `BlightState.reduced(...)`. Vanilla `EntityRegainHealthEvent` is scaled at `HIGH` by `SwordEnchantments.onRegainHealth`.
+
+### `SyntheticHit` Re-Entry Gating
+Bleed ticks (`BleedSystem`), `Block` reflections (`BlockListener`), and bow lightning (`BowEnchantments`) deal damage through `SyntheticHit.damage(...)`, which sets a thread-local `Provenance` (`COMBAT` / `BLAST`) around `victim.damage(...)`. CE combat listeners check `SyntheticHit.isBleedTick()` / `SyntheticHit.isSynthetic()` (and legacy `EventUtils.isIgnoredEvent`) and exit immediately, so synthetic hits do not re-trigger CE procs while still respecting vanilla armor and protection plugins.
+
+### Knockback & Mob Death Rewards
+- **Knockback:** `ShackleListener` (`HIGHEST`/`MONITOR`) and `GearSetsListeners` (`HIGHEST`, `knockback` % reduction) run on knockback events; manual velocity pushes (`Obliterate`) query `ShackleSupport.suppressesKnockback`.
+- **Mob death:** `GearSetsListeners.onMobDeath` (`LOWEST` on `EntityDeathEvent`) scales XP and drops for active mob-bonus sets.

@@ -1,5 +1,5 @@
 name: '${name}'
-main: 'com.badbones69.crazyenchantments.paper.CrazyEnchantments'
+main: 'com.badbones69.customenchantments.paper.CrazyEnchantments'
 
 authors:
   - ryderbelserion
@@ -12,7 +12,7 @@ description: '${description}'
 
 website: '${website}'
 
-provides: [CrazyEnchantments, GearSets, DurabilityModifier]
+provides: [CustomEnchantments, CrazyEnchantments, GearSets, DurabilityModifier]
 
 softdepend:
   - WorldGuard
@@ -40,61 +40,61 @@ commands:
     permission: durabilitymodifier.admin
 
 permissions:
-  crazyenchantments.blacksmith.others:
+  customenchantments.blacksmith.others:
     default: op
 
-  crazyenchantments.gkitz:
+  customenchantments.gkitz:
     default: true
 
-  crazyenchantments.player.*:
+  customenchantments.player.*:
     default: false
     children:
-      crazyenchantments.tinker: true
-      crazyenchantments.blacksmith: true
-      crazyenchantments.gkitz: true
-      crazyenchantments.gui: true
-      crazyenchantments.limit: true
-      crazyenchantments.info: true
+      customenchantments.tinker: true
+      customenchantments.blacksmith: true
+      customenchantments.gkitz: true
+      customenchantments.gui: true
+      customenchantments.limit: true
+      customenchantments.info: true
 
-  crazyenchantments.admin.*:
+  customenchantments.admin.*:
     default: false
     children:
-      crazyenchantments.blacksmith.others: true
-      crazyenchantments.bypass.limit: true
-      crazyenchantments.bypass.aura: true
-      crazyenchantments.bypass.wings: true
-      crazyenchantments.bypass.gkitz: true
-      crazyenchantments.bypass.protectioncrystal: true
-      crazyenchantments.admin: true
+      customenchantments.blacksmith.others: true
+      customenchantments.bypass.limit: true
+      customenchantments.bypass.aura: true
+      customenchantments.bypass.wings: true
+      customenchantments.bypass.gkitz: true
+      customenchantments.bypass.protectioncrystal: true
+      customenchantments.admin: true
 
-  crazyenchantments.admin:
+  customenchantments.admin:
     default: false
 
-  crazyenchantments.bypass.limit:
+  customenchantments.bypass.limit:
     default: false
 
-  crazyenchantments.bypass.aura:
+  customenchantments.bypass.aura:
     default: false
 
-  crazyenchantments.bypass.wings:
+  customenchantments.bypass.wings:
     default: false
 
-  crazyenchantments.bypass.gkitz:
+  customenchantments.bypass.gkitz:
     default: false
 
-  crazyenchantments.bypass.protectioncrystal:
+  customenchantments.bypass.protectioncrystal:
     default: false
 
-  crazyenchantments.gkitz.give:
+  customenchantments.gkitz.give:
     default: op
 
-  crazyenchantments.reset:
+  customenchantments.reset:
     default: op
 
-  crazyenchantments.access:
+  customenchantments.access:
     default: op
 
-  crazyenchantments.procnotify:
+  customenchantments.procnotify:
     default: true
 
   durabilitymodifier.admin:
