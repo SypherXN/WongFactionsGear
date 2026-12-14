@@ -1,5 +1,5 @@
 name: '${name}'
-main: 'com.badbones69.customenchantments.paper.CrazyEnchantments'
+main: 'dev.sypherxn.customenchantments.paper.CrazyEnchantments'
 
 authors:
   - ryderbelserion

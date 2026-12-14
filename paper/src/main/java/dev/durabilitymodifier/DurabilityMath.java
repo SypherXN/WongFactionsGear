@@ -40,6 +40,18 @@ public final class DurabilityMath {
         return result;
     }
 
+    /**
+     * Applies a vulnerability cap bonus. A non-positive cap ({@code <= 0}) is
+     * never raised, preserving disabled caps ({@code < 0}) and no-wear
+     * rules/tags ({@code == 0}).
+     */
+    public static int applyCapBonus(int cap, int capBonus) {
+        if (cap <= 0 || capBonus <= 0) {
+            return cap;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, (long) cap + capBonus);
+    }
+
     static int smallestCap(int current, Integer candidate) {
         if (candidate == null || candidate < 0) {
             return current < 0 ? -1 : current;

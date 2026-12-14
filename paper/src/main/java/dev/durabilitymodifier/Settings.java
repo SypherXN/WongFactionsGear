@@ -13,6 +13,6 @@ public record Settings(
         List<Rule> rules
 ) {
     public static Settings defaults() {
-        return new Settings(1, 0.5, 0.0, 0.0, true, true, List.of());
+        return new Settings(1, 0.1, 0.0, 0.0, true, true, List.of());
     }
 }

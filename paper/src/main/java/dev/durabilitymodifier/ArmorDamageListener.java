@@ -8,6 +8,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -25,6 +26,11 @@ public final class ArmorDamageListener implements Listener {
 
     public ArmorDamageListener(DurabilityModule plugin) {
         this.plugin = plugin;
+    }
+
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        this.plugin.clearVulnerability(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -73,7 +79,14 @@ public final class ArmorDamageListener implements Listener {
             }
         }
 
-        double scaled = DurabilityMath.scale(incoming, cap, settings.multiplier(), itemMultiplier, settings.floor());
+        Vulnerability vuln = this.plugin.activeVulnerability(player.getUniqueId());
+        double effectiveGlobal = settings.multiplier();
+        if (vuln != null) {
+            effectiveGlobal *= vuln.multiplierFactor();
+            cap = DurabilityMath.applyCapBonus(cap, vuln.capBonus());
+        }
+
+        double scaled = DurabilityMath.scale(incoming, cap, effectiveGlobal, itemMultiplier, settings.floor());
         int result = DurabilityMath.probabilisticRound(scaled, ThreadLocalRandom.current().nextDouble());
 
         // Extension point: a cancellable ArmorDurabilityCalcEvent would be fired
@@ -82,8 +95,9 @@ public final class ArmorDamageListener implements Listener {
         event.setDamage(result);
 
         if (this.plugin.isDebugging(player.getUniqueId())) {
-            debug(player, "in=" + incoming + " cap=" + cap + " global=" + settings.multiplier()
-                    + " item=" + itemMultiplier + " floor=" + settings.floor()
+            String vulnInfo = vuln != null ? " vuln=x" + vuln.multiplierFactor() + "/+" + vuln.capBonus() : "";
+            debug(player, "in=" + incoming + " cap=" + cap + " global=" + effectiveGlobal
+                    + " item=" + itemMultiplier + " floor=" + settings.floor() + vulnInfo
                     + " scaled=" + scaled + " out=" + result + " item=" + item.getType());
         }
     }

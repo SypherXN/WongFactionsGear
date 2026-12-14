@@ -23,6 +23,7 @@ public final class DurabilityModule {
 
     private final JavaPlugin plugin;
     private final Set<UUID> debugPlayers = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<UUID, Vulnerability> vulnerabilities = new ConcurrentHashMap<>();
     private volatile Settings settings = Settings.defaults();
 
     public DurabilityModule(JavaPlugin plugin) {
@@ -58,6 +59,38 @@ public final class DurabilityModule {
 
     public void disable() {
         this.debugPlayers.clear();
+        this.vulnerabilities.clear();
+    }
+
+    public void applyVulnerability(UUID playerId, double multiplierFactor, int capBonus, long durationMillis) {
+        applyVulnerability(playerId, multiplierFactor, capBonus, durationMillis, System.currentTimeMillis());
+    }
+
+    void applyVulnerability(UUID playerId, double multiplierFactor, int capBonus, long durationMillis, long now) {
+        if (playerId == null || durationMillis <= 0 || !Double.isFinite(multiplierFactor)
+                || (multiplierFactor <= 1.0 && capBonus <= 0)) {
+            return;
+        }
+        long expiresAt = now > Long.MAX_VALUE - durationMillis ? Long.MAX_VALUE : now + durationMillis;
+        Vulnerability incoming = new Vulnerability(multiplierFactor, capBonus, expiresAt);
+        this.vulnerabilities.compute(playerId, (id, existing) -> existing == null ? incoming : existing.merge(incoming, now));
+    }
+
+    public Vulnerability activeVulnerability(UUID playerId) {
+        return activeVulnerability(playerId, System.currentTimeMillis());
+    }
+
+    Vulnerability activeVulnerability(UUID playerId, long now) {
+        if (playerId == null) {
+            return null;
+        }
+        return this.vulnerabilities.computeIfPresent(playerId, (id, existing) -> existing.isActive(now) ? existing : null);
+    }
+
+    public void clearVulnerability(UUID playerId) {
+        if (playerId != null) {
+            this.vulnerabilities.remove(playerId);
+        }
     }
 
     public Settings settings() {
@@ -106,7 +139,7 @@ public final class DurabilityModule {
         }
         this.settings = new Settings(
                 ConfigParsers.parseFiniteInt(config.get("max-loss-per-hit"), 1, "max-loss-per-hit", warn),
-                clamp(ConfigParsers.parseFiniteDouble(config.get("multiplier"), 0.5, "multiplier", warn)),
+                clamp(ConfigParsers.parseFiniteDouble(config.get("multiplier"), Settings.defaults().multiplier(), "multiplier", warn)),
                 Math.max(0.0, ConfigParsers.parseFiniteDouble(config.get("floor"), 0.0, "floor", warn)),
                 ConfigParsers.parseSkipChance(config.get("skip-chance"), 0.0, "skip-chance", warn),
                 config.getBoolean("skip-elytra", true),

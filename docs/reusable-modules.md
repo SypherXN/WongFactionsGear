@@ -2,7 +2,7 @@
 
 Inventory of concrete, reusable mechanics and systems already in `WongFactionsGear` that can be reused by new enchantments, features, or wired into `GearSets` later.
 
-Unless prefixed with `dev/`, all paths live under `paper/src/main/java/com/badbones69/customenchantments/paper/`.
+Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/sypherxn/customenchantments/paper/`.
 
 ---
 
@@ -41,7 +41,7 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/com/badbo
 | **Lifesteal / Heal + Blight** | `SwordEnchantments` (Lifesteal, Vampire), `ArmorEnchantments` (Blood Lust, Enlightened), `BowEnchantments` (Arrow Lifesteal), `BlightState` | Immediate or token-guarded delayed heals; all CE heals route through `BlightState.reduced(...)`. | Add heal calls in `GearSetsListeners` at `MONITOR` (or post-hit) and pass through `BlightState.reduced` so Blight still counters them. |
 | **Block / Reflect / Inversion** | `listeners/BlockListener.java`, `listeners/InversionListener.java` | Two-pass cancel + `SyntheticHit` reflection (`Block`) or cancel + heal (`Inversion`). | Must run early in `HIGHEST` (before attacker bonuses) if a set grants block/inversion procs. |
 | **Knockback / Pull / Shackle** | `GearSetsListeners` (KB reduction), `ShackleListener` / `ShackleSupport`, `SwordEnchantments` (Obliterate), `ArmorEnchantments` (Shockwave, Ragdoll), `BowEnchantments` (Pull, Farcast) | Velocity scaling or directional fling; custom velocity pushes check `ShackleSupport.suppressesKnockback`. | GearSets already supports `knockback` % reduction; push/pull procs can reuse `ShackleSupport`. |
-| **Lethality Saves & Shields** | `api/utils/ChestplateDamageLogic.java`, `ArmorEnchantments` (Tenacity `LOW`, Bulwark `NORMAL`, Last Stand `HIGHEST`, Undying `MONITOR`, System Reboot, Feign Death), `FeignDeathListener` | Pure `ChestplateDamageLogic.resolve(...)` + `consumesTotem(...)`; `HitAccumulator.finalDamage` probe for mid-hit lethality checks; `HitAccumulator.flush` before granting Resistance/Absorption. | `ChestplateDamageLogic` is pure and directly reusable; any save that grants Resistance/Absorption mid-`HIGHEST` must call `HitAccumulator.flush(event)` first. |
+| **Lethality Saves & Shields** | `api/utils/ChestplateDamageLogic.java`, `ArmorEnchantments` (Tenacity `LOW`, Bulwark `NORMAL`, Last Stand `HIGHEST`, Undying `MONITOR`, Death God, Feign Death), `FeignDeathListener` | Pure `ChestplateDamageLogic.resolve(...)` + `consumesTotem(...)`; `HitAccumulator.finalDamage` probe for mid-hit lethality checks; `HitAccumulator.flush` before granting Resistance/Absorption. | `ChestplateDamageLogic` is pure and directly reusable; any save that grants Resistance/Absorption mid-`HIGHEST` must call `HitAccumulator.flush(event)` first. |
 | **AoE / Splash / Allies** | `api/utils/ExplosionHelper.java`, `api/utils/BowBlastContext.java`, `Methods.getNearbyLivingEntities`, `api/managers/AllyManager.java` | Planned explosions (`Blast`, `planImpact`, `explode`), folded bow splash, ally-safe radius queries, and temporary combat summons. | `ExplosionHelper` and `Methods.getNearbyLivingEntities` + `SupportUtils.isFriendly` are ready to call from set procs. |
 
 ---

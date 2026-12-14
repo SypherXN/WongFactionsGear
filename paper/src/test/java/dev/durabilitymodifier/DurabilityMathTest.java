@@ -81,11 +81,38 @@ class DurabilityMathTest {
     }
 
     @Test
-    void defaultConfigTurnsAnEightDamageHitIntoAHalfChanceOfOne() {
-        // Default config: max-loss-per-hit 1, multiplier 0.5 -> 0.5 scaled damage.
-        double scaled = DurabilityMath.scale(8, 1, 0.5, 1.0, 0);
-        assertEquals(0.5, scaled, DELTA);
-        assertEquals(1, DurabilityMath.probabilisticRound(scaled, 0.49));
-        assertEquals(0, DurabilityMath.probabilisticRound(scaled, 0.5));
+    void defaultConfigTurnsAnEightDamageHitIntoATenPercentChanceOfOne() {
+        Settings defaults = Settings.defaults();
+        double scaled = DurabilityMath.scale(8, defaults.maxLossPerHit(), defaults.multiplier(), 1.0, defaults.floor());
+        assertEquals(0.1, scaled, DELTA);
+        assertEquals(1, DurabilityMath.probabilisticRound(scaled, 0.09));
+        assertEquals(0, DurabilityMath.probabilisticRound(scaled, 0.1));
+    }
+
+    @Test
+    void applyCapBonusRaisesPositiveCapAndSaturates() {
+        assertEquals(2, DurabilityMath.applyCapBonus(1, 1));
+        assertEquals(5, DurabilityMath.applyCapBonus(1, 4));
+        assertEquals(3, DurabilityMath.applyCapBonus(3, 0));
+        assertEquals(3, DurabilityMath.applyCapBonus(3, -2));
+        assertEquals(Integer.MAX_VALUE, DurabilityMath.applyCapBonus(Integer.MAX_VALUE - 2, 10));
+    }
+
+    @Test
+    void applyCapBonusNeverBypassesZeroOrNegativeCap() {
+        assertEquals(0, DurabilityMath.applyCapBonus(0, 4));
+        assertEquals(-1, DurabilityMath.applyCapBonus(-1, 4));
+        assertEquals(-5, DurabilityMath.applyCapBonus(-5, 4));
+    }
+
+    @Test
+    void scaleWithVulnerabilityIncreasesEffectiveDamageAndCapUnlessCapIsZero() {
+        int cap = DurabilityMath.applyCapBonus(1, 1);
+        double effectiveGlobal = 0.5 * 2.0;
+        assertEquals(2.0, DurabilityMath.scale(8, cap, effectiveGlobal, 1.0, 0), DELTA);
+
+        // max-loss: 0 must remain indestructible even under vulnerability
+        int zeroCap = DurabilityMath.applyCapBonus(0, 4);
+        assertEquals(0.0, DurabilityMath.scale(8, zeroCap, effectiveGlobal, 1.0, 0), DELTA);
     }
 }

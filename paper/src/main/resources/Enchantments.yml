@@ -1629,10 +1629,10 @@ Enchantments:
     Rarity: 'Legendary'
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Rage'
-    MaxPower: 3
-    Enchantment-Type: 'Sword'
+    MaxPower: 6
+    Enchantment-Type: 'Sword-and-Axe'
     Info:
-      Name: '&e&lRage &7(&bI-&bIII&7)'
+      Name: '&e&lRage &7(&bI-&bVI&7)'
       Description:
         - '&7Follow-up hits build bonus damage,'
         - '&7up to a limit. By default, &c+10%&7 per'
@@ -1640,7 +1640,7 @@ Enchantments:
         - '&7without a hit.'
         - '&7Stacking: Main hand only; builds across hits, not from extra weapons.'
         - ''
-        - '&6Enchantable Items: &aSwords'
+        - '&6Enchantable Items: &aSwords and Axes'
     Categories:
       - 'Simple'
       - 'Unique'
@@ -2570,27 +2570,32 @@ Enchantments:
     Enabled: true
     Rarity: 'Elite'
     Tuning:
-      # DOC Demon Forged is a sword enchant (max IV). Chance-based:
-      # DOC the existing 10% + 5% per level.
-      # FORK Durability points one proc wears from a random worn armor piece of a player target. Each point respects
-      # FORK Unbreaking.
-      Durability-Points: 1
+      # DOC Demon Forged is an axe enchant (max IV). Chance-based:
+      # DOC the existing 10% + 5% per level. Inflicts a damage-scaled armor vulnerability debuff.
+      # FORK Pre-armor damage per vulnerability tier (4.0 = one tier per 4 pre-armor damage, rounded down, at least one).
+      Damage-Per-Point: 4.0
+      # FORK Most vulnerability tiers (cap bonus) one proc may apply.
+      Cap-Per-Piece: 4
+      # FORK Additional armor durability multiplier per tier (1.0 + tier * Multiplier-Per-Tier).
+      Multiplier-Per-Tier: 0.25
+      # FORK Vulnerability debuff duration in seconds.
+      Duration-Seconds: 4.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Demon Forged'
     MaxPower: 4
-    Enchantment-Type: 'Sword-with-Copper'
+    Enchantment-Type: 'Axe'
     Chance-System:
       Base: 10
       Increase: 5
     Info:
       Name: '&e&lDemon Forged &7(&bI-&bIV&7)'
       Description:
-        - '&7Hits on players can wear durability'
-        - '&7from one random armor piece that'
-        - '&7can take damage.'
+        - '&7Landed axe hits on players can inflict an'
+        - '&7armor vulnerability debuff that scales'
+        - '&7with damage, increasing durability wear.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
-        - '&6Enchantable Items: &aSwords'
+        - '&6Enchantable Items: &aAxe'
     Categories:
       - 'Legendary'
   #Do not change this line.
@@ -3092,12 +3097,16 @@ Enchantments:
     Enabled: true
     Rarity: 'Ultimate'
     Tuning:
-      # DOC Chance-based (Enchantments.yml). Only a player victim. Every worn armor piece loses durability,
-      # DOC never below one point remaining.
-      # FORK Final damage per durability point (4.0 = one point per 4 damage, rounded down, at least one).
+      # DOC Chance-based (Enchantments.yml). Only a player victim. Inflicts an armor vulnerability debuff
+      # DOC whose tier scales with the hit's pre-armor damage.
+      # FORK Pre-armor damage per vulnerability tier (4.0 = one tier per 4 pre-armor damage, rounded down, at least one).
       Damage-Per-Point: 4.0
-      # FORK Most durability points one piece may lose per proc.
+      # FORK Most vulnerability tiers (cap bonus) one proc may apply.
       Cap-Per-Piece: 4
+      # FORK Additional armor durability multiplier per tier (1.0 + tier * Multiplier-Per-Tier).
+      Multiplier-Per-Tier: 0.25
+      # FORK Vulnerability debuff duration in seconds.
+      Duration-Seconds: 5.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Disintegrate'
     MaxPower: 4
@@ -3108,10 +3117,9 @@ Enchantments:
     Info:
       Name: '&e&lDisintegrate &7(&bI-&bIV&7)'
       Description:
-        - '&7Landed player hits can wear every'
-        - '&7worn armor piece. The amount scales'
-        - '&7with damage and is capped; the wear'
-        - '&7never breaks a piece.'
+        - '&7Landed player hits can inflict an'
+        - '&7armor vulnerability debuff that scales'
+        - '&7with damage, increasing durability wear.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -3507,8 +3515,12 @@ Enchantments:
     Enabled: true
     Rarity: 'Ultimate'
     Tuning:
-      # FORK Each band adds a point of armor wear, from one at close range to four.
+      # FORK Distance band width in blocks; each band increases vulnerability tier (1 at close range up to 4).
       Band-Width-Blocks: 15.0
+      # FORK Additional armor durability multiplier per tier (1.0 + tier * Multiplier-Per-Tier).
+      Multiplier-Per-Tier: 0.5
+      # FORK Vulnerability debuff duration in seconds.
+      Duration-Seconds: 6.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Eagle Eye'
     MaxPower: 5
@@ -3519,9 +3531,9 @@ Enchantments:
     Info:
       Name: '&e&lEagle Eye &7(&bI-&bV&7)'
       Description:
-        - '&7Arrow hits can wear down each piece'
-        - '&7of enemy armor. Longer shots cause'
-        - '&7more wear, up to 4 durability per piece.'
+        - '&7Arrow hits can inflict an armor'
+        - '&7vulnerability debuff. Longer shots'
+        - '&7apply a stronger debuff, up to tier 4.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBow'

@@ -14,9 +14,9 @@ flowchart TD
     B --> C["NORMAL: Strength trim + Bulwark (stages claim, retargets final damage)"]
     C --> D["HIGH: Aegis, Creeper Armor, KillAura unstack"]
     D --> E["HIGHEST: Block / Inversion (early cancel)"]
-    E --> F["HIGHEST Lanes (HitAccumulator):<br/>DamageModifier -> Sword -> FeignDeath -> Armor -> Bow -> Deflect -> GearSets"]
+    E --> F["HIGHEST Lanes (HitAccumulator):<br/>DamageModifier -> Rage -> Sword -> FeignDeath -> Armor -> Axe -> Bow -> Deflect -> GearSets"]
     F --> G["HIGHEST Final: DamageFinalizerListener<br/>(HitAccumulator.finish: single 2dp round + setDamage)"]
-    G --> H["MONITOR: Double Strike, Disintegrate, Blast Fold, FeignDeath retry,<br/>Bulwark commit, Undying, Tether, Venom, Arrow Lifesteal"]
+    G --> H["MONITOR: Double Strike, Disintegrate, Demon Forged, Blacksmith repair,<br/>Bleed/Pummel/Cleave, Blast Fold, FeignDeath retry, Bulwark commit,<br/>Undying, Tether, Venom, Arrow Lifesteal"]
 ```
 
 ---
@@ -27,7 +27,7 @@ flowchart TD
 - **Single write & single round:** `DamageFinalizerListener` (`HIGHEST`, registered last) calls `HitAccumulator.finish(event)`, which rounds once to 2 decimal places (`DamageModifiers.roundDamage` with a `Math.ulp(damage) >= 0.01` guard) and skips `event.setDamage()` on a no-op.
   - *Exception:* When `Last Stand` triggers in `ArmorEnchantments`, it calls `HitAccumulator.flush(event)` before granting Absorption/Resistance so vanilla mitigation sees the accumulated damage; a `Last Stand` proc therefore writes twice (flush + finalizer).
 - **Shared outgoing bonus budget:** `Venom` (`LOWEST`) calls `DamageModifiers.applyOutgoingBonus(...)`, creating an `OutgoingBonus` budget (`bonusDamageCapHp`, `0` = uncapped). `HitAccumulator.hit()` adopts that budget so every `HIGHEST` `addBonus(...)` lane (`Marksman×Deathbringer`, `Assassin×Enrage×Greatsword`, `Execute`, `Thundering Blow`, `Longbow`) shares one cap per hit. Penalties below `1.0` (e.g., `Assassin` penalty) use `multiply(...)` and never draw from the budget.
-- **Mid-hit final-damage probes:** `HitAccumulator.finalDamage(event)` temporarily writes the current accumulated base damage, reads `event.getFinalDamage()`, and restores the original value in `finally`. Used by `Insomnia`, `Feign Death`, `System Reboot`, `Last Stand`, and `Arrow Deflect`.
+- **Mid-hit final-damage probes:** `HitAccumulator.finalDamage(event)` temporarily writes the current accumulated base damage, reads `event.getFinalDamage()`, and restores the original value in `finally`. Used by `Insomnia`, `Feign Death`, `Death God`, `Last Stand`, and `Arrow Deflect`.
 - **Base-space vs final-space:**
   - `Crouch` is a **base-space** `HitAccumulator.multiply` in `HIGHEST` (deliberately *not* a final-damage scale).
   - `Tenacity` (`LOW`), `Bulwark` (`NORMAL`), and `Undying` (`MONITOR`) retarget **final damage** using `DamageModifiers.baseForFinal` (40-iteration bisection).
@@ -36,9 +36,15 @@ flowchart TD
 
 ## 3. Step-by-Step `EntityDamageEvent` Dispatch Order
 
+`WeaponHit` resolves the player damager, their main-hand item and its stored enchant levels for the melee stages. Item types restrict book application, not these procs: Execute works on an axe, Rekt works on a sword, and swinging a bow can trigger any generic melee effect stored on it. Each stage still checks its own mechanics (e.g. direct hit, victim type or held item), and a missing player damager cannot roll a melee proc or finish a pending attacker effect.
+
+For projectile hits, `WeaponHit.arrow` resolves the projectile's player shooter and recorded firing weapon (`AbstractArrow#getWeapon`, `Trident#getItemStack`, falling back to the `BowUtils` shot snapshot), classifies delivery as `ARROW` or `TRIDENT`, and reads stored enchant levels from that weapon via `EnchantmentBookSettings` with no carrier-material check. Generic projectile hit effects therefore work for a crossbow, trident or command-enchanted item carrying the enchant; a missing shooter, weapon or enchant map never activates and never rolls. Draw/shot-data enchants keep their own evidence gates: `Overdraw` needs a tracked bow draw plus full original force and hold time, `Quickdraw` a finite partial draw force, `Sniper` captured shot force and impact data, and `Eagle Eye` a known shot origin in the impact world.
+
+Rage, Sword and Axe remain separate listeners: Block resolution, Feign Death and Armor run between the Sword and Axe stages at `HIGHEST`. Sharing the resolver does not move any item read or proc into an earlier priority. Bleed/Pummel/Cleave keep their `HIGHEST` weapon context rather than re-reading the hand at `MONITOR`. Light bow stages also keep their Bukkit priorities: `onVenomHit` at `LOWEST`, `Quickdraw` at `LOW`, `onLand` at `HIGHEST` (`ProjectileHitEvent`), and the `MONITOR` callbacks stay explicit.
+
 ### `LOWEST`
 1. `ArmorEnchantments.onPlayerFallDamage` — fall damage only.
-2. `BowEnchantments.onVenomHit` — rolls `Venom` once, spends the first slice of the outgoing bonus budget via `DamageModifiers.applyOutgoingBonus`, and stages `PendingVenom`.
+2. `BowEnchantments.onVenomHit` — resolves the fired weapon via `WeaponHit.arrow`, rolls `Venom` once, spends the first slice of the outgoing bonus budget via `DamageModifiers.applyOutgoingBonus`, and stages `PendingVenom`.
 
 ### `LOW`
 3. `ArmorEnchantments.onTenacity` — final-damage cut via `targetFinalDamage`.
@@ -57,22 +63,22 @@ flowchart TD
 10. `DamageModifierListener.onDamage` — **first `HitAccumulator` lane**:
     - Incoming reduction: `Heavy` (arrows only) / `Armored` / `Tank` (via `DamageModifiers.reductionFor`) + `Valor`, summed and capped at `incomingReductionCapPp` (`80pp`), applied via `HitAccumulator.multiply(event, 1 - pp / 100)`.
     - Outgoing: `Marksman` × `Deathbringer` via `HitAccumulator.addBonus`.
-11. `PickaxeEnchantments`, then `SwordEnchantments.onPlayerDamage`:
-    - Captures `baseDamage = HitAccumulator.current(event)` before CE multipliers.
-    - `Rage` (`multiply`), `Fast Turn`, `Insomnia` (gated on `finalDamage > 0`), `Lifesteal` heal, `Vampire` delayed heal.
+11. `RageEnchantments.onDamage` runs after the shared layer, saving the current base before `Rage` multiplies; then `PickaxeEnchantments` and `SwordEnchantments.onPlayerDamage`:
+    - Reads the saved pre-Rage base for Double Strike, falling back to the current base when Rage did not multiply.
+    - `Fast Turn`, `Insomnia` (gated on `finalDamage > 0`), `Lifesteal` heal, `Vampire` delayed heal.
     - Duel enchants: `Assassin×Enrage×Greatsword` (`addBonus`), `Assassin` < 1 penalty (`multiply`), `Execute` (`addBonus`), `Thundering Blow` flat (`addBonus`, still budgeted), `Double Strike` (stages `PendingStrike(baseDamage)`).
 12. `BlockListener.onHitResolved` — fires `SyntheticHit.damage` reflection only if the hit is still cancelled.
 13. `FeignDeathListener.onDamage` — probes `finalDamage`; cancels + zeroes if lethal and caches a tri-state decision.
-14. `ArmorEnchantments.onPlayerDamage` — armor potion/damage enchants (`multiply`), `Maneuver` cancel, **`Crouch`** base-space `multiply`, `Shockwave`, `System Reboot` (`health <= finalDamage`), `Rocket Escape`, `Wither`, `Enlightened`, `Molten`, `Savior` (`multiply 0.5`), `Cactus`, `Stormcaller`, attacker `Leadership` (`addFlat`), and **`Last Stand`** (probe + `HitAccumulator.flush` + Absorption/Resistance).
-15. `AllyEnchantments`, `ToolEnchantments`, `BootEnchantments`, `AxeEnchantments`.
-16. `BowEnchantments`: `onArrowDamage` (overdraw `multiply`, `Pull`, bow potion/damage lanes, headshot, `Virus` deferral, `Tether` staging) and `onBowDamageModifiers` (`Unfocus` `multiply`, `Longbow` `addBonus`).
+14. `ArmorEnchantments.onPlayerDamage` — armor potion/damage enchants (`multiply`), `Dodge` cancel, **`Crouch`** base-space `multiply`, `Shockwave`, `Death God` (`health <= finalDamage`), `Rocket Escape`, `Wither`, `Enlightened`, `Molten`, `Diminish` (`multiply 0.5`), `Cactus`, `Stormcaller`, attacker `Leadership` (`addFlat`), and **`Last Stand`** (probe + `HitAccumulator.flush` + Absorption/Resistance).
+15. `AllyEnchantments`, `ToolEnchantments`, `BootEnchantments`, then `AxeEnchantments.onPlayerDamage` — `Rekt` (`multiply`), `Blacksmith×Anti Gank×Rogue` (`multiply`), `Barbarian`/`Insanity` matchup bonus (`addBonus`), then `Devour` (`addBonus`). Blacksmith repair and Bleed/Pummel/Cleave defer to `MONITOR`.
+16. `BowEnchantments`: one explicit `HIGHEST` dispatcher `onArrowHit` runs `onArrowDamage` first (overdraw `multiply`, `Pull`, generic bow potion/damage lanes, `Sniper` headshot, `Virus` deferral, `Tether` staging) and then `onBowDamageModifiers` (`Unfocus` `multiply`, `Longbow` `addBonus`). Both stages use `WeaponHit.arrow` so the fired weapon's material does not gate them; `onVenomHit` (`LOWEST`) and `onLandedBowDamage` / `onBowBlockImpact` (`MONITOR`) use the same resolver.
 17. `HoeEnchantments`, `ShovelEnchantments`, `ShackleListener.onKnockback`, `KillAuraListener.onDamage`.
 18. `DefensiveArmorListener.onArrowDamage` — `Arrow Deflect` (cancels if `finalDamage > 0`, else stages `pendingArrowHits`); `onDamageTick` (poison/wither cancel + `Ender Walker`).
 19. **`GearSetsListeners.onDamage`** — last damage lane: victim `damageTaken` (`multiply`), attacker `damageDealt` (+ `bowDamageDealt` for plain `BOW` arrows), mob branch, then `HitAccumulator.clampNonNegative` (zero floor).
 20. **`DamageFinalizerListener.onDamage`** — `HitAccumulator.finish(event)` (single 2dp round, single `setDamage`).
 
 ### `MONITOR` (Post-Hit Observers & Explicit Callbacks)
-21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` `wearArmor` clamped to 1 durability left), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `BowEnchantments` (`Farcast`, blast fold + `Arrow Lifesteal` staging), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
+21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` timed durability vulnerability), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `AxeEnchantments` (`Demon Forged` timed durability vulnerability, `Blacksmith` repair, `Bleed`/`Pummel`/`Cleave`), `BowEnchantments` (`Farcast`, blast fold + `Arrow Lifesteal` staging), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
 22. Explicit `MONITOR` callbacks registered in `CrazyEnchantments.java:198-227`:
     - `feignDeath.onDamageResolved` (retries only if `HIGHEST` was "eligible, not yet lethal") → `feignDeath.clearDamage`
     - `armorEnchantments.onBulwarkResolved` (commits cooldown only if uncancelled and `finalDamage > 0`)

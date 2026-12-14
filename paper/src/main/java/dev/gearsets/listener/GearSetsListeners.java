@@ -4,7 +4,7 @@ import dev.gearsets.config.GearSet;
 import dev.gearsets.logic.DamageMath;
 import dev.gearsets.logic.MobRewards;
 import dev.gearsets.service.GearSetsService;
-import com.badbones69.customenchantments.paper.api.utils.HitAccumulator;
+import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
