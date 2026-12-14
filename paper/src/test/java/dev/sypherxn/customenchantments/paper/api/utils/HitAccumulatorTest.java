@@ -188,7 +188,7 @@ class HitAccumulatorTest {
         final Field field = TuningConfig.class.getDeclaredField("damageModifiers");
         field.setAccessible(true);
         final Object previous = field.get(null);
-        field.set(null, new DamageModifierSettings(80.0, 5.0, 1.85, 2.0, 1.85, 1.5, 25.0, 1.0));
+        field.set(null, new DamageModifierSettings(80.0, 5.0, 1.85, 2.0, 1.85, 1.5, 25.0));
 
         try {
             final var event = plain(10.0);

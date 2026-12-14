@@ -200,20 +200,6 @@ public final class DamageModifiers {
     }
 
     /**
-     * Vanilla Strength adds 3 HP per level to melee damage. Returns the hit with
-     * the excess over {@code perLevel} removed, clamped at zero, so a per-level
-     * value of 1 takes 6 off a level III hit. A {@code perLevel} outside
-     * {@code [0, 3]} falls back to the shipped 1.
-     */
-    public static double strengthDamage(final double damage, final int level, final double perLevel) {
-        if (!(damage > 0.0) || level <= 0) return damage;
-
-        final double configured = perLevel >= 0.0 && perLevel <= 3.0 ? perLevel : 1.0;
-
-        return Math.max(0.0, damage - (3.0 - configured) * level);
-    }
-
-    /**
      * Finds the base damage whose resulting <em>final</em> damage is
      * {@code targetFinal}. Bukkit recomputes armor and absorption from the base
      * damage, and that is neither linear nor proportional, so scaling the base

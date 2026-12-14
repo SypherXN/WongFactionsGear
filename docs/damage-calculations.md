@@ -4,13 +4,13 @@ Reference for every damage- and defense-affecting enchantment, vanilla enchantme
 
 ## 1. Calculation Pipeline Overview
 
-Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulator.java`, `DamageModifierListener.java`, `CrazyEnchantments.java`, `GearSetsListeners.java`, `DamageFinalizerListener.java`, `config.yml`
+Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulator.java`, `DamageModifierListener.java`, `StrengthDamageListener.java`, `CrazyEnchantments.java`, `GearSetsListeners.java`, `DamageFinalizerListener.java`, `config.yml`, `strength.yml`
 
 1. **Vanilla Base Damage**: Weapon base damage, Sharpness/Smite/Bane/Power, critical hit (1.5x), and vanilla Strength (+3 HP/level in vanilla) enter the Bukkit `EntityDamageByEntityEvent`.
 2. **Pre-`HIGHEST` Stages**:
    - **`LOWEST`**: `BowEnchantments.onVenomHit` resolves a melee or projectile hit via `WeaponHit.fromDamage` and adds Venom's flat burst (`1.25 * L` HP) to `event.getDamage()` via `DamageModifiers.applyOutgoingBonus` (becomes part of the `raw` baseline for `HitAccumulator` and consumes the shared `Bonus-Damage-Cap-HP` budget if enabled); its poison is staged for `MONITOR` and deferred `Virus` runs after it. `ArmorEnchantments.onPlayerFallDamage` checks Rocket Escape fall immunity.
    - **`LOW`**: `ArmorEnchantments.onTenacity` reduces **final** damage (`targetFinalDamage`) when wearer HP `< 60%`.
-   - **`NORMAL`**: `DamageModifierListener.onStrengthDamage` trims vanilla Strength excess down to `Strength-Damage-Per-Level: 1.0` HP/level (`damage - (3.0 - 1.0) * L`). `ArmorEnchantments.onBulwark` absorbs **final** damage on first hit after cooldown.
+   - **`NORMAL`**: `StrengthDamageListener.onStrengthDamage` (`StrengthModifier` module) trims the server jar's post-Strength excess down to `strength-damage-per-level: 1.0` HP/level (`max(0, damage - (3.0 - configured) * L)`). `ArmorEnchantments.onBulwark` absorbs **final** damage on first hit after cooldown.
    - **`HIGH`**: `ArmorEnchantments.onAegisHit` halves base damage (`0.5x`) from excess melee attackers; `ArmorEnchantments.onExplosionDamage` reduces **final** explosion damage for Creeper Armor.
 3. **`HIGHEST` Shared `HitAccumulator` Cluster** (folded in registration order as `total = ((raw * m1 + a1) * m2 + a2) ...`):
    - **Negation gates**: `BlockListener` (reflects & cancels), `InversionListener` (heals & cancels).
@@ -38,14 +38,25 @@ Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulat
 | --- | --- | --- |
 | `Incoming-Reduction-Cap-PP` | `80.0` | Max total percentage points removed by `Armored`/`Tank`/`Heavy` + `Valor`. |
 | `Bonus-Damage-Cap-HP` | `0.0` | `0.0` disables the shared outgoing-bonus HP cap (`HitAccumulator.addBonus` / `applyOutgoingBonus` are uncapped). |
-| `Strength-Damage-Per-Level` | `1.0` | Melee damage per Strength level (vanilla is `3.0`; clamped to `0.0..3.0`). |
+
+### StrengthModifier Config (`strength.yml`)
+
+The `StrengthModifier` module (`dev.strengthmodifier`) owns Strength normalization, independent of CrazyEnchantments. The server jar applies Strength as a multiplier (`1 + 0.65 * level`, crit `1.5x`, flat Sharpness after) before the plugin sees damage; `StrengthDamageListener` runs at `NORMAL` after that and before `HIGHEST` multipliers:
+
+| Key | Default | Behavior |
+| --- | --- | --- |
+| `strength-damage-per-level` | `1.0` | Melee damage per Strength level (vanilla is `3.0`; valid range `0.0..3.0`, invalid/out-of-range falls back to `1.0`). Formula: `max(0, damage - (3.0 - configured) * level)`, skipped for non-positive damage/level. |
+
+On first enable without `strength.yml`, the legacy `CosmicEnchants.DamageModifiers.Strength-Damage-Per-Level` value in `config.yml` seeds `strength-damage-per-level` (one-time migration). If `strength.yml` already exists, a leftover legacy key is ignored with a console warning in favor of `strength.yml`.
+
+`/strengthmodifier reload` reloads `strength.yml` (permission `strengthmodifier.admin`, default OP).
 
 ### Worked Example (Sword vs. Armored Player)
 
-- **Attacker**: Netherite Sword (`8` base) + Sharpness VII (`+4.0` flat) + Strength II (`+2.0` after `DamageModifierListener` trim) + crit (`1.5x`), no Rage stacks yet, `Assassin V` (`<=2` blocks, `1.25x`), wearing `Deathbringer III` (procs, `1.5x`), full `Phantom` GearSet (`+25%` dealt).
+- **Attacker**: Netherite Sword (`8` base) + Sharpness VII (`+4.0` flat) + Strength II (`+2.0` after `StrengthDamageListener` trim) + crit (`1.5x`), no Rage stacks yet, `Assassin V` (`<=2` blocks, `1.25x`), wearing `Deathbringer III` (procs, `1.5x`), full `Phantom` GearSet (`+25%` dealt).
 - **Victim**: Full `Yijki` GearSet (`-20%` taken, `24` armor, `16` toughness), Protection VI on all 4 pieces (`24` EPF -> `80%` EPF cap), `Armored IV` x4 (`29.6 pp`) + `Valor V` x4 while holding a sword (`22.5 pp`).
 - **Step-by-step**:
-  1. Vanilla pre-CE base (crit): `(8 + 4) * 1.5 + 2 = 20.0`? *(Note: in Java Edition, Strength adds before crit, or in Paper `(8 + 2) * 1.5 + 4 = 19.0`; `DamageModifierListener` trims `4.0` excess Strength II at `NORMAL` -> `15.0` or `16.0`; assume `raw = 16.0` entering `HIGHEST`.)*
+  1. Vanilla pre-CE base (crit): `(8 + 4) * 1.5 + 2 = 20.0`? *(Note: in Java Edition, Strength adds before crit, or in Paper `(8 + 2) * 1.5 + 4 = 19.0`; `StrengthDamageListener` trims `4.0` excess Strength II at `NORMAL` -> `15.0` or `16.0`; assume `raw = 16.0` entering `HIGHEST`.)*
   2. Incoming CE reduction: `29.6 + 22.5 = 52.1 pp` (under `80.0` cap) -> `16.0 * (1 - 0.521) = 7.664`.
   3. Deathbringer (`1.5x`): `7.664 * 1.5 = 11.496`.
   4. Assassin V (`1.25x`): `11.496 * 1.25 = 14.37`.
@@ -114,7 +125,7 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Axe`, `Weapons`, `Tool`, 
 | --- | --- | --- | --- | --- | --- |
 | Rage | VI | Multiplier (stacking) | Hit 1: `1.0x`; follow-ups add `+0.1 * L` per hit, hard-capped at `MaxRageLevel: 4` (max `4.0x`) | `RageEnchantments` (`HIGHEST`, `multiply`, after shared layer and before `SwordEnchantments` / `AxeEnchantments`; `Sword-and-Axe` type, runtime accepts any held item or a bow/crossbow arrow). Resets after 2s without hit; `Break-Rage-On-Damage: false`. | Always-on |
 | Rekt | III | Multiplier | `2.0x` | `AxeEnchantments` (`HIGHEST`, `multiply`) | `5% + 1%*(L-1)` (`5%`/`6%`/`7%`) |
-| Berserk | III | Potion buff | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP on subsequent hits) + Mining Fatigue `I`–`III` for `5 + L` seconds | `AxeEnchantments` (`HIGHEST`). Strength trimmed by `DamageModifierListener`. | `10% + 1%*(L-1)` (`10%`..`12%`) |
+| Berserk | III | Potion buff | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP on subsequent hits) + Mining Fatigue `I`–`III` for `5 + L` seconds | `AxeEnchantments` (`HIGHEST`). Strength trimmed by `StrengthDamageListener` (`StrengthModifier`). | `10% + 1%*(L-1)` (`10%`..`12%`) |
 | Blacksmith | V | Multiplier (cut) + Repair | `0.5x` hit damage; repairs most-damaged worn armor piece by `1/1/1/2/2` durability | Direct melee vs player. `multiply` at `HIGHEST`; repair at `MONITOR`. | `6% + 3%*(L-1)` (`6%`..`18%`) |
 | Anti Gank | IV | Multiplier | `+10%` per distinct attacker over `6 - L` in last `5.0s`, capped at `1.5x` (`+50%`) | Direct melee (`HIGHEST`, `multiply`). At IV (`>2` attackers): 3 attackers = `1.1x`, 7+ = `1.5x`. | Always-on |
 | Barbarian | IV | Budgeted bonus | `1 + 0.05*L` (`1.05x`..`1.20x`) | Direct melee vs target holding an axe (`addBonus`). | Always-on |
@@ -268,7 +279,7 @@ See [durability-modifier.md](file:///C:/Users/mattg/projects/WongFactionsGear/do
 
 ## 8. Gaps / Unverified
 
-- **Vanilla Crit + Strength Ordering**: Exact Paper 1.21 internal ordering between vanilla Strength and critical hits (before `DamageModifierListener.onStrengthDamage` runs at `NORMAL`) was not inspected in Paper server internals; the worked example notes this assumption.
+- **Vanilla Crit + Strength Ordering**: Exact Paper 1.21 internal ordering between vanilla Strength and critical hits (before `StrengthDamageListener.onStrengthDamage` runs at `NORMAL`) was not inspected in Paper server internals; the worked example notes this assumption.
 - **`Inversion` / `Block` Interaction**: Both register at `HIGHEST` before `SwordEnchantments` (`Block` first, then `Inversion`); both check `ignoreCancelled = true`, so a hit cancelled by `Block` will not proc `Inversion`.
 - **Crossbow rocket staging**: Crossbow fireworks are `Firework` projectiles, not `AbstractArrow`, so `onShoot`/on-hit bow handling does not see them (only `ShackleListener` stores the firing weapon in the firework PDC for its own enchant). Whether CE bow enchants should follow crossbow rockets, and any Paper `EntityShootBowEvent` force/origin values for crossbow vs bow shots, still need a live staging test.
 - **Other projectile consumers**: `RageEnchantments`, `SwordEnchantments`/`AxeEnchantments`, the cross-delivery `BowEnchantments` combat stages (`WeaponHit.fromDamage`) and `ShackleListener` resolve arrows and thrown tridents through the shared `WeaponHit` resolver (with `ShackleListener` also keeping its firework PDC branch for crossbow rockets); `BowEnchantments`' projectile-impact handlers (`onLand`, `onBowBlockImpact`) still use `WeaponHit.arrow`. `GearSetsListeners.firedWeapon` still reads only `AbstractArrow#getWeapon()` (no `BowUtils` snapshot fallback; `bow-damage-dealt` still applies only to plain `BOW`). `DamageModifierListener` does not resolve a projectile weapon; it only classifies non-trident `AbstractArrow` hits as `arrow` for the `Heavy`/`Marksman` lanes.

@@ -732,8 +732,5 @@ CosmicEnchants: #FORK Global values only. Per-enchant effect numbers live in Enc
     # 0.0 disables the cap, which is the shipped default: the incoming reduction layer
     # already shrinks the hit, so capping the bonus on top would leave attackers doing little.
     Bonus-Damage-Cap-HP: 0.0
-    # FORK Damage vanilla Strength adds per level. Vanilla is 3; 1 means Strength I/II/III
-    # deal +1/+2/+3 instead of +3/+6/+9. Clamped to 0..3.
-    Strength-Damage-Per-Level: 1.0
   # Per-enchant effect numbers moved to Enchantments.yml under <enchant>.Tuning.
   # A value left here is still read, once, with a deprecation warning.

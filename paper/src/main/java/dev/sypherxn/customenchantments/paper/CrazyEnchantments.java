@@ -18,8 +18,10 @@ import dev.sypherxn.customenchantments.paper.enchantments.BootEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.BowEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.HoeEnchantments;
 import dev.sypherxn.customenchantments.paper.api.utils.AutoSellSupport;
+import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcNotify;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
+import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.enchantments.PickaxeEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.RageEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.ShovelEnchantments;
@@ -44,6 +46,7 @@ import dev.sypherxn.customenchantments.paper.listeners.server.WorldSwitchListene
 import com.ryderbelserion.fusion.core.api.enums.Level;
 import dev.durabilitymodifier.DurabilityModule;
 import dev.gearsets.GearSetsModule;
+import dev.strengthmodifier.StrengthModule;
 import org.bstats.bukkit.Metrics;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
@@ -72,6 +75,7 @@ public class CrazyEnchantments extends JavaPlugin {
     private CrazyPlatform platform;
     private volatile DurabilityModule durabilityModule;
     private GearSetsModule gearSetsModule;
+    private StrengthModule strengthModule;
 
     @Override
     public void onEnable() {
@@ -148,6 +152,16 @@ public class CrazyEnchantments extends JavaPlugin {
 
         // Inversion cancels the hit before the attacker's sword handler can apply its procs.
         this.pluginManager.registerEvents(new InversionListener(), this);
+
+        // Strength trim at NORMAL runs before ArmorEnchantments' NORMAL Bulwark handler.
+        try {
+            this.strengthModule = new StrengthModule(this,
+                    event -> SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event));
+            this.strengthModule.enable();
+        } catch (Throwable ex) {
+            getLogger().log(java.util.logging.Level.SEVERE, "Failed to enable StrengthModifier module", ex);
+            this.strengthModule = null;
+        }
 
         // Register first at HIGHEST so System Reboot checks lethality against the modified damage.
         this.pluginManager.registerEvents(new DamageModifierListener(), this);
@@ -273,15 +287,23 @@ public class CrazyEnchantments extends JavaPlugin {
             if (this.gearSetsModule != null) this.gearSetsModule.disable();
         } finally {
             try {
-                if (this.durabilityModule != null) this.durabilityModule.disable();
+                if (this.strengthModule != null) this.strengthModule.disable();
             } finally {
-                disableCrazyEnchantments();
+                try {
+                    if (this.durabilityModule != null) this.durabilityModule.disable();
+                } finally {
+                    disableCrazyEnchantments();
+                }
             }
         }
     }
 
     public DurabilityModule getDurabilityModule() {
         return this.durabilityModule;
+    }
+
+    public StrengthModule getStrengthModule() {
+        return this.strengthModule;
     }
 
     private void disableCrazyEnchantments() {

@@ -11,8 +11,8 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/syphe
 | Class | Role | Public / Key API |
 | --- | --- | --- |
 | `api/utils/HitAccumulator.java` | Per-hit ordered-lane accumulator (`ThreadLocal<WeakHashMap<EntityDamageEvent, Hit>>`). Folds lanes as `((raw*m1+a1)*m2+a2)…` and writes once at the end. | `current(event)`, `finalDamage(event)` (save/set/read/restore probe), `flush(event)`, `multiply(event, m)`, `addFlat(event, a)`, `addBonus(event, requested)`, `clampNonNegative(event)`, `finish(event)` |
-| `api/utils/DamageModifiers.java` | Pure damage math + pre-HIGHEST outgoing bonus budget (`OutgoingBonus`, adopted by `HitAccumulator.hit()`). | `applyOutgoingBonus(event, base, requested)`, `reductionFor(...)`, `piecePP`, `sumPP`, `exactChance`, `deathbringerMultiplier`, `outgoingMultiplier`, `strengthDamage`, `baseForFinal` (40-iter bisection), `roundDamage` (ulp guard) |
-| `api/utils/DamageModifierSettings.java` | Validated damage-cap settings record (`incomingReductionCapPp = 80`, `bonusDamageCapHp = 0`, `strengthBonus = 1.0`). | Config-backed immutable record |
+| `api/utils/DamageModifiers.java` | Pure damage math + pre-HIGHEST outgoing bonus budget (`OutgoingBonus`, adopted by `HitAccumulator.hit()`). | `applyOutgoingBonus(event, base, requested)`, `reductionFor(...)`, `piecePP`, `sumPP`, `exactChance`, `deathbringerMultiplier`, `outgoingMultiplier`, `baseForFinal` (40-iter bisection), `roundDamage` (ulp guard) |
+| `api/utils/DamageModifierSettings.java` | Validated damage-cap settings record (`incomingReductionCapPp = 80`, `bonusDamageCapHp = 0`). | Config-backed immutable record |
 | `api/utils/SyntheticHit.java` | Attributed, Folia region-guarded, recursion-guarded re-hit helper (replaces legacy `EventUtils`). | `damage(...)`, `damageBlast(...)`, `isSynthetic()`, `isBlast()` |
 | `listeners/DamageFinalizerListener.java` | Single `HIGHEST` finalizer registered after `GearSetsModule.enable()`. Calls `HitAccumulator.finish(event)` for one 2dp round and one `setDamage`. | Automatic |
 
@@ -46,10 +46,13 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/syphe
 
 ---
 
-## 4. Durability Hooks
+## 4. Durability & Strength Modifiers
 
 - **DurabilityModifier:** `dev/durabilitymodifier/DurabilityModule`, `ArmorDamageListener` (`NORMAL`), `DurabilityMath` (`scale`, `smallestCap`, `probabilisticRound`), `Rule`, `ItemTags`.
   - *Note:* `ArmorDamageListener` has a commented extension point for a future `ArmorDurabilityCalcEvent`, not yet implemented.
+- **StrengthModifier:** `dev/strengthmodifier/StrengthModule`, `StrengthDamageListener` (`NORMAL`), `StrengthDamage.strengthDamage(damage, level, perLevel)` = `max(0, damage - (3.0 - configured) * level)` (returns damage unchanged for non-positive damage/level; `configured` outside `0.0..3.0` falls back to `1.0`), `Settings` (`strength-damage-per-level`, default `1.0`, clamped range `0.0..3.0`, invalid fallback `1.0`).
+  - Owns the post-server-jar Strength trim at `NORMAL` (the jar applies Strength as a `1 + 0.65 * level` multiplier, crit `1.5x`, flat Sharpness after). The module is independent of `dev.sypherxn`; `CrazyEnchantments` injects the skip predicate `event -> SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)`.
+  - Config `strength.yml` is written to the plugin data folder and reloaded with `/strengthmodifier reload` (permission `strengthmodifier.admin`, default OP).
 - **CE durability utilities:** `ToolEnchantments.preventsWear` (`Reforged`), `ArmorEnchantments.onArmorWear` (`Hardened` at `HIGH`), `Methods.wearArmor` (region-guarded vanilla `damageItemStack`), `Methods.removeDurability`.
 - **Wiring into GearSets:** GearSets pieces can already be tagged with `durabilitymodifier:multiplier` / `durabilitymodifier:max_loss` PDC keys or matched via `durability.yml` rules without code changes.
 

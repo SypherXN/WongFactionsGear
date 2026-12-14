@@ -1,0 +1,10 @@
+# StrengthModifier configuration
+#
+# The server jar applies Strength as a multiplier (1 + 0.65 * level) before the
+# plugin sees damage. This module runs at NORMAL after that and trims the hit
+# back to the configured HP per Strength level.
+
+# Damage per Strength level, in HP. Vanilla adds 3.0 HP per level; 1.0 means
+# Strength I/II/III add +1/+2/+3 HP instead of +3/+6/+9. Values outside
+# 0.0..3.0 (or non-numeric values) fall back to the shipped default 1.0.
+strength-damage-per-level: 1.0

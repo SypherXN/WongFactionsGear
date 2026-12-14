@@ -1,8 +1,8 @@
 # Overall Calculation Flow
 
-End-to-end order of damage, durability, healing, and re-entry calculations across `CrazyEnchantments`, `GearSets`, and `DurabilityModifier`.
+End-to-end order of damage, durability, healing, and re-entry calculations across `CrazyEnchantments`, `GearSets`, `DurabilityModifier`, and `StrengthModifier`.
 
-> **Ordering note:** Bukkit/Paper dispatches priority buckets `LOWEST → LOW → NORMAL → HIGH → HIGHEST → MONITOR`, running listeners within each bucket in registration order (`CrazyEnchantments.java:128-262`). `GearSetsListeners` is the last `HIGHEST` damage lane only because `GearSetsModule.enable()` runs immediately before `DamageFinalizerListener` is registered (`CrazyEnchantments.java:253-262`).
+> **Ordering note:** Bukkit/Paper dispatches priority buckets `LOWEST → LOW → NORMAL → HIGH → HIGHEST → MONITOR`, running listeners within each bucket in registration order (`CrazyEnchantments.java:133-281`). At `NORMAL`, `StrengthModule.enable()` is called before `ArmorEnchantments` is registered so Strength trimming runs before Bulwark. `GearSetsListeners` is the last `HIGHEST` damage lane only because `GearSetsModule.enable()` runs immediately before `DamageFinalizerListener` is registered (`CrazyEnchantments.java:272-281`).
 
 ---
 
@@ -11,7 +11,7 @@ End-to-end order of damage, durability, healing, and re-entry calculations acros
 ```mermaid
 flowchart TD
     A["LOWEST: Venom burst (spends first slice of outgoing budget)"] --> B["LOW: Tenacity (final-damage retarget)"]
-    B --> C["NORMAL: Strength trim + Bulwark (stages claim, retargets final damage)"]
+    B --> C["NORMAL: StrengthModifier trim (after server jar Strength) + Bulwark (stages claim, retargets final damage)"]
     C --> D["HIGH: Aegis, Creeper Armor, KillAura unstack"]
     D --> E["HIGHEST: Block / Inversion (early cancel)"]
     E --> F["HIGHEST Lanes (HitAccumulator):<br/>DamageModifier -> Rage -> Sword -> FeignDeath -> Armor -> Axe -> Bow -> Deflect -> GearSets"]
@@ -50,7 +50,7 @@ Rage, Sword and Axe remain separate listeners: Block resolution, Feign Death and
 3. `ArmorEnchantments.onTenacity` — final-damage cut via `targetFinalDamage`.
 
 ### `NORMAL`
-4. `DamageModifierListener.onStrengthDamage` — trims vanilla Strength's `+3/level` bonus before `HIGHEST` multipliers.
+4. `StrengthDamageListener.onStrengthDamage` (`StrengthModifier`) — trims the server jar's post-Strength damage to `strength-damage-per-level` HP/level (default `1.0`, valid `0.0..3.0`, fallback `1.0`) via `StrengthDamage.strengthDamage` = `max(0, damage - (3.0 - configured) * L)`, before `HIGHEST` multipliers. Registered before ArmorEnchantments so Bulwark sees the trimmed final damage.
 5. `ArmorEnchantments.onBulwark` — retargets final damage and records `BulwarkClaim` (cooldown is not spent yet).
 
 ### `HIGH`
@@ -79,7 +79,7 @@ Rage, Sword and Axe remain separate listeners: Block resolution, Feign Death and
 
 ### `MONITOR` (Post-Hit Observers & Explicit Callbacks)
 21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` timed durability vulnerability), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `AxeEnchantments` (`Demon Forged` timed durability vulnerability, `Blacksmith` repair, `Bleed`/`Pummel`/`Cleave`), `BowEnchantments` (`Farcast`, cross-delivery blast fold + `Unfocus`/`Pacify` application + `Arrow Lifesteal` staging; projectile-only `Eagle Eye`), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
-22. Explicit `MONITOR` callbacks registered in `CrazyEnchantments.java:198-227`:
+22. Explicit `MONITOR` callbacks registered in `CrazyEnchantments.java:216-246`:
     - `feignDeath.onDamageResolved` (retries only if `HIGHEST` was "eligible, not yet lethal") → `feignDeath.clearDamage`
     - `armorEnchantments.onBulwarkResolved` (commits cooldown only if uncancelled and `finalDamage > 0`)
     - `armorEnchantments.onUndying` (last-chance save: retargets final damage, restores `leaveHealthHp` floor, claims cooldown)

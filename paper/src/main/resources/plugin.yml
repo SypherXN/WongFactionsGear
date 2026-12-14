@@ -12,7 +12,7 @@ description: '${description}'
 
 website: '${website}'
 
-provides: [CustomEnchantments, CrazyEnchantments, GearSets, DurabilityModifier]
+provides: [CustomEnchantments, CrazyEnchantments, GearSets, DurabilityModifier, StrengthModifier]
 
 softdepend:
   - WorldGuard
@@ -38,6 +38,11 @@ commands:
     description: DurabilityModifier admin commands.
     usage: /durabilitymodifier <reload|debug|tag <multiplier> [max_loss]>
     permission: durabilitymodifier.admin
+
+  strengthmodifier:
+    description: StrengthModifier admin commands.
+    usage: /strengthmodifier reload
+    permission: strengthmodifier.admin
 
 permissions:
   customenchantments.blacksmith.others:
@@ -99,6 +104,10 @@ permissions:
 
   durabilitymodifier.admin:
     description: Allows reloading, debugging and tagging items.
+    default: op
+
+  strengthmodifier.admin:
+    description: Allows reloading StrengthModifier settings.
     default: op
 
   gearsets.admin:
