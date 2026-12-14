@@ -131,7 +131,8 @@ class ToolEnchantLogicTest {
         assertFalse(armor.contains("EnchantMaterialRules"));
 
         var demonForged = between(source("enchantments/AxeEnchantments.java"), "public void onDemonForged(", "public void onBlacksmithRepair(");
-        assertInOrder(demonForged, "isDirectMelee(event)", "WeaponHit.melee(damager, this.enchantmentBookSettings)",
+        assertInOrder(demonForged, "event.getEntity() instanceof Player victim", "WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)",
+                "final Player damager = hit.attacker()", "!(finalDamage > 0.0) || !Double.isFinite(finalDamage)", "this.support.isFriendly(damager, victim)",
                 "isEventActive(CEnchantments.DEMONFORGED", "df.points(event.getDamage())", "getDurabilityModule()",
                 "applyVulnerability(victim.getUniqueId(), df.multiplierFactor(tier), tier, df.durationMillis())");
         assertFalse(demonForged.contains("getItemInOffHand()"));

@@ -335,7 +335,8 @@ class SwordEnchantLogicTest {
 
         // HIGHEST only records the pending hit; MONITOR folds it in.
         assertFalse(duel.contains("SyntheticHit.damage("), "the HIGHEST stage must not damage directly");
-        assertTrue(duel.contains("this.pendingDoubleStrike.put(event, new PendingStrike(baseDamage));"));
+        assertTrue(duel.contains("final UUID attackerId = damager.getUniqueId();"));
+        assertTrue(duel.contains("this.pendingDoubleStrike.put(event, new PendingStrike(attackerId, baseDamage));"));
         assertTrue(duel.contains("baseDamage > 0.0"), "an empty hit cannot proc");
         assertTrue(duel.contains("TuningConfig.doubleStrike()"));
         assertTrue(duel.contains("doubleStrike.onCooldown("));
@@ -346,8 +347,12 @@ class SwordEnchantLogicTest {
                         < duel.indexOf("this.pendingDoubleStrike.put("),
                 "only a successful use-event roll is queued");
 
-        assertTrue(duel.contains("EntityDamageEvent.DamageCause.ENTITY_ATTACK")
-                && duel.contains("EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK"), "direct melee only");
+        final int rageBreak = damage.indexOf("new RageBreakEvent(");
+        final int resolve = damage.indexOf("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)");
+        assertTrue(rageBreak >= 0 && resolve > rageBreak && damage.indexOf("final Player damager = hit.attacker();") > resolve);
+        assertTrue(damage.contains("EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())")
+                && damage.contains("EventUtils.isIgnoredUUID(damager.getUniqueId())"));
+        assertFalse(duel.contains("event.getCause()"), "both deliveries reach the duel layer");
     }
 
     @Test
@@ -357,6 +362,7 @@ class SwordEnchantLogicTest {
         assertTrue(body.contains("this.pendingDoubleStrike.remove(event);"), "the entry is removed unconditionally");
         final int reject = body.indexOf("strike == null || event.isCancelled() || !(event.getFinalDamage() > 0.0)");
         final int claim = body.indexOf("doubleStrike.claim(");
+        assertTrue(body.contains("doubleStrike.claim(this.doubleStrikeCooldowns, strike.attackerId(), now)"));
         assertTrue(reject >= 0 && reject < claim && claim < body.indexOf("event.setDamage("));
         // The second instance rides in the same event: a nested damage call would be
         // absorbed by the victim's hurt window that the outer hit is about to claim.
@@ -409,9 +415,10 @@ class SwordEnchantLogicTest {
 
         assertTrue(sword.contains("@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)\n    public void onDisintegrate"),
                 "MONITOR so the tier is based on the finalized pre-armor damage");
-        assertTrue(body.contains("event.getFinalDamage() <= 0.0"), "a hit that did no damage inflicts no debuff");
+        assertTrue(body.contains("!(finalDamage > 0.0) || !Double.isFinite(finalDamage)"), "a hit that did no damage inflicts no debuff");
         assertTrue(body.contains("event.getEntity() instanceof Player victim")
-                && body.contains("event.getDamager() instanceof Player damager"));
+                && body.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)")
+                && body.contains("final Player damager = hit.attacker();"));
         assertTrue(body.contains("ds.points(event.getDamage())"), "tier scales with pre-armor damage");
         assertFalse(body.contains("ds.points(event.getFinalDamage())"));
         assertTrue(body.contains("this.support.isFriendly(damager, victim)"));
@@ -551,11 +558,15 @@ class SwordEnchantLogicTest {
     // ---- Insomnia: sword proc, no worn effects, no retaliation ----
 
     @Test
-    void insomniaIsASwordProcThatOnlyWorksFromSwords() throws IOException {
+    void insomniaAcceptsEnemyPlayerHitsIncludingProjectilesButNotSweeps() throws IOException {
         assertTrue(read(ENUM_SOURCE).contains("INSOMNIA(\"Insomnia\", \"Sword\", 10, 5)"));
 
         final String sword = read(SWORD_SOURCE);
-        assertTrue(sword.contains("en instanceof Player && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK"), "enemy players, direct attack only");
+        final String damage = method(sword, "onPlayerDamage");
+        assertTrue(damage.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)"));
+        assertTrue(damage.contains("this.support.isFriendly(damager, en)"));
+        assertTrue(damage.contains("en instanceof Player && !en.equals(damager) && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK"));
+        assertFalse(damage.contains("DamageCause.ENTITY_ATTACK") || damage.contains("WeaponHit.Delivery.MELEE"));
         assertTrue(sword.contains("HitAccumulator.finalDamage(event) > 0.0 && EnchantUtils.isEventActive(CEnchantments.INSOMNIA"), "positive damage, no material guard");
         assertFalse(sword.contains("isInsomniaWeapon"), "held item material is not an activation gate");
         assertTrue(sword.contains("PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));

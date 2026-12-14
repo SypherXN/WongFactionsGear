@@ -58,14 +58,35 @@ class BowShooterResolutionTest {
 
         final String damage = method(source, "public void onArrowDamage(");
         assertFalse(damage.contains("(Entity) entityArrow.getShooter()"), "no unchecked shooter cast");
-        assertTrue(damage.contains("livingShooter(entityArrow)"));
+        assertFalse(damage.contains("getShooter()"), "the shared WeaponHit resolver resolves the shooter safely");
+        assertTrue(damage.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)"));
 
         final String modifiers = method(source, "public void onBowDamageModifiers(");
         assertTrue(modifiers.contains("livingShooter(arrow)"), "the gate is a living shooter, not just a player");
         final int unfocus = modifiers.indexOf("HitAccumulator.multiply(event, effect.multiplier())");
-        final int playerGate = modifiers.indexOf("if (!(shooter instanceof Player player)) return;");
-        assertTrue(unfocus >= 0 && playerGate > unfocus,
-                "Unfocus runs for any living shooter, before the player-only Longbow path");
+        final int resolve = modifiers.indexOf("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)");
+        assertTrue(unfocus >= 0 && resolve > unfocus,
+                "Unfocus runs for any living shooter, independently of player weapon resolution");
+        assertFalse(modifiers.contains("if (!(shooter instanceof Player player)) return;"),
+                "mob-shooter Unfocus must not depend on a player-only gate");
+    }
+
+    @Test
+    void unfocusAndLongbowCheckRegionOwnershipBeforeReadingShooterState() throws IOException {
+        final String modifiers = method(read(JAVA + "enchantments/BowEnchantments.java"),
+                "public void onBowDamageModifiers(");
+
+        final int arrowOwned = modifiers.indexOf("Bukkit.isOwnedByCurrentRegion(arrow)");
+        final int hitOwned = modifiers.indexOf("Bukkit.isOwnedByCurrentRegion(hit)");
+        final int shooterRead = modifiers.indexOf("livingShooter(arrow)");
+        final int shooterOwned = modifiers.indexOf("Bukkit.isOwnedByCurrentRegion(shooter)");
+        final int ignored = modifiers.indexOf("isIgnored(arrow) || isIgnored(shooter) || isIgnored(hit)");
+        assertTrue(arrowOwned >= 0 && hitOwned >= 0 && shooterRead > arrowOwned
+                && shooterRead > hitOwned, "ownership of the arrow and victim precedes the shooter read");
+        assertTrue(shooterOwned > shooterRead && ignored > shooterOwned,
+                "shooter ownership precedes ignored-UUID and shooter state reads");
+        final int unfocus = modifiers.indexOf("HitAccumulator.multiply(event, effect.multiplier())");
+        assertTrue(unfocus > ignored, "Unfocus still scales the hit after the ownership gates");
     }
 
     private static AbstractArrow arrow(final Object shooter) {

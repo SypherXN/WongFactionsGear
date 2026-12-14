@@ -20,7 +20,6 @@ import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBoo
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -28,7 +27,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
@@ -70,37 +68,18 @@ public class RageEnchantments implements Listener {
     public void onDamage(EntityDamageByEntityEvent event) {
         if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
 
-        final WeaponHit hit;
-
-        if (event.getDamager() instanceof Player player) {
-            // Folia: the attacker's hand and enchants are only safe to read when this region owns
-            // the attacker, so the ownership check precedes every provider call that reads it.
-            if (EventUtils.isIgnoredUUID(player.getUniqueId()) || !Bukkit.isOwnedByCurrentRegion(player)) return;
-
-            if (!(event.getEntity() instanceof LivingEntity en) || en.isDead()) return;
-            if (this.support.isFriendly(player, en)) return;
-
-            hit = WeaponHit.melee(player, this.enchantmentBookSettings);
-        } else if (event.getDamager() instanceof AbstractArrow arrow
-                && event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE) {
-            if (!(event.getEntity() instanceof LivingEntity en) || en.isDead()) return;
-
-            if (!Bukkit.isOwnedByCurrentRegion(arrow) || !Bukkit.isOwnedByCurrentRegion(en)) return;
-            if (EventUtils.isIgnoredUUID(arrow.getUniqueId())) return;
-
-            if (!(arrow.getShooter() instanceof Player shooter) || !Bukkit.isOwnedByCurrentRegion(shooter)) return;
-            if (EventUtils.isIgnoredUUID(shooter.getUniqueId())) return;
-            if (this.support.isFriendly(shooter, en)) return;
-            if (!this.support.isCombatEnabled(arrow.getLocation())) return;
-
-            hit = WeaponHit.arrow(arrow, this.enchantmentBookSettings, this.bowUtils);
-        } else {
-            return;
-        }
-
-        if (hit == null) return;
+        if (!(event.getEntity() instanceof LivingEntity en)) return;
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
+        if (hit == null || en.isDead()) return;
 
         final Player damager = hit.attacker();
+        if (EventUtils.isIgnoredUUID(damager.getUniqueId())) return;
+        if (event.getDamager() instanceof AbstractArrow arrow) {
+            if (EventUtils.isIgnoredUUID(arrow.getUniqueId())) return;
+            if (!this.support.isCombatEnabled(arrow.getLocation())) return;
+        }
+        if (this.support.isFriendly(damager, en)) return;
+
         final ItemStack item = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();
 

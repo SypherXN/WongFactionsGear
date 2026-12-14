@@ -215,33 +215,35 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 ## Bows
 
+Cross-delivery combat stages resolve both melee and projectile hits through `WeaponHit.fromDamage`: `Venom`, `Pull`, `Piercing`, `Snare`, `Poison Shot`, `Virus`, `Tether`, `Longbow`, `Unfocus`/`Pacify` application, `Arrow Lifesteal`, and entity-hit `Infernal`/`Explosive`/`Hellfire`. Mechanic-locked enchants are not cross-delivered: draw/shot (`Quickdraw`, `Overdraw`, `Multi Arrow`, `Straight Shot`), projectile shot-data (`Sniper`, `Eagle Eye`), projectile-impact (`Boom`, `Lightning`, `Sticky Shot`, `Healing`, `Teleportation`), and defensive (`Farcast`). `Unfocus`'s reduction still applies only to the target's own projectile/arrow hits, never their melee hits, and includes mob-shooter arrows.
+
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Boom** (`BOOM`) | Ultimate | 3 | On-land (`20% + 10%/lvl`) | Explodes (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`), clears drops, removes arrow. |
-| **Pull** (`PULL`) | Unique | 3 | On-hit (`25% + 10%/lvl`) | Pulls enemy toward shooter (`velocity 3.0`). |
-| **Venom** (`VENOM`) | Ultimate | 5 | On-hit (`10% + 5%/lvl`) | Adds `1.25 * level` HP burst at `LOWEST` + `POISON` (`level`, `2s`) at `MONITOR`. |
-| **Healing** (`HEALING`) | Simple | 3 | On-ally-hit | Heals hit ally `1 + level` HP 1 tick later. |
-| **Piercing** (`PIERCING`) | Legendary | 3 | On-hit (`5% + 5%/lvl`) | Multiplies arrow damage by `2×`. |
-| **Snare** (`SNARE`) | Elite | 1 | On-hit (`25% + 10%/lvl`) | `SLOWNESS II` (`5s`). |
-| **Lightning** (`LIGHTNING`) | Simple | 1 | On-land (`25% + 10%/lvl`) | Visual lightning + `5.0 HP` (`SyntheticHit`) to enemies within `2` blocks (skips direct arrow victim). |
+| **Boom** (`BOOM`) | Ultimate | 3 | On-projectile-land (`20% + 10%/lvl`) | Explodes (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`), clears drops, removes arrow. |
+| **Pull** (`PULL`) | Unique | 3 | On-hit, melee or projectile (`25% + 10%/lvl`) | Pulls enemy toward the attacker (`velocity 3.0`); skipped when positions overlap (zero-length direction). |
+| **Venom** (`VENOM`) | Ultimate | 5 | On-hit, melee or projectile (`10% + 5%/lvl`) | Adds `1.25 * level` HP burst at `LOWEST` + `POISON` (`level`, `2s`) at `MONITOR`; deferred `Virus` runs after the poison. |
+| **Healing** (`HEALING`) | Simple | 3 | On-ally-arrow-hit | Heals hit ally `1 + level` HP 1 tick later. |
+| **Piercing** (`PIERCING`) | Legendary | 3 | On-hit, melee or projectile (`5% + 5%/lvl`) | Multiplies hit damage by `2×`. |
+| **Snare** (`SNARE`) | Elite | 1 | On-hit, melee or projectile (`25% + 10%/lvl`) | `SLOWNESS II` (`5s`). |
+| **Lightning** (`LIGHTNING`) | Simple | 1 | On-projectile-land (`25% + 10%/lvl`) | Visual lightning + `5.0 HP` (`SyntheticHit`) to enemies within `2` blocks (skips direct arrow victim). |
 | **Multi Arrow** (`MULTIARROW`) | Legendary | 5 | On-shoot (`25% + 10%/lvl`) | Fires `1 * level` extra arrows (`0.2` spread). |
-| **Sticky Shot** (`STICKY_SHOT`) | Elite | 3 | On-land/hit (`10% + 10%/lvl`) | Places temporary cobweb (`5s`) at impact or 3×3 cube around hit entity; removes arrow. |
-| **Poison Shot** (`POISON_SHOT`) | Elite | 3 | On-hit (`25% + 5%/lvl`) | `POISON` (`level`, `5s`). |
-| **Unfocus** (`UNFOCUS`) | Simple | 5 | `MONITOR` (`8% + 3%/lvl`) | Reduces target's outgoing bow damage by `[10, 20, 30, 40, 50]%` for `[2, 4, 6, 8, 10]s`. |
-| **Arrow Lifesteal** (`ARROW_LIFESTEAL`) | Legendary | 5 | `MONITOR` (`5% + 3%/lvl`) | Heals shooter `20%` of dealt arrow damage (cap `3.0 HP`). |
-| **Pacify** (`PACIFY`) | Unique | 4 | `MONITOR` (`10% + 5%/lvl`) | Freezes enemy player's Rage gain for `[1.0, 1.7, 2.3, 3.0]s`. |
-| **Longbow** (`LONGBOW`) | Ultimate | 4 | On-hit | `+5.0% * level` damage to targets holding a bow. |
-| **Eagle Eye** (`EAGLE_EYE`) | Ultimate | 5 | `MONITOR` (`6% + 3%/lvl`) | Wears all enemy armor by `1–4` durability scaling by `15`-block distance bands. |
-| **Infernal** (`INFERNAL`) | Simple | 3 | `MONITOR` (`6% + 3%/lvl`) | `2`-block blast dealing `1.0 HP` and igniting for `[3, 4, 5]s`. |
-| **Explosive** (`EXPLOSIVE`) | Simple | 5 | `MONITOR` (`8% + 3%/lvl`) | `3`-block blast dealing `3.0 + 0.5 * (level - 1) HP`. |
-| **Hellfire** (`HELLFIRE`) | Elite | 5 | `MONITOR` (5 procs/s cap) | `2`-block blast dealing `1.5 + 0.25 * (level - 1) HP` + ignites direct target (`3s`). |
-| **Sniper** (`SNIPER`) | Legendary | 5 | On-hit | With `>= 0.9` draw (or Quickdraw) hitting top `25%` of hitbox, multiplies damage by `[1.5, 2.0, 2.5, 3.0, 3.5]×`. |
-| **Virus** (`VIRUS`) | Unique | 4 | On-hit (`8% + 4%/lvl`) | Extends active timed Poison/Wither by `[25, 50, 75, 100]%` (cap `20s`) and strips `REGENERATION`. |
-| **Teleportation** (`TELEPORTATION`) | Unique | 5 | On-ally-hit (`8% + 4%/lvl`) | Teleports shooter to safe spot within `2` blocks of hit ally if within `30` blocks (`10s` CD). |
-| **Farcast** (`FARCAST`) | Unique | 5 | On-melee (`8% + 4%/lvl`) | While bow held, pushes attacker away (`vel 2.0`); `1.5×` chance at `<= 40%` HP (`3s` CD). |
-| **Overdraw** (`OVERDRAW`) | Legendary | 3 | On-shoot | Holding full draw past `1s` ramps over `3s` up to `+25% * level` damage (cap `75%`) and `+5% * level` speed (cap `20%`). |
+| **Sticky Shot** (`STICKY_SHOT`) | Elite | 3 | On-projectile-land/hit (`10% + 10%/lvl`) | Places temporary cobweb (`5s`) at impact or 3×3 cube around hit entity; removes arrow. |
+| **Poison Shot** (`POISON_SHOT`) | Elite | 3 | On-hit, melee or projectile (`25% + 5%/lvl`) | `POISON` (`level`, `5s`). |
+| **Unfocus** (`UNFOCUS`) | Simple | 5 | On landed hit (`MONITOR`, melee or projectile) (`8% + 3%/lvl`) | Applies a debuff: the target's own projectile/arrow hits deal `[10, 20, 30, 40, 50]%` less damage for `[2, 4, 6, 8, 10]s` (their melee hits are unaffected; mob-shooter arrows are included). |
+| **Arrow Lifesteal** (`ARROW_LIFESTEAL`) | Legendary | 5 | `MONITOR` (`5% + 3%/lvl`) | Heals attacker `20%` of dealt landed hit damage (melee or projectile; cap `3.0 HP`). |
+| **Pacify** (`PACIFY`) | Unique | 4 | On landed hit (`MONITOR`, melee or projectile) (`10% + 5%/lvl`) | Freezes enemy player's Rage gain for `[1.0, 1.7, 2.3, 3.0]s`. |
+| **Longbow** (`LONGBOW`) | Ultimate | 4 | On-hit, melee or projectile | Any weapon carrying Longbow deals `+5.0% * level` damage to targets holding a bow or crossbow. |
+| **Eagle Eye** (`EAGLE_EYE`) | Ultimate | 5 | `MONITOR`, projectile-only (`6% + 3%/lvl`) | Requires a real arrow shot origin in the impact world: applies a `6s` armor durability vulnerability, tier `1–4` by `15`-block distance bands (`<15`, `<30`, `<45`, `>=45` blocks), multiplier `1.5×`–`3.0×`. |
+| **Infernal** (`INFERNAL`) | Simple | 3 | On landed hit (`MONITOR`, melee or projectile) (`6% + 3%/lvl`) | `2`-block blast dealing `1.0 HP` and igniting for `[3, 4, 5]s`. |
+| **Explosive** (`EXPLOSIVE`) | Simple | 5 | On landed hit (`MONITOR`, melee or projectile) (`8% + 3%/lvl`) | `3`-block blast dealing `3.0 + 0.5 * (level - 1) HP`. |
+| **Hellfire** (`HELLFIRE`) | Elite | 5 | On landed hit (`MONITOR`, melee or projectile; 5 procs/s cap) | `2`-block blast dealing `1.5 + 0.25 * (level - 1) HP` + ignites direct target (`3s`). |
+| **Sniper** (`SNIPER`) | Legendary | 5 | On-hit, projectile-only | With `>= 0.9` draw (or Quickdraw) hitting top `25%` of hitbox, multiplies damage by `[1.5, 2.0, 2.5, 3.0, 3.5]×`. |
+| **Virus** (`VIRUS`) | Unique | 4 | On-hit, melee or projectile (`8% + 4%/lvl`) | Extends active timed Poison/Wither by `[25, 50, 75, 100]%` (cap `20s`) and strips `REGENERATION`. |
+| **Teleportation** (`TELEPORTATION`) | Unique | 5 | On-ally-arrow-hit (`8% + 4%/lvl`) | Teleports shooter to safe spot within `2` blocks of hit ally if within `30` blocks (`10s` CD). |
+| **Farcast** (`FARCAST`) | Unique | 5 | On-melee (`8% + 4%/lvl`) | Defensive; while held, pushes attacker away (`vel 2.0`); `1.5×` chance at `<= 40%` HP (`3s` CD). |
+| **Overdraw** (`OVERDRAW`) | Legendary | 3 | On-shoot, projectile-only | Holding full draw past `1s` ramps over `3s` up to `+25% * level` damage (cap `75%`) and `+5% * level` speed (cap `20%`). |
 | **Straight Shot** (`STRAIGHT_SHOT`) | Elite | 1 | On-shoot | Disables arrow gravity and removes arrow after `10s`. |
-| **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR` (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). |
+| **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR`, melee or projectile (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). |
 | **Quickdraw** (`QUICKDRAW`) | Ultimate | 3 | On-shoot | Releasing at `>= 70% - 10% * (level - 1)` draw (min `30%`) fires at full-draw velocity and counts as full draw for Sniper. |
 
 ---

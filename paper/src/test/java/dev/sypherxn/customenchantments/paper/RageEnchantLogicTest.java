@@ -29,16 +29,16 @@ class RageEnchantLogicTest {
                 + "    public void onDamage(EntityDamageByEntityEvent event)"));
         assertTrue(rage.contains("if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;"));
 
-        // Direct melee: any item in the attacker's main hand.
-        assertTrue(rage.contains("event.getDamager() instanceof Player player"));
-        assertTrue(rage.contains("hit = WeaponHit.melee(player, this.enchantmentBookSettings);"));
-
-        // Arrows and thrown tridents: shooter and fired/thrown weapon go through the shared WeaponHit resolver.
+        final int resolve = rage.indexOf("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)");
+        assertTrue(resolve >= 0 && rage.indexOf("en.isDead()") > resolve);
+        assertTrue(rage.contains("if (hit == null || en.isDead()) return;"));
+        assertTrue(rage.contains("EventUtils.isIgnoredUUID(damager.getUniqueId())"));
+        assertTrue(rage.contains("this.support.isFriendly(damager, en)"));
         assertTrue(rage.contains("event.getDamager() instanceof AbstractArrow arrow"));
+        assertTrue(rage.contains("EventUtils.isIgnoredUUID(arrow.getUniqueId())"));
+        assertTrue(rage.contains("!this.support.isCombatEnabled(arrow.getLocation())"));
         assertFalse(rage.contains("instanceof Trident"), "Rage must not exclude thrown tridents");
-        assertTrue(rage.contains("event.getCause() == EntityDamageEvent.DamageCause.PROJECTILE"));
-        assertTrue(rage.contains("arrow.getShooter() instanceof Player shooter"));
-        assertTrue(rage.contains("hit = WeaponHit.arrow(arrow, this.enchantmentBookSettings, this.bowUtils);"));
+        assertFalse(rage.contains("arrow.getShooter()"));
         assertFalse(rage.contains("this.weapon(arrow)"));
         assertFalse(rage.contains("arrow.getWeapon()"));
         assertFalse(rage.contains("getEnchantedArrow"));

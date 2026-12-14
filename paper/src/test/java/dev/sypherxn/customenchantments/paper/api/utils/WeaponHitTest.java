@@ -5,10 +5,14 @@ import dev.sypherxn.customenchantments.paper.api.objects.EnchantedArrow;
 import org.bukkit.Material;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Snowball;
 import org.bukkit.entity.Trident;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.projectiles.ProjectileSource;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -22,14 +26,61 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 class WeaponHitTest {
 
+    private static final Entity VICTIM = proxy(Entity.class, Map.of());
+
+    @Test
+    void rejectsIndirectCausesAndMismatchedDamagersBeforeWeaponReads() {
+        final Player player = proxy(Player.class, Map.of());
+        assertRejected(DamageCause.THORNS, player, null);
+        assertRejected(DamageCause.ENTITY_EXPLOSION, player, null);
+        assertRejected(DamageCause.PROJECTILE, player, null);
+        assertRejected(DamageCause.ENTITY_ATTACK, proxy(AbstractArrow.class, Map.of()), null);
+        assertRejected(DamageCause.ENTITY_SWEEP_ATTACK, proxy(Entity.class, Map.of()), null);
+        assertRejected(DamageCause.PROJECTILE, proxy(Firework.class, Map.of()), null);
+        assertRejected(DamageCause.PROJECTILE, proxy(Snowball.class, Map.of()), null);
+        assertRejected(DamageCause.PROJECTILE, proxy(AbstractArrow.class, "getShooter",
+                proxy(ProjectileSource.class, Map.of())), null);
+    }
+
+    @Test
+    void unownedParticipantsStopResolutionBeforeLiveReads() {
+        final Player player = proxy(Player.class, Map.of());
+        final AbstractArrow arrow = proxy(AbstractArrow.class, Map.of());
+        assertRejected(DamageCause.ENTITY_ATTACK, player, VICTIM);
+        assertRejected(DamageCause.ENTITY_ATTACK, player, player);
+        assertRejected(DamageCause.PROJECTILE, arrow, VICTIM);
+        assertRejected(DamageCause.PROJECTILE, arrow, arrow);
+        assertRejected(DamageCause.PROJECTILE, proxy(AbstractArrow.class, "getShooter", player), player);
+    }
+
+    private static void assertRejected(final DamageCause cause, final Entity damager, final Entity unowned) {
+        assertNull(WeaponHit.fromDamage(cause, VICTIM, damager, entity -> entity != unowned,
+                arrow -> fail("unexpected snapshot read"), weapon -> fail("unexpected enchant read")));
+    }
+
+    @Test
+    void switchedHandCannotReplaceTheFiredBowOrSupplyAMissingWeapon() {
+        // Any getInventory call on this shooter fails, even when the shot has no snapshot.
+        final Player shooter = proxy(Player.class, Map.of());
+        final ItemStack bow = stack(Material.BOW);
+        final AbstractArrow arrow = proxy(AbstractArrow.class, getters("getShooter", shooter, "getWeapon", bow));
+        final WeaponHit hit = WeaponHit.fromDamage(DamageCause.PROJECTILE, VICTIM, arrow, entity -> true,
+                ignored -> fail("recorded bow takes precedence"), weapon -> Map.of());
+        assertSame(bow, hit.weapon());
+
+        final AbstractArrow missing = proxy(AbstractArrow.class, getters("getShooter", shooter, "getWeapon", null));
+        assertNull(WeaponHit.fromDamage(DamageCause.PROJECTILE, VICTIM, missing, entity -> true,
+                ignored -> null, weapon -> fail("no weapon")));
+    }
+
     @Test
     void swordEnchantReadsTheHeldAxe() {
-        assertMeleeWeapon(Material.IRON_AXE, "Execute");
+        assertMeleeWeapon(DamageCause.ENTITY_ATTACK, Material.IRON_AXE, "Execute");
     }
 
     @Test
     void axeEnchantReadsTheHeldSword() {
-        assertMeleeWeapon(Material.IRON_SWORD, "Rekt");
+        assertMeleeWeapon(DamageCause.ENTITY_SWEEP_ATTACK, Material.IRON_SWORD, "Rekt");
     }
 
     @Test
@@ -50,7 +101,7 @@ class WeaponHitTest {
                 "getWeapon", crossbow));
         final Map<CEnchantment, Integer> stored = new HashMap<>();
 
-        final WeaponHit hit = WeaponHit.arrow(arrow,
+        final WeaponHit hit = WeaponHit.fromDamage(DamageCause.PROJECTILE, VICTIM, arrow, entity -> true,
                 ignored -> fail("recorded weapon must not fall back to the snapshot"),
                 weapon -> {
                     assertSame(crossbow, weapon, "read the arrow's recorded crossbow");
@@ -74,7 +125,7 @@ class WeaponHitTest {
         final EnchantedArrow snapshot = new EnchantedArrow(null, snapshotBow, Map.of());
         final Map<CEnchantment, Integer> stored = new HashMap<>();
 
-        final WeaponHit hit = WeaponHit.arrow(arrow,
+        final WeaponHit hit = WeaponHit.fromDamage(DamageCause.PROJECTILE, VICTIM, arrow, entity -> true,
                 tracked -> snapshot,
                 weapon -> {
                     assertEquals(Material.BOW, weapon.getType(), "use the snapshot bow");
@@ -96,7 +147,7 @@ class WeaponHitTest {
                 "getItemStack", tridentStack));
         final Map<CEnchantment, Integer> stored = new HashMap<>();
 
-        final WeaponHit hit = WeaponHit.arrow(trident,
+        final WeaponHit hit = WeaponHit.fromDamage(DamageCause.PROJECTILE, VICTIM, trident, entity -> true,
                 ignored -> fail("trident item stack is the recorded weapon"),
                 weapon -> {
                     assertSame(tridentStack, weapon);
@@ -127,17 +178,18 @@ class WeaponHitTest {
                 weapon -> fail("no projectile must not read enchants")));
     }
 
-    private static void assertMeleeWeapon(final Material material, final String storedEnchant) {
+    private static void assertMeleeWeapon(final DamageCause cause, final Material material, final String storedEnchant) {
         final ItemStack held = stack(material);
         final PlayerInventory inventory = proxy(PlayerInventory.class, "getItemInMainHand", held);
         final Player attacker = proxy(Player.class, "getInventory", inventory);
         // Registry entries need a live plugin. Treat the canonical reader's map as opaque here.
         final Map<CEnchantment, Integer> stored = new HashMap<>();
 
-        final WeaponHit hit = WeaponHit.melee(attacker, item -> {
-            assertSame(held, item, "read " + storedEnchant + " from the actual main-hand item");
-            return stored;
-        });
+        final WeaponHit hit = WeaponHit.fromDamage(cause, VICTIM, attacker, entity -> true,
+                arrow -> fail("melee must not read snapshots"), item -> {
+                    assertSame(held, item, "read " + storedEnchant + " from the actual main-hand item");
+                    return stored;
+                });
 
         assertSame(attacker, hit.attacker());
         assertSame(held, hit.weapon());

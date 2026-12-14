@@ -110,12 +110,15 @@ class BowEnchantLogicTest {
         assertTrue(source.substring(annotationStart, source.indexOf("public void onVenomHit("))
                 .contains("priority = EventPriority.LOWEST, ignoreCancelled = true"));
 
-        // The same gates as the other arrow effects, then exactly one roll, then the burst.
+        // The same gates as the other hit effects (melee and projectile), then
+        // exactly one roll, then the burst.
         final int roll = hit.indexOf("EnchantUtils.isEventActive(CEnchantments.VENOM");
 
         assertTrue(roll > 0);
-        for (final String gate : List.of("EventUtils.isIgnoredEvent(event)", "WeaponHit.arrow(entityArrow",
-                "Bukkit.isOwnedByCurrentRegion(entityArrow)", "Bukkit.isOwnedByCurrentRegion(entity)",
+        for (final String gate : List.of("SyntheticHit.isSynthetic()", "EventUtils.isIgnoredEvent(event)",
+                "WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)",
+                "Bukkit.isOwnedByCurrentRegion(event.getEntity())",
+                "Bukkit.isOwnedByCurrentRegion(event.getDamager())",
                 "hit.attacker()", "isCombatEnabled(", "eligibleArrowTarget(shooter, entity)")) {
             assertTrue(hit.contains(gate), gate);
             assertTrue(hit.indexOf(gate) < roll, gate + " must come before the roll");
@@ -529,7 +532,9 @@ class BowEnchantLogicTest {
         assertTrue(body.contains("livingShooter(arrow)"));
         assertTrue(body.contains("equipment = target.getEquipment()"));
         assertTrue(body.contains("equipment.getItemInMainHand()"));
-        assertTrue(body.contains("SyntheticHit.isBleedTick()"));
+        assertTrue(body.contains("SyntheticHit.isSynthetic()"));
+        assertTrue(body.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)"),
+                "Longbow resolves any melee or projectile weapon carrying it");
 
         // The cross-region rule is explicit here too, so a remote shot is a skip
         // and never a cross-region read.

@@ -30,6 +30,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.StripperLogic;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.api.utils.WeaponHit;
+import dev.sypherxn.customenchantments.paper.api.utils.BowUtils;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import org.bukkit.Bukkit;
@@ -102,6 +103,8 @@ public class AxeEnchantments implements Listener {
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
 
+    private final BowUtils bowUtils = this.starter.getBowUtils();
+
     @NotNull
     private final CrazyManager crazyManager = this.starter.getCrazyManager();
 
@@ -113,10 +116,11 @@ public class AxeEnchantments implements Listener {
         private final ConcurrentHashMap<UUID, Long> rogueCooldowns = new ConcurrentHashMap<>();
         // Weak keys: an event whose MONITOR pass never runs cannot pin these entries.
         private final Map<EntityDamageEvent, HitItem> pendingHits = Collections.synchronizedMap(new WeakHashMap<>());
-        private final Map<EntityDamageEvent, Integer> pendingBlacksmith = Collections.synchronizedMap(new WeakHashMap<>());
+        private final Map<EntityDamageEvent, PendingRepair> pendingBlacksmith = Collections.synchronizedMap(new WeakHashMap<>());
     }
 
     private record HitItem(WeaponHit hit, boolean canBleed) {}
+    private record PendingRepair(Player attacker, int level) {}
 
     public void clearCombatState() {
         // In-flight hits can finish against their old state without repopulating the new maps.
@@ -318,18 +322,19 @@ public class AxeEnchantments implements Listener {
         if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
 
         if (!(event.getEntity() instanceof LivingEntity entity)) return;
-        if (!(event.getDamager() instanceof Player damager)) return;
-        if (!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(entity)) return;
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
+        if (hit == null || hit.enchantments().isEmpty()) return;
+        final Player damager = hit.attacker();
+        if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
 
         final CombatState state = this.combatState;
+        if (damager.getUniqueId().equals(entity.getUniqueId())) return;
         if (this.support.isFriendly(damager, entity)) return;
 
         if (entity.isDead()) return;
 
-        final CEnchantment bleed = isDirectMelee(event) ? CEnchantments.BLEED.getEnchantment() : null;
+        final CEnchantment bleed = CEnchantments.BLEED.getEnchantment();
         final boolean canBleed = bleed != null;
-        final WeaponHit hit = WeaponHit.melee(damager, this.enchantmentBookSettings);
-        if (hit == null || hit.enchantments().isEmpty()) return;
 
         final ItemStack item = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();
@@ -386,8 +391,6 @@ public class AxeEnchantments implements Listener {
             }
         }
 
-        if (!isDirectMelee(event)) return;
-
         final int devourLevel = levelOf(enchantments, CEnchantments.DEVOUR);
         final boolean devour = devourLevel > 0 && BleedSystem.isBleeding(entity)
                 && EnchantUtils.isEventActive(CEnchantments.DEVOUR, damager, item, enchantments);
@@ -410,14 +413,8 @@ public class AxeEnchantments implements Listener {
         return key == null ? 0 : enchantments.getOrDefault(key, 0);
     }
 
-    private static boolean isDirectMelee(final EntityDamageEvent event) {
-        final EntityDamageEvent.DamageCause cause = event.getCause();
-
-        return cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK || cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK;
-    }
-
     /**
-     * Blacksmith, Anti Gank, Barbarian, Insanity and Rogue on a direct melee hit.
+     * Blacksmith, Anti Gank, Barbarian, Insanity and Rogue on a weapon hit.
      * The weapon-matchup bonuses use the shared budget. Blacksmith's repair waits
      * for {@link #onBlacksmithRepair}.
      */
@@ -429,8 +426,6 @@ public class AxeEnchantments implements Listener {
             final Map<CEnchantment, Integer> enchantments,
             final CombatState state
     ) {
-        if (!isDirectMelee(event)) return;
-
         final int blacksmithLevel = levelOf(enchantments, CEnchantments.BLACKSMITH);
         final int antiGankLevel = levelOf(enchantments, CEnchantments.ANTI_GANK);
         final int barbarianLevel = levelOf(enchantments, CEnchantments.BARBARIAN);
@@ -445,7 +440,7 @@ public class AxeEnchantments implements Listener {
         if (blacksmithLevel > 0 && victim instanceof Player && EnchantUtils.isEventActive(CEnchantments.BLACKSMITH, damager, item, enchantments)) {
             multiplier = DamageModifiers.multiply(multiplier, TuningConfig.blacksmith().damageMultiplier());
 
-            state.pendingBlacksmith.put(event, blacksmithLevel);
+            state.pendingBlacksmith.put(event, new PendingRepair(damager, blacksmithLevel));
         }
 
         if (antiGankLevel > 0) {
@@ -503,24 +498,24 @@ public class AxeEnchantments implements Listener {
     }
 
     /**
-     * Demon Forged: on a landed melee hit against a player, applies a timed
+     * Demon Forged: on a landed weapon hit against a player, applies a timed
      * DurabilityModifier vulnerability debuff whose tier scales with pre-armor
      * damage (mirroring Disintegrate). Runs at MONITOR so the tier is based on
      * the pre-armor damage of a hit that really landed.
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDemonForged(final EntityDamageByEntityEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event) || !isDirectMelee(event)) return;
-        if (!(event.getEntity() instanceof Player victim) || !(event.getDamager() instanceof Player damager)) return;
-        if (EventUtils.isIgnoredUUID(damager.getUniqueId())) return;
-
-        // No live entity reads before ownership is known.
-        if (!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
-        if (victim.isDead() || event.getFinalDamage() <= 0.0) return;
-        if (this.support.isFriendly(damager, victim)) return;
-
-        final WeaponHit hit = WeaponHit.melee(damager, this.enchantmentBookSettings);
+        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
+        if (!(event.getEntity() instanceof Player victim)) return;
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
+        final Player damager = hit.attacker();
+        if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
+        if (damager.getUniqueId().equals(victim.getUniqueId())) return;
+        final double finalDamage = event.getFinalDamage();
+        if (!(finalDamage > 0.0) || !Double.isFinite(finalDamage)) return;
+        if (victim.isDead()) return;
+        if (this.support.isFriendly(damager, victim)) return;
 
         final ItemStack item = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();
@@ -541,13 +536,13 @@ public class AxeEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBlacksmithRepair(final EntityDamageByEntityEvent event) {
-        final Integer level = this.combatState.pendingBlacksmith.remove(event);
+        final PendingRepair repair = this.combatState.pendingBlacksmith.remove(event);
 
-        if (level == null || event.isCancelled() || !(event.getFinalDamage() > 0.0)) return;
-        final Player damager = WeaponHit.meleeAttacker(event.getDamager());
-        if (damager == null || !Bukkit.isOwnedByCurrentRegion(damager)) return;
+        if (repair == null || event.isCancelled() || !(event.getFinalDamage() > 0.0)) return;
+        final Player damager = repair.attacker();
+        if (!Bukkit.isOwnedByCurrentRegion(damager)) return;
 
-        repairMostDamagedArmor(damager, TuningConfig.blacksmith().repairPoints(level));
+        repairMostDamagedArmor(damager, TuningConfig.blacksmith().repairPoints(repair.level()));
     }
 
     private void repairMostDamagedArmor(final Player player, final int points) {
@@ -596,16 +591,17 @@ public class AxeEnchantments implements Listener {
     public void onPummelCleave(final EntityDamageByEntityEvent event) {
         final HitItem hitItem = this.combatState.pendingHits.remove(event);
         if (hitItem == null || event.isCancelled()) return;
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event) || !isDirectMelee(event)) return;
+        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
 
         if (!(event.getEntity() instanceof LivingEntity victim)) return;
 
-        final Player damager = WeaponHit.meleeAttacker(event.getDamager());
-        if (damager == null) return;
+        final Player damager = hitItem.hit().attacker();
 
         // No live entity reads before ownership is known.
         if (!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
-        if (event.getFinalDamage() <= 0.0) return;
+        if (damager.getUniqueId().equals(victim.getUniqueId())) return;
+        final double finalDamage = event.getFinalDamage();
+        if (!(finalDamage > 0.0) || !Double.isFinite(finalDamage)) return;
         if (this.support.isFriendly(damager, victim)) return;
 
         final ItemStack item = hitItem.hit().weapon();
@@ -744,6 +740,7 @@ public class AxeEnchantments implements Listener {
         if (!CEnchantments.ANTI_GANK.isActivated() || !(event.getFinalDamage() > 0.0)) return;
 
         final CombatState state = this.combatState;
+        // Any hostile attacker counts, including an unarmed player or a projectile's shooter.
         final Entity source = event.getDamageSource().getCausingEntity();
 
         if (!(source instanceof Player attacker) || !Bukkit.isOwnedByCurrentRegion(attacker)

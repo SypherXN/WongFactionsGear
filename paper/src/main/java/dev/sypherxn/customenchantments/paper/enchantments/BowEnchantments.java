@@ -492,40 +492,47 @@ public class BowEnchantments implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onArrowHit(final EntityDamageByEntityEvent event) {
         onArrowDamage(event);
+        if (event.isCancelled()) return;
         onBowDamageModifiers(event);
     }
 
     public void onArrowDamage(EntityDamageByEntityEvent event) {
-        if (EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getDamager() instanceof AbstractArrow entityArrow)) return;
+        if (SyntheticHit.isSynthetic() || EventUtils.isIgnoredEvent(event)) return;
+
+        // Cross-region rule: no bow effect may read a remote damager, shooter or victim.
+        if (!Bukkit.isOwnedByCurrentRegion(event.getEntity()) || !Bukkit.isOwnedByCurrentRegion(event.getDamager())) {
+            return;
+        }
+        if (isIgnored(event.getDamager())) return;
         if (!(event.getEntity() instanceof LivingEntity entity)) return;
+
+        final AbstractArrow entityArrow = event.getDamager() instanceof AbstractArrow arrow ? arrow : null;
 
         // Consume the draw entry up front so an ally hit, a cancelled hit or a
         // re-entrant handler can never leave it to the TTL.
-        final SniperSettings.Shot drawnShot = this.drawnShots.remove(entityArrow.getUniqueId());
+        final SniperSettings.Shot drawnShot = entityArrow == null
+                ? null : this.drawnShots.remove(entityArrow.getUniqueId());
 
-        // Cross-region rule: no bow effect may read a remote arrow, shooter or victim.
-        if (!Bukkit.isOwnedByCurrentRegion(entityArrow) || !Bukkit.isOwnedByCurrentRegion(entity)) {
-            return;
-        }
-
-        if (!(livingShooter(entityArrow) instanceof Player shooter) || !Bukkit.isOwnedByCurrentRegion(shooter)) {
-            return;
-        }
-
-        final WeaponHit hit = WeaponHit.arrow(entityArrow, this.enchantmentBookSettings, this.bowUtils);
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) {
             return;
         }
 
-        final boolean combat = this.support.isCombatEnabled(entityArrow.getLocation());
+        final Player shooter = hit.attacker();
+        if (!Bukkit.isOwnedByCurrentRegion(shooter)) {
+            return;
+        }
+        if (isIgnored(shooter) || (entityArrow != null && isIgnored(entityArrow))) return;
+
+        final Location impact = entityArrow != null ? entityArrow.getLocation() : entity.getLocation();
+        final boolean combat = this.support.isCombatEnabled(impact);
 
         if (!combat) return;
 
         // Overdraw's damage share is part of the base every later bonus uses.
         // Read it up front so a friendly or cancelled hit cannot leave it behind,
         // but only apply it after the friendly check below.
-        final Double overdraw = this.overdrawDamage.remove(entityArrow.getUniqueId());
+        final Double overdraw = entityArrow == null ? null : this.overdrawDamage.remove(entityArrow.getUniqueId());
 
         // Healing / Teleportation on an ally now run from onLand (the hit), so a cancelled ally hit still
         // procs them; running them here too would double-apply. A friendly victim gets no enemy effects.
@@ -533,12 +540,17 @@ public class BowEnchantments implements Listener {
 
         if (overdraw != null && overdraw > 1.0) HitAccumulator.multiply(event, overdraw);
 
-        this.bowUtils.spawnWebs(event.getEntity(), entityArrow, hit);
+        // Sticky Shot needs a projectile to leave its cobweb at.
+        if (entityArrow != null) this.bowUtils.spawnWebs(event.getEntity(), entityArrow, hit);
 
-        if (EnchantUtils.isEventActive(CEnchantments.PULL, shooter, hit.weapon(), hit.enchantments())) {
-            Vector v = shooter.getLocation().toVector().subtract(entity.getLocation().toVector()).normalize()
-                    .multiply(TuningConfig.fork().pullStrength());
-            entity.setVelocity(v);
+        // The direction is validated before the roll: overlapping or non-finite
+        // positions must not consume a proc or fire the use event.
+        final Vector pullVelocity = pullVelocity(shooter.getLocation().toVector(),
+                entity.getLocation().toVector(), TuningConfig.fork().pullStrength());
+        if (pullVelocity != null
+                && EnchantUtils.isEventActive(CEnchantments.PULL, shooter, hit.weapon(), hit.enchantments())
+                && Bukkit.isOwnedByCurrentRegion(shooter) && Bukkit.isOwnedByCurrentRegion(entity)) {
+            entity.setVelocity(pullVelocity);
         }
 
         for (BowEnchantment bowEnchantment : this.bowEnchantmentManager.getBowEnchantments()) {
@@ -560,7 +572,8 @@ public class BowEnchantments implements Listener {
 
         if (!eligibleArrowTarget(shooter, entity)) return;
 
-        applyHeadshot(drawnShot, entity, shooter, hit, event);
+        // Sniper is projectile-only: it needs the arrow's recorded shot and impact.
+        if (entityArrow != null) applyHeadshot(drawnShot, entity, shooter, hit, event);
 
         // A pending Venom poison does not exist yet, and Virus extends poison.
         // That hit's Virus runs in onVenomResolved right after the poison lands,
@@ -594,22 +607,23 @@ public class BowEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onVenomHit(final EntityDamageByEntityEvent event) {
-        if (EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getDamager() instanceof AbstractArrow entityArrow)) return;
+        if (SyntheticHit.isSynthetic() || EventUtils.isIgnoredEvent(event)) return;
+
+        // Cross-region rule: ownership before any entity state is read.
+        if (!Bukkit.isOwnedByCurrentRegion(event.getEntity()) || !Bukkit.isOwnedByCurrentRegion(event.getDamager())) return;
+        if (isIgnored(event.getDamager())) return;
         if (!(event.getEntity() instanceof LivingEntity entity)) return;
 
-        // Cross-region rule: same skip as onArrowDamage (before reading the weapon).
-        if (!Bukkit.isOwnedByCurrentRegion(entityArrow) || !Bukkit.isOwnedByCurrentRegion(entity)) return;
-
-        final WeaponHit hit = WeaponHit.arrow(entityArrow, this.enchantmentBookSettings, this.bowUtils);
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
 
         final Player shooter = hit.attacker();
         if (!Bukkit.isOwnedByCurrentRegion(shooter)) return;
+        if (isIgnored(shooter)) return;
 
         // The level and the potion descriptor are read now, before the use event
         // below runs plugin code: a registry reload during it must not leave this
-        // arrow's enchantment key stale for a later lookup or change the poison.
+        // hit's enchantment key stale for a later lookup or change the poison.
         final int level = storedLevel(CEnchantments.VENOM, hit.enchantments());
         final BowEnchantment venom = this.bowEnchantmentManager.getVenom();
 
@@ -617,13 +631,15 @@ public class BowEnchantments implements Listener {
 
         final List<PotionEffect> poison = venomPoison(venom, level);
 
-        if (!this.support.isCombatEnabled(entityArrow.getLocation())) return;
+        final Location impact = event.getDamager() instanceof AbstractArrow arrow
+                ? arrow.getLocation() : entity.getLocation();
+        if (!this.support.isCombatEnabled(impact)) return;
         if (!eligibleArrowTarget(shooter, entity)) return;
         if (!EnchantUtils.isEventActive(CEnchantments.VENOM, shooter, hit.weapon(), hit.enchantments())) return;
 
         // The use event can run plugin code that moves a participant; recheck
         // ownership before the burst and the pending proc touch the hit.
-        if (!Bukkit.isOwnedByCurrentRegion(entityArrow) || !Bukkit.isOwnedByCurrentRegion(entity)
+        if (!Bukkit.isOwnedByCurrentRegion(event.getDamager()) || !Bukkit.isOwnedByCurrentRegion(entity)
                 || !Bukkit.isOwnedByCurrentRegion(shooter)) return;
 
         // Intentional existing budget semantics: with a bonus cap configured, the
@@ -707,10 +723,45 @@ public class BowEnchantments implements Listener {
         final Player shooter = pending.shooter();
         final LivingEntity victim = pending.victim();
 
-        if (!shooter.isOnline() || !victim.isValid() || victim.isDead()) return;
-        if (!Bukkit.isOwnedByCurrentRegion(shooter) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
+        if (!tetherTargetReady(shooter, victim, Bukkit::isOwnedByCurrentRegion)) return;
 
         applyTether(victim, shooter, pending.hit());
+    }
+
+    /** Ownership is checked before any live read; Folia forbids reading entities another region owns. */
+    static boolean tetherTargetReady(final Player shooter, final LivingEntity victim,
+                                     final java.util.function.Predicate<Entity> owned) {
+        if (!owned.test(shooter) || !owned.test(victim)) return false;
+
+        return shooter.isOnline() && victim.isValid() && !victim.isDead();
+    }
+
+    /** Pull velocity from the victim toward the shooter, or null when the direction is zero-length or non-finite. */
+    static Vector pullVelocity(final Vector shooter, final Vector victim, final double strength) {
+        final Vector direction = shooter.clone().subtract(victim);
+        final double lengthSquared = direction.lengthSquared();
+
+        if (!Double.isFinite(lengthSquared) || !(lengthSquared > 0.0)) return null;
+
+        final Vector velocity = direction.normalize().multiply(strength);
+
+        return Double.isFinite(velocity.getX()) && Double.isFinite(velocity.getY())
+                && Double.isFinite(velocity.getZ()) ? velocity : null;
+    }
+
+    /** Eagle Eye distance: finite and non-negative, otherwise null (no roll). */
+    static Double eagleEyeDistance(final Location origin, final Location impact) {
+        // Same-world is already established by the caller; only the coordinates matter here.
+        final double dx = origin.getX() - impact.getX();
+        final double dy = origin.getY() - impact.getY();
+        final double dz = origin.getZ() - impact.getZ();
+        final double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        return validEagleEyeDistance(distance) ? distance : null;
+    }
+
+    static boolean validEagleEyeDistance(final double distance) {
+        return Double.isFinite(distance) && distance >= 0.0;
     }
 
     /**
@@ -722,6 +773,9 @@ public class BowEnchantments implements Listener {
         final int level = activeLevel(CEnchantments.TETHER, shooter, hit.weapon(), hit.enchantments());
 
         if (level <= 0) return;
+
+        // The use event ran callbacks that may have moved or killed a participant.
+        if (!tetherTargetReady(shooter, victim, Bukkit::isOwnedByCurrentRegion)) return;
 
         final var settings = TuningConfig.fork().tether();
         final int ticks = settings.durationTicks(level);
@@ -995,38 +1049,44 @@ public class BowEnchantments implements Listener {
     }
 
     public void onBowDamageModifiers(final EntityDamageByEntityEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event) || event.getCause() != DamageCause.PROJECTILE) return;
-        if (!(event.getDamager() instanceof AbstractArrow arrow)) return;
-        // Unfocus is stored under the victim's UUID by whoever shot it, so the
-        // debuff has to scale a mob's arrow too. A dispenser's block source is
-        // not a living shooter and is skipped here.
-        final LivingEntity shooter = livingShooter(arrow);
-        if (shooter == null) return;
+        if (SyntheticHit.isSynthetic() || EventUtils.isIgnoredEvent(event)) return;
+
         final Entity hit = event.getEntity();
-        if (isIgnored(arrow) || isIgnored(shooter) || isIgnored(hit)) return;
+        final AbstractArrow arrow = event.getCause() == DamageCause.PROJECTILE
+                && event.getDamager() instanceof AbstractArrow projectile ? projectile : null;
 
-        // Cross-region rule: same skip as every other bow handler.
-        if (!Bukkit.isOwnedByCurrentRegion(arrow) || !Bukkit.isOwnedByCurrentRegion(shooter)
-                || !Bukkit.isOwnedByCurrentRegion(hit)) return;
+        if (arrow != null) {
+            // Unfocus is stored under the victim's UUID by whoever shot it, so the
+            // debuff has to scale a mob's arrow too. A dispenser's block source is
+            // not a living shooter and is skipped here. Melee hits never carry it.
+            if (!Bukkit.isOwnedByCurrentRegion(arrow) || !Bukkit.isOwnedByCurrentRegion(hit)) return;
+            final LivingEntity shooter = livingShooter(arrow);
+            if (shooter == null) return;
+            if (!Bukkit.isOwnedByCurrentRegion(shooter)) return;
+            if (isIgnored(arrow) || isIgnored(shooter) || isIgnored(hit)) return;
 
-        final UUID shooterId = shooter.getUniqueId();
-        final Effect effect = this.unfocusEffects.get(shooterId);
-        if (effect != null) {
-            if (effect.active(nowMillis())) HitAccumulator.multiply(event, effect.multiplier());
-            else this.unfocusEffects.remove(shooterId, effect);
+            final UUID shooterId = shooter.getUniqueId();
+            final Effect effect = this.unfocusEffects.get(shooterId);
+            if (effect != null) {
+                if (effect.active(nowMillis())) HitAccumulator.multiply(event, effect.multiplier());
+                else this.unfocusEffects.remove(shooterId, effect);
+            }
         }
 
-        // Longbow still rolls only for a player's resolved weapon.
-        if (!(shooter instanceof Player player)) return;
-
-        final WeaponHit weaponHit = WeaponHit.arrow(arrow, this.enchantmentBookSettings, this.bowUtils);
+        // Longbow still rolls only for a player's resolved weapon, melee or projectile.
+        final WeaponHit weaponHit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (weaponHit == null) return;
+
+        final Player player = weaponHit.attacker();
+        if (isIgnored(player) || isIgnored(hit)) return;
 
         if (!(hit instanceof LivingEntity target)) return;
         final EntityEquipment equipment = target.getEquipment();
         if (equipment == null || !isBow(equipment.getItemInMainHand().getType())) return;
+
+        final Location impact = arrow != null ? arrow.getLocation() : target.getLocation();
         if (!eligibleArrowTarget(player, target)
-                || !this.support.isCombatEnabled(arrow.getLocation())) return;
+                || !this.support.isCombatEnabled(impact)) return;
 
         final int level = activeLevel(CEnchantments.LONGBOW, player, weaponHit.weapon(), weaponHit.enchantments());
 
@@ -1036,20 +1096,25 @@ public class BowEnchantments implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onLandedBowDamage(final EntityDamageByEntityEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event) || event.getCause() != DamageCause.PROJECTILE) {
+        if (SyntheticHit.isSynthetic() || EventUtils.isIgnoredEvent(event)) {
             return;
         }
-        // Cross-region rule: the arrow, the shooter and the victim must all be here.
-        if (!(event.getDamager() instanceof AbstractArrow arrow) || !Bukkit.isOwnedByCurrentRegion(arrow)) {
+        // Cross-region rule: the damager, the shooter and the victim must all be here.
+        if (!Bukkit.isOwnedByCurrentRegion(event.getEntity()) || !Bukkit.isOwnedByCurrentRegion(event.getDamager())) {
             return;
         }
-        if (!(arrow.getShooter() instanceof Player player) || !Bukkit.isOwnedByCurrentRegion(player)) {
-            return;
-        }
-        if (!(event.getEntity() instanceof LivingEntity target) || !Bukkit.isOwnedByCurrentRegion(target)) {
-            return;
-        }
-        if (isIgnored(arrow) || isIgnored(player) || isIgnored(target) || !player.isOnline() || target.isDead()) {
+        if (isIgnored(event.getDamager())) return;
+        if (!(event.getEntity() instanceof LivingEntity target)) return;
+
+        final AbstractArrow arrow = event.getDamager() instanceof AbstractArrow projectile ? projectile : null;
+
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
+        if (hit == null) return;
+
+        final Player player = hit.attacker();
+        if (!Bukkit.isOwnedByCurrentRegion(player)) return;
+        if (isIgnored(player) || (arrow != null && isIgnored(arrow)) || isIgnored(target)
+                || !player.isOnline() || target.isDead()) {
             return;
         }
 
@@ -1058,14 +1123,11 @@ public class BowEnchantments implements Listener {
 
         if (!(effectiveDamage > 0.0)) return;
 
-        final Location impact = arrow.getLocation();
+        final Location impact = arrow != null ? arrow.getLocation() : target.getLocation();
 
         final boolean combat = this.support.isCombatEnabled(impact);
 
         if (!combat) return;
-
-        final WeaponHit hit = WeaponHit.arrow(arrow, this.enchantmentBookSettings, this.bowUtils);
-        if (hit == null) return;
 
         final ItemStack bow = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();
@@ -1082,7 +1144,7 @@ public class BowEnchantments implements Listener {
 
         // Bystander damage events can let another plugin move one of the original participants.
         if (!Bukkit.isOwnedByCurrentRegion(player) || !Bukkit.isOwnedByCurrentRegion(target)
-                || !Bukkit.isOwnedByCurrentRegion(arrow)) return;
+                || !Bukkit.isOwnedByCurrentRegion(event.getDamager())) return;
 
         if (combinedDamage > arrowDamage) {
             // The fold is the only place the splash reaches this event: the armor
@@ -1111,16 +1173,19 @@ public class BowEnchantments implements Listener {
             if (level > 0) this.pendingLifesteal.put(event, new PendingLifesteal(player, bow, level));
         }
 
-        if (target instanceof Player victim) {
+        // Eagle Eye is projectile-only: it needs the arrow's real shot origin.
+        if (arrow != null && target instanceof Player victim) {
             final Location origin = arrow.getOrigin();
             final DurabilityModule durability = this.plugin.getDurabilityModule();
             // Eagle Eye needs shot data: a known shot origin in this world. Missing
             // data means no roll and no durability vulnerability.
             if (durability != null && origin != null && origin.isWorldLoaded() && origin.getWorld().equals(impact.getWorld())) {
-                final int level = activeLevel(CEnchantments.EAGLE_EYE, player, bow, enchantments);
+                // Distance is validated before the roll: NaN must not fall through to the top tier.
+                final Double distance = eagleEyeDistance(origin, impact);
+                final int level = distance == null ? 0 : activeLevel(CEnchantments.EAGLE_EYE, player, bow, enchantments);
                 if (level > 0) {
                     final EagleEyeSettings ee = TuningConfig.eagleEye();
-                    final int tier = ee.wearPoints(origin.distance(impact));
+                    final int tier = ee.wearPoints(distance);
                     durability.applyVulnerability(victim.getUniqueId(), ee.multiplierFactor(tier), tier, ee.durationMillis());
                 }
             }

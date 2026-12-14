@@ -702,20 +702,20 @@ class AxeEnchantLogicTest {
 
         assertTrue(bonuses.contains("victim instanceof Player && EnchantUtils.isEventActive(CEnchantments.BLACKSMITH"));
         assertTrue(bonuses.contains("TuningConfig.blacksmith().damageMultiplier()"));
-        assertTrue(bonuses.contains("state.pendingBlacksmith.put(event, blacksmithLevel)"));
+        assertTrue(bonuses.contains("state.pendingBlacksmith.put(event, new PendingRepair(damager, blacksmithLevel))"));
 
         assertTrue(repair.contains("this.combatState.pendingBlacksmith.remove(event)"));
         assertTrue(repair.contains("event.isCancelled()") && repair.contains("event.getFinalDamage() > 0.0"));
         assertTrue(repair.contains("Bukkit.isOwnedByCurrentRegion(damager)"));
-        assertTrue(repair.contains("TuningConfig.blacksmith().repairPoints(level)"));
+        assertTrue(repair.contains("TuningConfig.blacksmith().repairPoints(repair.level())"));
         assertTrue(axe.contains("@EventHandler(priority = EventPriority.MONITOR)\n    public void onBlacksmithRepair"),
                 "the pending entry is removed even for a cancelled hit");
 
-        // The repair target is the ATTACKER: the player taken from event.getDamager(), never event.getEntity().
-        final int attacker = repair.indexOf("WeaponHit.meleeAttacker(event.getDamager())");
-        final int reject = repair.indexOf("if (damager == null || !Bukkit.isOwnedByCurrentRegion(damager)) return;");
+        final int attacker = repair.indexOf("final Player damager = repair.attacker()");
+        final int reject = repair.indexOf("if (!Bukkit.isOwnedByCurrentRegion(damager)) return;");
+        assertFalse(repair.contains("event.getDamager()"));
         assertTrue(attacker >= 0 && reject > attacker && reject < repair.indexOf("repairMostDamagedArmor("));
-        assertTrue(repair.contains("repairMostDamagedArmor(damager, TuningConfig.blacksmith().repairPoints(level));"));
+        assertTrue(repair.contains("repairMostDamagedArmor(damager, TuningConfig.blacksmith().repairPoints(repair.level()));"));
         assertFalse(repair.contains("event.getEntity()"), "the repair path must never look at the victim");
         assertFalse(repair.contains("repairMostDamagedArmor((") || repair.contains("repairMostDamagedArmor(victim"),
                 "the repair is never aimed at the victim");
@@ -740,8 +740,10 @@ class AxeEnchantLogicTest {
     void pendingBleedPummelAndCleaveRequireThePlayerDamagerBeforeRolling() throws IOException {
         final String callback = method(read(AXE_SOURCE), "onPummelCleave");
         final int removed = callback.indexOf("pendingHits.remove(event)");
-        final int attacker = callback.indexOf("WeaponHit.meleeAttacker(event.getDamager())");
-        final int reject = callback.indexOf("if (damager == null) return;");
+        final int attacker = callback.indexOf("final Player damager = hitItem.hit().attacker()");
+        final int reject = callback.indexOf("if (!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)) return;");
+        assertTrue(callback.contains("hitItem.hit().weapon()") && callback.contains("hitItem.hit().enchantments()"));
+        assertFalse(callback.contains("WeaponHit.meleeAttacker("));
         final int bleed = callback.indexOf("onBleedDamage(");
         final int otherProcs = callback.indexOf("EnchantUtils.isEventActive(");
 
@@ -753,9 +755,12 @@ class AxeEnchantLogicTest {
         final String axe = read(AXE_SOURCE);
         final String bonuses = method(axe, "applyAxeBonuses");
 
-        assertTrue(bonuses.contains("if (!isDirectMelee(event)) return;"), "melee only");
-        assertTrue(method(axe, "onPlayerDamage").contains("Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(entity)"),
-                "skip, never fall back, when a side is not owned");
+        assertFalse(axe.contains("isDirectMelee("));
+        final String damage = method(axe, "onPlayerDamage");
+        assertTrue(damage.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)")
+                && damage.contains("if (hit == null || hit.enchantments().isEmpty()) return;")
+                && damage.contains("final Player damager = hit.attacker();"));
+        assertTrue(damage.contains("state.pendingHits.put(event, new HitItem(hit, canBleed))"));
         assertTrue(bonuses.contains("DamageModifiers.multiply(multiplier"), "bonuses multiply with each other");
         assertTrue(bonuses.contains("BarbarianSettings.isAxe(held)") && bonuses.contains("InsanitySettings.isSword(held)"));
         // Barbarian and Insanity read the TARGET's main hand: the equipment of `victim`, never of the attacker.
@@ -787,7 +792,8 @@ class AxeEnchantLogicTest {
         final String clear = method(axe, "clearPlayerState");
 
         assertTrue(track.contains("Bukkit.isOwnedByCurrentRegion(wielder)"));
-        assertTrue(track.contains("source instanceof Player attacker"));
+        assertTrue(track.contains("event.getDamageSource().getCausingEntity()")
+                && track.contains("source instanceof Player attacker"), "any player attacker, armed or not, is tracked");
         assertTrue(track.contains("attacker.getUniqueId().equals(wielder.getUniqueId())"), "self damage is not an attacker");
         assertTrue(track.contains("TuningConfig.antiGank().record(hits, attacker.getUniqueId()"));
         assertTrue(track.contains("event.getFinalDamage()"), "a hit that did no damage is not recorded");

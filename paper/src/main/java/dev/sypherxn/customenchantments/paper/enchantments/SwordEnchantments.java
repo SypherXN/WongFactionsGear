@@ -14,6 +14,7 @@ import dev.sypherxn.customenchantments.paper.api.events.RageBreakEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
+import dev.sypherxn.customenchantments.paper.api.utils.BowUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.paper.api.utils.DisintegrateSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DoubleStrikeSettings;
@@ -90,6 +91,8 @@ public class SwordEnchantments implements Listener {
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
 
+    private final BowUtils bowUtils = this.starter.getBowUtils();
+
     @NotNull
     private final Methods methods = this.starter.getMethods();
 
@@ -110,19 +113,17 @@ public class SwordEnchantments implements Listener {
     private volatile DoubleStrikeSettings doubleStrikeSettings;
 
     // The accepted second instance, in HP, folded into the event at MONITOR.
-    private record PendingStrike(double amount) {}
+    private record PendingStrike(UUID attackerId, double amount) {}
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDamage(EntityDamageByEntityEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
+        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
+        if (!Bukkit.isOwnedByCurrentRegion(event.getEntity()) || !Bukkit.isOwnedByCurrentRegion(event.getDamager())) return;
+        if (EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
 
-        // Folia: the attacker's hand and enchants are only safe to read when this region owns
-        // the attacker, so the ownership check precedes every provider call that reads it.
-        if (event.getDamager() instanceof final Player owner && !Bukkit.isOwnedByCurrentRegion(owner)) return;
-
-        if (this.support.isFriendly(event.getDamager(), event.getEntity())) return;
-
-        if (this.crazyManager.isBreakRageOnDamageOn() && event.getEntity() instanceof Player player) {
+        // Incoming damage can break Rage even without a resolvable outgoing weapon.
+        if (this.crazyManager.isBreakRageOnDamageOn() && event.getEntity() instanceof Player player
+                && !this.support.isFriendly(event.getDamager(), player)) {
             this.crazyManager.getCEPlayer(player).ifPresent(cePlayer -> {
                 RageBreakEvent rageBreakEvent = new RageBreakEvent(player, event.getDamager(), this.methods.getItemInHand(player));
                 this.plugin.getServer().getPluginManager().callEvent(rageBreakEvent);
@@ -139,15 +140,14 @@ public class SwordEnchantments implements Listener {
         }
 
         if (!(event.getEntity() instanceof LivingEntity en)) return;
-        if (!(event.getDamager() instanceof final Player damager)) return;
-
-        if (event.getEntity().isDead()) return;
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
+        if (hit == null || hit.enchantments().isEmpty()) return;
+        final Player damager = hit.attacker();
+        if (damager.getUniqueId().equals(en.getUniqueId())) return;
+        if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || this.support.isFriendly(damager, en) || en.isDead()) return;
 
         // Shared damage modifiers apply, but Rage and sword bonuses do not.
         final double baseDamage = HitAccumulator.doubleStrikeBase(event);
-
-        final WeaponHit hit = WeaponHit.melee(damager, this.enchantmentBookSettings);
-        if (hit == null || hit.enchantments().isEmpty()) return;
 
         final ItemStack item = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();
@@ -244,9 +244,8 @@ public class SwordEnchantments implements Listener {
             en.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER, settings.durationTicks(), settings.amplifier()));
         }
 
-        // Insomnia: a direct melee swing (ENTITY_ATTACK only: no sweep, projectile or synthetic hit)
-        // that deals positive damage to an enemy player. The held item's material is irrelevant.
-        if (en instanceof Player && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
+        // Insomnia accepts direct swings and projectiles, but not sweep damage.
+        if (en instanceof Player && !en.equals(damager) && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
                 && HitAccumulator.finalDamage(event) > 0.0 && EnchantUtils.isEventActive(CEnchantments.INSOMNIA, damager, item, enchantments)) {
             en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
             en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
@@ -269,8 +268,8 @@ public class SwordEnchantments implements Listener {
     }
 
     /**
-     * Assassin, Enrage, Greatsword, Thundering Blow and Double Strike on a direct
-     * melee hit. Runs after the shared damage layer (registered before this
+     * Assassin, Enrage, Greatsword, Thundering Blow and Double Strike on a weapon
+     * hit. Runs after the shared damage layer (registered before this
      * listener at HIGHEST), so the multipliers compose with Armored/Tank and
      * Deathbringer instead of replacing them. Assassin, Enrage and Greatsword are
      * always-on and multiply with each other, and Thundering Blow (chance-based)
@@ -291,10 +290,6 @@ public class SwordEnchantments implements Listener {
             final Map<CEnchantment, Integer> enchantments,
             final double baseDamage
     ) {
-        final EntityDamageEvent.DamageCause cause = event.getCause();
-
-        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
-
         final int assassinLevel = levelOf(enchantments, CEnchantments.ASSASSIN);
         final int enrageLevel = levelOf(enchantments, CEnchantments.ENRAGE);
         final int thunderingLevel = levelOf(enchantments, CEnchantments.THUNDERING_BLOW);
@@ -384,7 +379,7 @@ public class SwordEnchantments implements Listener {
             if (!doubleStrike.onCooldown(this.doubleStrikeCooldowns, attackerId, now)
                     && baseDamage > 0.0
                     && EnchantUtils.isEventActive(CEnchantments.DOUBLE_STRIKE, damager, item, enchantments)) {
-                this.pendingDoubleStrike.put(event, new PendingStrike(baseDamage));
+                this.pendingDoubleStrike.put(event, new PendingStrike(attackerId, baseDamage));
             }
         }
     }
@@ -412,7 +407,7 @@ public class SwordEnchantments implements Listener {
 
         final DoubleStrikeSettings doubleStrike = TuningConfig.doubleStrike();
         final long now = System.nanoTime() / 1_000_000L;
-        if (!doubleStrike.claim(this.doubleStrikeCooldowns, event.getDamager().getUniqueId(), now)) return;
+        if (!doubleStrike.claim(this.doubleStrikeCooldowns, strike.attackerId(), now)) return;
 
         event.setDamage(event.getDamage() + strike.amount());
     }
@@ -428,20 +423,16 @@ public class SwordEnchantments implements Listener {
     public void onDisintegrate(EntityDamageByEntityEvent event) {
         if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
 
-        final EntityDamageEvent.DamageCause cause = event.getCause();
-
-        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
-        if (!(event.getEntity() instanceof Player victim) || !(event.getDamager() instanceof Player damager)) return;
-
-        if (EventUtils.isIgnoredUUID(damager.getUniqueId())) return;
-
-        // No live entity reads before ownership is known.
-        if (!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
-        if (victim.isDead() || event.getFinalDamage() <= 0.0) return;
-        if (this.support.isFriendly(damager, victim)) return;
-
-        final WeaponHit hit = WeaponHit.melee(damager, this.enchantmentBookSettings);
+        if (!(event.getEntity() instanceof Player victim)) return;
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
+        final Player damager = hit.attacker();
+        if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
+        if (damager.getUniqueId().equals(victim.getUniqueId())) return;
+        final double finalDamage = event.getFinalDamage();
+        if (!(finalDamage > 0.0) || !Double.isFinite(finalDamage)) return;
+        if (victim.isDead()) return;
+        if (this.support.isFriendly(damager, victim)) return;
 
         final ItemStack item = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();

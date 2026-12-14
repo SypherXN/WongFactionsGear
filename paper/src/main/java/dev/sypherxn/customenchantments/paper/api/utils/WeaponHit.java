@@ -3,20 +3,45 @@ package dev.sypherxn.customenchantments.paper.api.utils;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.EnchantedArrow;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Trident;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /** Weapon and stored enchants for a combat stage, independent of book application rules. */
 public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Map<CEnchantment, Integer> enchantments) {
 
     public enum Delivery { MELEE, ARROW, TRIDENT }
+
+    /** A resolved hit guarantees local ownership of victim, direct damager and attacker. */
+    public static @Nullable WeaponHit fromDamage(final EntityDamageByEntityEvent event,
+                                                 final EnchantmentBookSettings books, final BowUtils bowUtils) {
+        return fromDamage(event.getCause(), event.getEntity(), event.getDamager(), Bukkit::isOwnedByCurrentRegion,
+                bowUtils::getEnchantedArrow, books::getEnchantments);
+    }
+
+    static @Nullable WeaponHit fromDamage(final DamageCause cause, final Entity victim, final Entity damager,
+                                          final Predicate<Entity> owned,
+                                          final Function<AbstractArrow, EnchantedArrow> snapshots,
+                                          final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
+        if (!owned.test(victim) || !owned.test(damager)) return null;
+
+        return switch (cause) {
+            case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK -> melee(damager, readEnchants);
+            case PROJECTILE -> damager instanceof AbstractArrow arrow
+                    ? arrow(arrow, owned, snapshots, readEnchants) : null;
+            default -> null;
+        };
+    }
 
     /** Direct damager only, not a projectile's shooter or a mob's owner. */
     public static @Nullable Player meleeAttacker(final @Nullable Entity damager) {
@@ -52,9 +77,13 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
     static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow,
                                      final Function<AbstractArrow, EnchantedArrow> snapshots,
                                      final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
-        if (arrow == null) return null;
+        return arrow(arrow, ignored -> true, snapshots, readEnchants);
+    }
 
-        if (!(arrow.getShooter() instanceof Player attacker)) return null;
+    private static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow, final Predicate<Entity> owned,
+                                             final Function<AbstractArrow, EnchantedArrow> snapshots,
+                                             final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
+        if (arrow == null || !(arrow.getShooter() instanceof Player attacker) || !owned.test(attacker)) return null;
 
         final ItemStack weapon = arrowWeapon(arrow, snapshots);
         if (weapon == null) return null;
