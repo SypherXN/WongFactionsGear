@@ -11,9 +11,9 @@ Embedded armor-durability scaling module wired into `CrazyEnchantments` (`Durabi
 
 | Key | Default | Notes |
 | --- | --- | --- |
-| `max-loss-per-hit` | `1` | Global cap per armor piece per event. `< 0` disables cap; `0` prevents all wear. |
-| `multiplier` | `0.1` | Global wear multiplier, clamped to `>= 0`. |
-| `floor` | `0.0` | Minimum wear before final cap/rounding, clamped to `>= 0`. |
+| `max-loss-per-hit` | `-1` | Global cap per armor piece per event. `< 0` disables cap (default: no cap); `0` prevents all wear. |
+| `multiplier` | `0.15` | Global wear multiplier, clamped to `>= 0`. |
+| `floor` | `1.0` | Minimum wear before final cap/rounding, clamped to `>= 0`. |
 | `skip-chance` | `0.0` | Probability in `[0, 1]` to skip durability loss completely. |
 | `skip-elytra` | `true` | Elytra is only eligible when `false`. |
 | `skip-shields` | `true` | Shields are never eligible even when `false`. |

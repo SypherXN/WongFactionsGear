@@ -81,12 +81,13 @@ class DurabilityMathTest {
     }
 
     @Test
-    void defaultConfigTurnsAnEightDamageHitIntoATenPercentChanceOfOne() {
+    void defaultConfigHasNoCapAndScalesAnEightDamageHitTo1Point2() {
         Settings defaults = Settings.defaults();
         double scaled = DurabilityMath.scale(8, defaults.maxLossPerHit(), defaults.multiplier(), 1.0, defaults.floor());
-        assertEquals(0.1, scaled, DELTA);
-        assertEquals(1, DurabilityMath.probabilisticRound(scaled, 0.09));
-        assertEquals(0, DurabilityMath.probabilisticRound(scaled, 0.1));
+        assertEquals(1.2, scaled, DELTA);
+        assertEquals(2, DurabilityMath.probabilisticRound(scaled, 0.0));
+        assertEquals(1, DurabilityMath.probabilisticRound(scaled, 0.99));
+        assertEquals(1.0, DurabilityMath.scale(4, defaults.maxLossPerHit(), defaults.multiplier(), 1.0, defaults.floor()), DELTA);
     }
 
     @Test

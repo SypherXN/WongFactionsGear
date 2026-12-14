@@ -12,15 +12,17 @@
 # so multipliers and the floor cannot exceed it. -1 disables this cap (other
 # negative values also disable it); 0 prevents wear. The smallest enabled cap
 # across this setting, matching rules, and the item's PDC tag wins.
-max-loss-per-hit: 1
+# Default is -1 (no cap per hit).
+max-loss-per-hit: -1
 
-# Global multiplier applied after the cap. 0.1 keeps 10% of the capped wear.
-multiplier: 0.1
+# Global multiplier applied after the cap. 0.15 keeps 15% of the capped wear.
+multiplier: 0.15
 
 # Minimum result (in durability points) after all multipliers, before
-# probabilistic rounding. 0.0 means "no floor". A floor of e.g. 0.25 keeps the
-# probabilistic rounding from turning everything into 0, unless a cap is lower.
-floor: 0.0
+# probabilistic rounding. Default is 1.0, so every eligible hit applies at
+# least one durability point unless a cap or skip-chance prevents it. 0.0
+# means "no floor".
+floor: 1.0
 
 # Chance (0.0 - 1.0) that an event's durability loss is skipped entirely
 # (damage set to 0). Evaluated per armor piece, before the compute order.

@@ -196,7 +196,7 @@ sets:
       damage-dealt: 0.0
       damage-taken: 5.0
       knockback: 0.0
-      bow-damage-dealt: 30.0
+      bow-damage-dealt: 40.0
       potion-effects:
         - "SPEED:4"
     display:

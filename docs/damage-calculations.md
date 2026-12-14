@@ -251,7 +251,7 @@ Requires all 4 matching pieces equipped. Applied in `GearSetsListeners` at the e
 | Yijki | `0%` | `-20%` (`0.80x`) | `0%` | `0%` | None |
 | Traveller | `+35%` (`1.35x`) | `0%` | `0%` | `0%` | None |
 | Grinder | `0%` | `0%` | `+25%` (`1.25x`) | `0%` | `2.0x` mob XP & eligible drops |
-| Ranger | `0%` | `-5%` (`0.95x`) | `0%` | `+30%` (`1.30x`, plain `BOW` only) | `SPEED:4` |
+| Ranger | `0%` | `-5%` (`0.95x`) | `0%` | `+40%` (`1.40x`, plain `BOW` only) | `SPEED:4` |
 
 ---
 

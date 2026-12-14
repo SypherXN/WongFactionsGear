@@ -138,9 +138,9 @@ public final class DurabilityModule {
             }
         }
         this.settings = new Settings(
-                ConfigParsers.parseFiniteInt(config.get("max-loss-per-hit"), 1, "max-loss-per-hit", warn),
+                ConfigParsers.parseFiniteInt(config.get("max-loss-per-hit"), -1, "max-loss-per-hit", warn),
                 clamp(ConfigParsers.parseFiniteDouble(config.get("multiplier"), Settings.defaults().multiplier(), "multiplier", warn)),
-                Math.max(0.0, ConfigParsers.parseFiniteDouble(config.get("floor"), 0.0, "floor", warn)),
+                Math.max(0.0, ConfigParsers.parseFiniteDouble(config.get("floor"), 1.0, "floor", warn)),
                 ConfigParsers.parseSkipChance(config.get("skip-chance"), 0.0, "skip-chance", warn),
                 config.getBoolean("skip-elytra", true),
                 config.getBoolean("skip-shields", true),
