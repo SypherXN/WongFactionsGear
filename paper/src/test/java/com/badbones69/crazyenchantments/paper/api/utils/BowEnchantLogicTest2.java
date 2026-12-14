@@ -297,8 +297,8 @@ class BowEnchantLogicTest2 {
 
         // Wiring: both handlers ask the shared helper and never cap the hit on their own.
         final String bow = read(JAVA + "enchantments/BowEnchantments.java");
-        assertTrue(method(bow, "private void applyHeadshot(").contains("DamageModifiers.applyOutgoingBonus("));
-        assertTrue(method(bow, "public void onBowDamageModifiers(").contains("DamageModifiers.applyOutgoingBonus("));
+        assertTrue(method(bow, "private void applyHeadshot(").contains("HitAccumulator.addBonus("));
+        assertTrue(method(bow, "public void onBowDamageModifiers(").contains("HitAccumulator.addBonus("));
         assertFalse(bow.contains("DamageModifiers.capBonus("), "a per-handler cap is what let the bonuses stack");
     }
 

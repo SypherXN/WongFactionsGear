@@ -4,6 +4,7 @@ import dev.gearsets.config.GearSet;
 import dev.gearsets.logic.DamageMath;
 import dev.gearsets.logic.MobRewards;
 import dev.gearsets.service.GearSetsService;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
@@ -100,7 +101,8 @@ public final class GearSetsListeners implements Listener {
             if (attacker == null || attacker == victim) {
                 // Mob hits and self-hits still get the victim's reduction, but no attacker bonus.
                 if (taken > 0.0) {
-                    event.setDamage(DamageMath.adjust(event.getDamage(), 0.0, taken));
+                    HitAccumulator.multiply(event, DamageMath.takenMultiplier(taken));
+                    HitAccumulator.clampNonNegative(event);
                 }
                 return;
             }
@@ -113,7 +115,16 @@ public final class GearSetsListeners implements Listener {
                     && DamageMath.bowBonusApplies(firedWeapon(event.getDamager()))) {
                 dealt += attackerSet.effects().bowDamageDealt();
             }
-            event.setDamage(DamageMath.adjust(event.getDamage(), dealt, taken));
+            // Last lane, and taken stays its own multiplicative factor so it can never
+            // merge into the CrazyEnchantments additive bonus cap.
+            if (dealt != 0.0) {
+                HitAccumulator.multiply(event, DamageMath.dealtMultiplier(dealt));
+            }
+            if (taken > 0.0) {
+                HitAccumulator.multiply(event, DamageMath.takenMultiplier(taken));
+            }
+            // adjust() always clamped the final value once a set was involved.
+            HitAccumulator.clampNonNegative(event);
             return;
         }
         if (attacker != null && event.getEntity() instanceof Mob) {
@@ -126,7 +137,8 @@ public final class GearSetsListeners implements Listener {
                 dealt += attackerSet.effects().bowDamageDealt();
             }
             if (dealt > 0.0) {
-                event.setDamage(DamageMath.adjust(event.getDamage(), dealt, 0.0));
+                HitAccumulator.multiply(event, DamageMath.dealtMultiplier(dealt));
+                HitAccumulator.clampNonNegative(event);
             }
         }
     }

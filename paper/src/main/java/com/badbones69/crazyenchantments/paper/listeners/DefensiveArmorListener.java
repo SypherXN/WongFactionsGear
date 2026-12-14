@@ -6,6 +6,7 @@ import com.badbones69.crazyenchantments.paper.api.objects.CEnchantment;
 import com.badbones69.crazyenchantments.paper.api.utils.BlightState;
 import com.badbones69.crazyenchantments.paper.api.utils.BowBlastContext;
 import com.badbones69.crazyenchantments.paper.api.utils.EnchantUtils;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import com.badbones69.crazyenchantments.paper.api.utils.TuningConfig;
 import com.badbones69.crazyenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import com.badbones69.crazyenchantments.paper.enchantments.ArmorEnchantments;
@@ -114,7 +115,7 @@ public class DefensiveArmorListener implements Listener {
         if (level < 1) return;
 
         if (TuningConfig.arrowDeflect().blocks(this.nextArrowHit.get(wearer.getUniqueId()), System.nanoTime())) {
-            if (event.getFinalDamage() > 0.0) event.setCancelled(true);
+            if (HitAccumulator.finalDamage(event) > 0.0) event.setCancelled(true);
         } else {
             this.pendingArrowHits.put(event, level);
         }

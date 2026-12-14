@@ -20,6 +20,7 @@ import com.badbones69.crazyenchantments.paper.api.utils.DeepWoundsSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.EnchantUtils;
 import com.badbones69.crazyenchantments.paper.api.utils.EntityUtils;
 import com.badbones69.crazyenchantments.paper.api.utils.EventUtils;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import com.badbones69.crazyenchantments.paper.api.utils.InsanitySettings;
 import com.badbones69.crazyenchantments.paper.api.utils.PummelSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.RogueSettings;
@@ -346,7 +347,7 @@ public class AxeEnchantments implements Listener {
             damager.setFoodLevel(Math.min(20, damager.getFoodLevel() + food));
         }
 
-        if (EnchantUtils.isEventActive(CEnchantments.REKT, damager, item, enchantments)) event.setDamage(event.getDamage() * TuningConfig.fork().rektMultiplier());
+        if (EnchantUtils.isEventActive(CEnchantments.REKT, damager, item, enchantments)) HitAccumulator.multiply(event, TuningConfig.fork().rektMultiplier());
 
         if (EnchantUtils.isEventActive(CEnchantments.CURSED, damager, item, enchantments)) {
             final var settings = TuningConfig.fork().cursed();
@@ -404,7 +405,6 @@ public class AxeEnchantments implements Listener {
 
         if (!isDirectMelee(event)) return;
 
-        final double baseDamage = event.getDamage();
         final int devourLevel = levelOf(enchantments, CEnchantments.DEVOUR);
         final boolean devour = devourLevel > 0 && BleedSystem.isBleeding(entity)
                 && EnchantUtils.isEventActive(CEnchantments.DEVOUR, damager, item, enchantments);
@@ -412,7 +412,7 @@ public class AxeEnchantments implements Listener {
         applyAxeBonuses(event, damager, entity, item, enchantments, state);
 
         if (devour) {
-            DamageModifiers.applyOutgoingBonus(event, baseDamage, event.getDamage() * TuningConfig.devour().bonusFraction(devourLevel));
+            HitAccumulator.addBonus(event, HitAccumulator.current(event) * TuningConfig.devour().bonusFraction(devourLevel));
         }
 
         if ((canBleed && enchantments.containsKey(bleed)) || levelOf(enchantments, CEnchantments.PUMMEL) > 0
@@ -456,12 +456,10 @@ public class AxeEnchantments implements Listener {
 
         if (blacksmithLevel < 1 && antiGankLevel < 1 && barbarianLevel < 1 && insanityLevel < 1 && rogueLevel < 1) return;
 
-        final double baseDamage = event.getDamage();
         double multiplier = 1.0;
         double matchup = 1.0;
 
         if (blacksmithLevel > 0 && victim instanceof Player && EnchantUtils.isEventActive(CEnchantments.BLACKSMITH, damager, item, enchantments)) {
-            DamageModifiers.applyOutgoingBonus(event, baseDamage, 0.0);
             multiplier = DamageModifiers.multiply(multiplier, TuningConfig.blacksmith().damageMultiplier());
 
             state.pendingBlacksmith.put(event, blacksmithLevel);
@@ -514,14 +512,10 @@ public class AxeEnchantments implements Listener {
             }
         }
 
-        if (multiplier != 1.0) {
-            final double original = event.getDamage();
-
-            event.setDamage(DamageModifiers.roundDamage(original, original * multiplier));
-        }
+        if (multiplier != 1.0) HitAccumulator.multiply(event, multiplier);
 
         if (matchup > 1.0) {
-            DamageModifiers.applyOutgoingBonus(event, baseDamage, event.getDamage() * (matchup - 1.0));
+            HitAccumulator.addBonus(event, HitAccumulator.current(event) * (matchup - 1.0));
         }
     }
 

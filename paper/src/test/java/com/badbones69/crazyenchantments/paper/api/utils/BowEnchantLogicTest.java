@@ -196,7 +196,8 @@ class BowEnchantLogicTest {
         final String listener = read(JAVA + "listeners/DamageModifierListener.java");
         final String modifiers = read(JAVA + "api/utils/DamageModifiers.java");
 
-        assertTrue(listener.contains("DamageModifiers.reduceOnce(damage,"));
+        assertTrue(listener.contains("HitAccumulator.multiply(event, 1.0 - Math.min(reductionPp, 100.0) / 100.0)"),
+                "the incoming reduction is still applied once, as a lane");
         assertFalse(listener.contains("recordIncomingReduction"));
         assertFalse(modifiers.contains("incomingMultiplier"));
         assertFalse(modifiers.contains("recordIncomingReduction"));
@@ -466,7 +467,7 @@ class BowEnchantLogicTest {
         assertTrue(body.indexOf("PacifyState.remainingMillis") < body.indexOf("() -> EnchantUtils.isEventActive(CEnchantments.RAGE"));
         assertTrue(body.contains("if (rageHit != PacifySettings.RageHit.NONE)"));
         assertTrue(body.contains("if (rageHit == PacifySettings.RageHit.GAIN)"));
-        assertTrue(body.contains("}\n\n                    event.setDamage(event.getDamage() * cePlayer.getRageMultiplier());"));
+        assertTrue(body.contains("}\n\n                    HitAccumulator.multiply(event, cePlayer.getRageMultiplier());"));
         assertTrue(body.contains("cePlayer.getRageTask().cancel()"));
         assertTrue(body.indexOf("if (frozenMillis > 0L)") < body.indexOf("cePlayer.setRageMultiplier(0.0)"));
         assertTrue(body.contains("cePlayer.setRageTask(damager.getScheduler().runDelayed("));
@@ -529,7 +530,7 @@ class BowEnchantLogicTest {
         assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(shooter)"));
 
         // Both bow bonuses spend the shared budget instead of capping the hit again.
-        assertTrue(body.contains("DamageModifiers.applyOutgoingBonus("));
+        assertTrue(body.contains("HitAccumulator.addBonus("));
         assertFalse(body.contains("capBonus("));
     }
 

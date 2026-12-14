@@ -26,6 +26,7 @@ import com.badbones69.crazyenchantments.paper.enchantments.SwordEnchantments;
 import com.badbones69.crazyenchantments.paper.enchantments.ToolEnchantments;
 import com.badbones69.crazyenchantments.paper.listeners.AuraListener;
 import com.badbones69.crazyenchantments.paper.listeners.BlockListener;
+import com.badbones69.crazyenchantments.paper.listeners.DamageFinalizerListener;
 import com.badbones69.crazyenchantments.paper.listeners.DamageModifierListener;
 import com.badbones69.crazyenchantments.paper.listeners.DefensiveArmorListener;
 import com.badbones69.crazyenchantments.paper.listeners.DustControlListener;
@@ -256,6 +257,9 @@ public class CrazyEnchantments extends JavaPlugin {
             getLogger().log(java.util.logging.Level.SEVERE, "Failed to enable GearSets module", ex);
             this.gearSetsModule = null;
         }
+
+        // Last HIGHEST handler: GearSets is the last lane, this writes the one total once.
+        this.pluginManager.registerEvents(new DamageFinalizerListener(), this);
     }
 
     @Override

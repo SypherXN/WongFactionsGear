@@ -22,6 +22,7 @@ import com.badbones69.crazyenchantments.paper.api.utils.ExplosionHelper.Blast;
 import com.badbones69.crazyenchantments.paper.api.utils.ExplosiveSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.FarcastSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.HellfireSettings;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import com.badbones69.crazyenchantments.paper.api.utils.InfernalSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.PacifySettings.PacifyState;
 import com.badbones69.crazyenchantments.paper.api.utils.SniperSettings;
@@ -518,11 +519,7 @@ public class BowEnchantments implements Listener {
         // procs them; running them here too would double-apply. A friendly victim gets no enemy effects.
         if (this.support.isFriendly(arrowShooter, entity)) return;
 
-        if (overdraw != null && overdraw > 1.0) event.setDamage(event.getDamage() * overdraw);
-
-        // The damage entering this handler is the base the shared outgoing-bonus
-        // budget is measured from; the first CE handler to ask fixes it for the event.
-        final double baseDamage = event.getDamage();
+        if (overdraw != null && overdraw > 1.0) HitAccumulator.multiply(event, overdraw);
 
         this.bowUtils.spawnWebs(event.getEntity(), enchantedArrow);
 
@@ -545,14 +542,14 @@ public class BowEnchantments implements Listener {
                 bowEnchantment.getPotionEffects().forEach(effect -> entity.addPotionEffect(new PotionEffect(effect.potionEffect(), effect.duration(),
                         (bowEnchantment.isLevelAddedToAmplifier() ? enchantedArrow.getLevel(enchantment) : 0) + effect.amplifier())));
             } else {
-                event.setDamage(event.getDamage() * ((bowEnchantment.isLevelAddedToAmplifier() ? enchantedArrow.getLevel(enchantment) : 0) + bowEnchantment.getDamageAmplifier()));
+                HitAccumulator.multiply(event, (bowEnchantment.isLevelAddedToAmplifier() ? enchantedArrow.getLevel(enchantment) : 0) + bowEnchantment.getDamageAmplifier());
             }
         }
 
         if (shooter == null) return;
         if (!eligibleArrowTarget(shooter, entity)) return;
 
-        applyHeadshot(drawnShot, entity, shooter, enchantedArrow, event, baseDamage);
+        applyHeadshot(drawnShot, entity, shooter, enchantedArrow, event);
 
         // A pending Venom poison does not exist yet, and Virus extends poison.
         // That hit's Virus runs in onVenomResolved right after the poison lands,
@@ -740,8 +737,7 @@ public class BowEnchantments implements Listener {
      * shared helper and must never be added a second time.
      */
     private void applyHeadshot(final SniperSettings.Shot shot, final LivingEntity victim, final Player shooter,
-                               final EnchantedArrow enchantedArrow, final EntityDamageByEntityEvent event,
-                               final double baseDamage) {
+                               final EnchantedArrow enchantedArrow, final EntityDamageByEntityEvent event) {
         final long now = nowMillis();
         pruneBowState(now);
 
@@ -755,7 +751,7 @@ public class BowEnchantments implements Listener {
         final int level = activeLevel(CEnchantments.SNIPER, shooter, enchantedArrow.bow(), enchantedArrow.enchantments());
         if (level <= 0) return;
 
-        DamageModifiers.applyOutgoingBonus(event, baseDamage, event.getDamage() * (settings.multiplier(level) - 1.0));
+        HitAccumulator.addBonus(event, HitAccumulator.current(event) * (settings.multiplier(level) - 1.0));
     }
 
     /**
@@ -1000,17 +996,13 @@ public class BowEnchantments implements Listener {
         if (!Bukkit.isOwnedByCurrentRegion(arrow) || !Bukkit.isOwnedByCurrentRegion(shooter)
                 || !Bukkit.isOwnedByCurrentRegion(hit)) return;
 
-        // Captured before this handler touches the hit, so Longbow and Sniper can
-        // share one outgoing-bonus budget measured from the same base.
-        final double baseDamage = event.getDamage();
-
         final ItemStack bow = bowWeapon(arrow);
         if (bow == null) return;
 
         final UUID shooterId = shooter.getUniqueId();
         final Effect effect = this.unfocusEffects.get(shooterId);
         if (effect != null) {
-            if (effect.active(nowMillis())) event.setDamage(event.getDamage() * effect.multiplier());
+            if (effect.active(nowMillis())) HitAccumulator.multiply(event, effect.multiplier());
             else this.unfocusEffects.remove(shooterId, effect);
         }
 
@@ -1024,7 +1016,7 @@ public class BowEnchantments implements Listener {
         final int level = activeLevel(CEnchantments.LONGBOW, player, bow, enchantments);
 
         // Requested, not applied: the shared helper caps the hit's total CE bonus.
-        if (level > 0) DamageModifiers.applyOutgoingBonus(event, baseDamage, event.getDamage() * (TuningConfig.longbow().multiplier(level) - 1.0));
+        if (level > 0) HitAccumulator.addBonus(event, HitAccumulator.current(event) * (TuningConfig.longbow().multiplier(level) - 1.0));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

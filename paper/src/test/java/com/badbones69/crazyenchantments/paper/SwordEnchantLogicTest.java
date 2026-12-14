@@ -315,12 +315,12 @@ class SwordEnchantLogicTest {
         final String damage = method(sword, "onPlayerDamage");
         final String duel = method(sword, "applyDuelEnchants");
 
-        assertTrue(damage.contains("final double baseDamage = event.getDamage();"),
+        assertTrue(damage.contains("final double baseDamage = HitAccumulator.current(event);"),
                 "the base damage is captured before any CE multiplier");
 
         // The capture must sit above the Rage mutation, not just above applyDuelEnchants.
-        final int capture = damage.indexOf("final double baseDamage = event.getDamage();");
-        final int rage = damage.indexOf("event.setDamage(event.getDamage() * cePlayer.getRageMultiplier());");
+        final int capture = damage.indexOf("final double baseDamage = HitAccumulator.current(event);");
+        final int rage = damage.indexOf("HitAccumulator.multiply(event, cePlayer.getRageMultiplier());");
 
         assertTrue(rage > 0 && capture < rage, "the base capture must precede the Rage multiplier");
 
@@ -559,7 +559,7 @@ class SwordEnchantLogicTest {
 
         final String sword = read(SWORD_SOURCE);
         assertTrue(sword.contains("en instanceof Player && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK"), "enemy players, direct attack only");
-        assertTrue(sword.contains("event.getFinalDamage() > 0.0 && isInsomniaWeapon(item)"), "positive damage, sword guard");
+        assertTrue(sword.contains("HitAccumulator.finalDamage(event) > 0.0 && isInsomniaWeapon(item)"), "positive damage, sword guard");
         assertTrue(sword.contains("PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));
         assertTrue(sword.contains("PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));
         assertTrue(sword.contains("PotionEffectType.NAUSEA, INSOMNIA_TICKS, 0"));

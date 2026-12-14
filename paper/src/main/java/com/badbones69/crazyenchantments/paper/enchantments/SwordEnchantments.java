@@ -21,6 +21,7 @@ import com.badbones69.crazyenchantments.paper.api.utils.EnrageSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.EntityUtils;
 import com.badbones69.crazyenchantments.paper.api.utils.EventUtils;
 import com.badbones69.crazyenchantments.paper.api.utils.GreatswordSettings;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import com.badbones69.crazyenchantments.paper.api.utils.PacifySettings;
 import com.badbones69.crazyenchantments.paper.api.utils.PacifySettings.PacifyState;
 import com.badbones69.crazyenchantments.paper.api.utils.ShackleSupport;
@@ -148,7 +149,7 @@ public class SwordEnchantments implements Listener {
         if (event.getEntity().isDead()) return;
 
         // Base weapon damage: captured before any CE bonus multiplier in this handler.
-        final double baseDamage = event.getDamage();
+        final double baseDamage = HitAccumulator.current(event);
 
         Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
 
@@ -173,7 +174,7 @@ public class SwordEnchantments implements Listener {
                         }
                     }
 
-                    event.setDamage(event.getDamage() * cePlayer.getRageMultiplier());
+                    HitAccumulator.multiply(event, cePlayer.getRageMultiplier());
                 } else {
                     cePlayer.setRageMultiplier(1.0);
                     cePlayer.setRage(true);
@@ -250,7 +251,7 @@ public class SwordEnchantments implements Listener {
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.FASTTURN, damager, item, enchantments)) {
-            event.setDamage(event.getDamage() + (event.getDamage() / TuningConfig.fork().fastTurnBonusDivisor()));
+            HitAccumulator.multiply(event, 1.0 + 1.0 / TuningConfig.fork().fastTurnBonusDivisor());
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.LIGHTWEIGHT, damager, item, enchantments)) {
@@ -301,7 +302,7 @@ public class SwordEnchantments implements Listener {
         // that deals positive damage to an enemy player. The material guard is hard-coded, so legacy
         // Insomnia lore on armor or any other held item is inert whatever the config says.
         if (en instanceof Player && event.getCause() == EntityDamageEvent.DamageCause.ENTITY_ATTACK
-                && event.getFinalDamage() > 0.0 && isInsomniaWeapon(item) && EnchantUtils.isEventActive(CEnchantments.INSOMNIA, damager, item, enchantments)) {
+                && HitAccumulator.finalDamage(event) > 0.0 && isInsomniaWeapon(item) && EnchantUtils.isEventActive(CEnchantments.INSOMNIA, damager, item, enchantments)) {
             en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
             en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
             en.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, INSOMNIA_TICKS, 0));
@@ -335,7 +336,7 @@ public class SwordEnchantments implements Listener {
      * always-on and multiply with each other, and Thundering Blow (chance-based)
      * adds its flat HP after the multipliers so it is never scaled. Every accepted
      * bonus draws on the one cumulative CE bonus budget
-     * ({@link DamageModifiers#applyOutgoingBonus}), so no combination of lanes can
+     * ({@link HitAccumulator#addBonus}), so no combination of lanes can
      * exceed the configured cap; Assassin's beyond-range penalty lowers the hit and
      * never draws on that budget. Double Strike (chance-based) adds a second
      * instance of the pre-multiplier damage once the hit has landed (see
@@ -397,16 +398,14 @@ public class SwordEnchantments implements Listener {
             }
         }
 
-        final double beforeMultipliers = event.getDamage();
-
         if (multiplier > 1.0) {
-            // One cumulative cap for every lane: the shared layer fixed this event's
-            // baseline first, so only what is left of the budget is accepted here.
-            DamageModifiers.applyOutgoingBonus(event, baseDamage, beforeMultipliers * multiplier - beforeMultipliers);
+            // One cumulative cap for every lane: only what is left of the budget is accepted here.
+            final double current = HitAccumulator.current(event);
+            HitAccumulator.addBonus(event, current * multiplier - current);
         } else if (multiplier < 1.0) {
             // Assassin's beyond-range penalty lowers the hit. A penalty is not a bonus,
             // so it is applied directly and never draws on the shared bonus budget.
-            event.setDamage(beforeMultipliers * multiplier);
+            HitAccumulator.multiply(event, multiplier);
         }
 
         if (executeLevel > 0) {
@@ -417,7 +416,7 @@ public class SwordEnchantments implements Listener {
             // Only a low target gains anything, so a healthy one skips the use event entirely. The
             // bonus rides the shared outgoing budget and is a share of the hit so far, flat HP excluded.
             if (fraction > 0.0 && EnchantUtils.isEventActive(CEnchantments.EXECUTE, damager, item, enchantments)) {
-                DamageModifiers.applyOutgoingBonus(event, baseDamage, event.getDamage() * fraction);
+                HitAccumulator.addBonus(event, HitAccumulator.current(event) * fraction);
             }
         }
 
@@ -425,12 +424,7 @@ public class SwordEnchantments implements Listener {
             // Visual only: strikeLightningEffect sets no fire, damages nobody and the effect entity is short-lived.
             victim.getWorld().strikeLightningEffect(victim.getLocation());
 
-            DamageModifiers.applyOutgoingBonus(event, baseDamage, TuningConfig.thunderingBlow().bonusHp(thunderingLevel));
-        }
-
-        // Keep the hit at two decimals like the shared layer does.
-        if (Double.compare(event.getDamage(), beforeMultipliers) != 0) {
-            event.setDamage(DamageModifiers.roundDamage(beforeMultipliers, event.getDamage()));
+            HitAccumulator.addBonus(event, TuningConfig.thunderingBlow().bonusHp(thunderingLevel));
         }
 
         if (doubleStrikeLevel > 0) {

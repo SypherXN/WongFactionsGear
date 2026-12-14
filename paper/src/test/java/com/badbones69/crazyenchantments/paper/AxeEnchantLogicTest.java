@@ -757,7 +757,7 @@ class AxeEnchantLogicTest {
         assertTrue(bonuses.contains("TuningConfig.barbarian().multiplier(barbarianLevel, true)"));
         assertTrue(bonuses.contains("TuningConfig.insanity().multiplier(insanityLevel, true)"));
         assertTrue(bonuses.contains("antiGank.count(hits, System.nanoTime())"), "the current target is not excluded");
-        assertTrue(bonuses.contains("DamageModifiers.applyOutgoingBonus(event, baseDamage, event.getDamage() * (matchup - 1.0))"));
+        assertTrue(bonuses.contains("HitAccumulator.addBonus(event, HitAccumulator.current(event) * (matchup - 1.0))"));
         assertTrue(bonuses.contains("rogue.onCooldown(") && bonuses.contains("rogue.claim("));
         assertTrue(bonuses.contains("facing.getX(), facing.getZ(), at.getX() - from.getX(), at.getZ() - from.getZ()"),
                 "Rogue works in the horizontal plane");

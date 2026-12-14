@@ -27,6 +27,7 @@ import com.badbones69.crazyenchantments.paper.api.utils.DamageModifiers;
 import com.badbones69.crazyenchantments.paper.api.utils.EnderShiftSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.FeignDeathSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.ForkEnchantSettings.LastStand;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import com.badbones69.crazyenchantments.paper.api.utils.ImplantsSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.RocketEscapeSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.WitherSettings;
@@ -804,7 +805,7 @@ public class ArmorEnchantments implements Listener {
                             runOnOwner(damager, () -> damager.addPotionEffect(applied));
                         }
                     } else {
-                        event.setDamage(event.getDamage() * ((armorEnchantment.isLevelAddedToAmplifier() ? enchants.get(enchantment.getEnchantment()) : 0) + armorEnchantment.getDamageAmplifier()));
+                        HitAccumulator.multiply(event, (armorEnchantment.isLevelAddedToAmplifier() ? enchants.get(enchantment.getEnchantment()) : 0) + armorEnchantment.getDamageAmplifier());
                     }
                 }
             }
@@ -815,12 +816,12 @@ public class ArmorEnchantments implements Listener {
             }
 
             if (player.isSneaking() && EnchantUtils.isEventActive(CEnchantments.CROUCH, player, armor, enchants)) {
-                double percentageReduced = TuningConfig.fork().crouch().reduction(enchants.get(CEnchantments.CROUCH.getEnchantment()));
-                double newDamage = event.getFinalDamage() * (1 - percentageReduced);
+                // Crouch lowers the running base damage by its share, the same base-space
+                // lane the other fractional cuts use. It must not scale FINAL damage into
+                // the base, which used to apply armor twice and could zero or invert a hit.
+                final double percentageReduced = TuningConfig.fork().crouch().reduction(enchants.get(CEnchantments.CROUCH.getEnchantment()));
 
-                if (newDamage < 0) newDamage = 0;
-
-                event.setDamage(newDamage);
+                HitAccumulator.multiply(event, Math.max(0.0, 1.0 - percentageReduced));
             }
 
             if (EnchantUtils.isEventActive(CEnchantments.SHOCKWAVE, player, armor, enchants)) {
@@ -833,7 +834,7 @@ public class ArmorEnchantments implements Listener {
                 });
             }
 
-            if (player.getHealth() <= event.getFinalDamage() && EnchantUtils.isEventActive(CEnchantments.SYSTEMREBOOT, player, armor, enchants)) {
+            if (player.getHealth() <= HitAccumulator.finalDamage(event) && EnchantUtils.isEventActive(CEnchantments.SYSTEMREBOOT, player, armor, enchants)) {
                 Optional.ofNullable(player.getAttribute(Attribute.MAX_HEALTH)).ifPresentOrElse(attribute -> {
                     player.setHealth(attribute.getValue());
 
@@ -884,7 +885,7 @@ public class ArmorEnchantments implements Listener {
                 });
             }
 
-            if (EnchantUtils.isEventActive(CEnchantments.SAVIOR, player, armor, enchants)) event.setDamage(event.getDamage() / 2);
+            if (EnchantUtils.isEventActive(CEnchantments.SAVIOR, player, armor, enchants)) HitAccumulator.multiply(event, 0.5);
 
             if (EnchantUtils.isEventActive(CEnchantments.CACTUS, player, armor, enchants)) {
                 final double cactus = enchants.get(CEnchantments.CACTUS.getEnchantment());
@@ -928,7 +929,7 @@ public class ArmorEnchantments implements Listener {
             // Leadership belongs to the wearer who is hitting, so its permission and
             // use event are checked against the attacker, not the victim.
             if (players > 0 && EnchantUtils.isEventActive(CEnchantments.LEADERSHIP, attacker, armor, enchants)) {
-                event.setDamage(event.getDamage() + (players / 2d));
+                HitAccumulator.addFlat(event, players / 2d);
             }
         }
     }
@@ -1182,7 +1183,7 @@ public class ArmorEnchantments implements Listener {
 
         final LastStand settings = TuningConfig.fork().lastStand();
 
-        if (!settings.triggers(wearer.getHealth() - event.getFinalDamage(), maxHealth.getValue())) return;
+        if (!settings.triggers(wearer.getHealth() - HitAccumulator.finalDamage(event), maxHealth.getValue())) return;
 
         final UUID id = wearer.getUniqueId();
         final long now = System.currentTimeMillis();
@@ -1192,6 +1193,12 @@ public class ArmorEnchantments implements Listener {
         if (!EnchantUtils.isArmorEventActive(wearer, CEnchantments.LAST_STAND, chestplate)) return;
 
         this.lastStandCooldowns.put(id, now);
+
+        // Commit the lanes folded so far before Absorption/Resistance change the
+        // event's modifier functions, so they are not recomputed under effects that
+        // were not active when they were earned. A LastStand proc therefore writes
+        // twice: here and at the finalizer.
+        HitAccumulator.flush(event);
 
         wearer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, settings.absorptionSeconds() * 20, settings.absorptionAmplifier()));
         wearer.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, settings.resistanceSeconds() * 20, settings.resistanceAmplifier()));
@@ -3332,7 +3339,7 @@ public class ArmorEnchantments implements Listener {
         // Eligibility without spending: on cooldown, nothing rolls and no use event fires.
         if (!settings.ready(this.feignCooldowns, id, now)) return false;
 
-        final double finalDamage = event.getFinalDamage();
+        final double finalDamage = HitAccumulator.finalDamage(event);
         final ItemStack[] armor = wearer.getEquipment().getArmorContents();
 
         if (!settings.triggers(wearer.getHealth() - finalDamage, wearer.getMaxHealth())) {

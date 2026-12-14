@@ -8,6 +8,7 @@ import com.badbones69.crazyenchantments.paper.api.utils.DamageModifierSettings;
 import com.badbones69.crazyenchantments.paper.api.utils.DamageModifiers;
 import com.badbones69.crazyenchantments.paper.api.utils.EnchantUtils;
 import com.badbones69.crazyenchantments.paper.api.utils.EventUtils;
+import com.badbones69.crazyenchantments.paper.api.utils.HitAccumulator;
 import com.badbones69.crazyenchantments.paper.api.utils.SyntheticHit;
 import com.badbones69.crazyenchantments.paper.api.utils.TuningConfig;
 import com.badbones69.crazyenchantments.paper.api.utils.ValorSettings;
@@ -44,9 +45,10 @@ import java.util.Map;
  * once. An arrow hit is arrow damage only; the attacker's main hand is read
  * only for direct melee. Outgoing boosts come from the attacker's worn pieces:
  * Marksman for the wearer's own arrows and Deathbringer for any hit the wearer
- * deals. This listener fixes the event's cumulative CE bonus budget first, so the
- * sword, axe and bow lanes draw on the same 20 HP cap instead of each capping its
- * own addition. Folia: only the owning region's entities are read, and entity-based
+ * deals. This handler appends the first lanes of the shared per-hit
+ * {@link HitAccumulator}, so the sword, axe, bow and GearSets lanes all fold into
+ * one total (and one outgoing-bonus budget) that the finalizer writes once.
+ * Folia: only the owning region's entities are read, and entity-based
  * integrations are skipped for a remote shooter.</p>
  */
 public class DamageModifierListener implements Listener {
@@ -102,20 +104,13 @@ public class DamageModifierListener implements Listener {
                 || (victim != null && this.support.isFriendly(attacker, victim)))) return;
 
         final DamageModifierSettings settings = TuningConfig.damageModifiers();
-        final double originalDamage = event.getDamage();
 
-        // Fix this event's cumulative CE bonus baseline before the reduction. Every
-        // lane that adds a bonus (Marksman, Deathbringer, the axe and bow lanes and the
-        // sword multipliers) then draws on the same 20 HP budget instead of each
-        // capping its own addition.
-        DamageModifiers.applyOutgoingBonus(event, originalDamage, 0.0);
-
-        double damage = originalDamage;
+        double reductionPp = 0.0;
 
         if (victim != null) {
             final EntityEquipment meleeEquipment = (cause == DamageCause.ENTITY_ATTACK || cause == DamageCause.ENTITY_SWEEP_ATTACK)
                     && damager instanceof LivingEntity living && Bukkit.isOwnedByCurrentRegion(living) ? living.getEquipment() : null;
-            final double reductionPp = switch (DamageModifiers.reductionFor(arrow, meleeEquipment != null,
+            final double classPp = switch (DamageModifiers.reductionFor(arrow, meleeEquipment != null,
                     () -> meleeEquipment.getItemInMainHand().getType().name())) {
                 case HEAVY -> wornPP(victim, CEnchantments.HEAVY, settings.heavyReductionPerLevelPp());
                 case ARMORED -> wornPP(victim, CEnchantments.ARMORED, settings.armoredReductionPerLevelPp());
@@ -129,9 +124,11 @@ public class DamageModifierListener implements Listener {
                     ? wornPP(victim, CEnchantments.VALOR, TuningConfig.valor().reductionPerLevelPp())
                     : 0.0;
 
-            damage = DamageModifiers.reduceOnce(damage,
-                    DamageModifiers.sumPP(settings.incomingReductionCapPp(), reductionPp, valorPp));
+            reductionPp = DamageModifiers.sumPP(settings.incomingReductionCapPp(), classPp, valorPp);
         }
+
+        // Incoming reduction is the first lane: it lowers the raw hit before any outgoing bonus.
+        if (reductionPp > 0.0) HitAccumulator.multiply(event, 1.0 - Math.min(reductionPp, 100.0) / 100.0);
 
         if (attackerOwned) {
             final double marksmanPp = arrow ? wornPP(attacker, CEnchantments.MARKSMAN, settings.marksmanBonusPerLevelPp()) : 0.0;
@@ -142,18 +139,13 @@ public class DamageModifierListener implements Listener {
                     DamageModifiers.deathbringerMultiplier(deathbringerProcs)
             );
 
-            // The requested bonus is the rise over the reduced hit; the shared budget may
-            // accept only part of it, and applies whatever it accepts itself.
-            final double requested = damage * multiplier - damage;
+            // The requested bonus is the rise over the reduced hit; the shared budget may accept
+            // only part of it.
+            final double current = HitAccumulator.current(event);
+            final double requested = current * multiplier - current;
 
-            if (requested > 0.0) {
-                event.setDamage(damage);
-                damage += DamageModifiers.applyOutgoingBonus(event, originalDamage, requested);
-            }
+            if (requested > 0.0) HitAccumulator.addBonus(event, requested);
         }
-
-        final double rounded = DamageModifiers.roundDamage(originalDamage, damage);
-        if (Double.compare(rounded, originalDamage) != 0) event.setDamage(rounded);
     }
 
     /**

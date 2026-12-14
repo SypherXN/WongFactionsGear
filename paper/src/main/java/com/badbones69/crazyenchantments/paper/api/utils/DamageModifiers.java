@@ -31,7 +31,16 @@ public final class DamageModifiers {
     private static final ThreadLocal<Map<EntityDamageEvent, OutgoingBonus>> OUTGOING =
             ThreadLocal.withInitial(WeakHashMap::new);
 
-    private record OutgoingBonus(double baseDamage, double limit, double accepted) {}
+    record OutgoingBonus(double baseDamage, double limit, double accepted) {}
+
+    /**
+     * The outgoing-bonus state an earlier (LOWEST) stage already spent on this
+     * event, or null if none did. The per-hit accumulator adopts it so a burst
+     * such as Venom and the HIGHEST lanes share one budget and one baseline.
+     */
+    static OutgoingBonus outgoingBudget(final EntityDamageEvent event) {
+        return OUTGOING.get().get(event);
+    }
 
     private DamageModifiers() {}
 
