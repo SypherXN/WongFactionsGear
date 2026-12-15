@@ -4,6 +4,7 @@ import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.CustomManager;
+import dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer.TinkererManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Dust;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -36,6 +37,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 public class DustControlListener implements Listener {
@@ -116,6 +118,17 @@ public class DustControlListener implements Listener {
         }
 
         if (!toggle) return;
+
+        final String bookTier = TinkererManager.getBookTier(enchantment);
+
+        if (!TinkererManager.dustAllowsTier(dustData.getTier(), bookTier)) {
+            player.sendMessage(Messages.DUST_TIER_MISMATCH.getMessage(Map.of(
+                    "%tier%",
+                    TinkererManager.normalizeDustTier(dustData.getTier())
+            )));
+
+            return;
+        }
 
         final String configName = dustData.getConfigName();
 
@@ -214,9 +227,12 @@ public class DustControlListener implements Listener {
                 inventory.setItemInOffHand(this.methods.removeItem(item));
             }
 
-            // A tinkered reward may roll 0, which is a harmless no-boost dust; admin
-            // and older dust keep the legacy 1-based roll through getRollMinimum().
-            ItemStack item2 = pickDust().getDust(this.methods.percentPick(data.getChance() + 1, data.getRollMinimum()), 1);
+            // Tier-bound dust keeps its tier and rolls inside 5..25; admin and
+            // older dust keep the legacy roll through getRollMinimum().
+            final String tier = data.getTier();
+            final int rolled = this.methods.percentPick(data.getChance() + 1, data.getRollMinimum());
+            final Integer rollMinimum = tier == null ? null : TinkererManager.MIN_TIERED_DUST_PERCENT;
+            ItemStack item2 = pickDust().getDust(rolled, 1, false, tier, rollMinimum);
 
             inventory.addItem(item2);
 
@@ -237,16 +253,32 @@ public class DustControlListener implements Listener {
     }
 
     private Dust pickDust() {
-        List<Dust> dusts = new ArrayList<>();
-
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
+        final boolean success = config.getBoolean("Settings.Dust.MysteryDust.Dust-Toggle.Success", true);
+        final boolean destroy = config.getBoolean("Settings.Dust.MysteryDust.Dust-Toggle.Destroy", true);
+        final boolean failed = config.getBoolean("Settings.Dust.MysteryDust.Dust-Toggle.Failed", true);
+        final int failChance = config.getInt("Settings.Dust.MysteryDust.Fail-Chance", 25);
+        final Random random = new Random();
 
-        if (config.getBoolean("Settings.Dust.MysteryDust.Dust-Toggle.Success", true)) dusts.add(Dust.SUCCESS_DUST);
+        final String outcome = chooseMysteryDust(success, destroy, failed, failChance, random.nextInt(100), random.nextInt(100));
 
-        if (config.getBoolean("Settings.Dust.MysteryDust.Dust-Toggle.Destroy", true)) dusts.add(Dust.DESTROY_DUST);
+        return switch (outcome) {
+            case "failed" -> Dust.FAILED_DUST;
+            case "destroy" -> Dust.DESTROY_DUST;
+            default -> Dust.SUCCESS_DUST;
+        };
+    }
 
-        if (config.getBoolean("Settings.Dust.MysteryDust.Dust-Toggle.Failed", true)) dusts.add(Dust.FAILED_DUST);
+    public static String chooseMysteryDust(final boolean success, final boolean destroy, final boolean failed,
+                                           final int failChance, final int failRoll, final int pickRoll) {
+        if (!success && !destroy) return failed ? "failed" : "success";
 
-        return dusts.get(new Random().nextInt(dusts.size()));
+        final int clampedChance = Math.max(0, Math.min(100, failChance));
+
+        if (failed && failRoll < clampedChance) return "failed";
+
+        if (success && destroy) return (pickRoll & 1) == 0 ? "success" : "destroy";
+
+        return success ? "success" : "destroy";
     }
 }

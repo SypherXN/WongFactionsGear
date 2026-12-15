@@ -9,7 +9,7 @@ Settings:
   Player-Info-Backup-Message: false #Toggle this on and off if you wish to see when the player's data gets backed up.
   Reset-Players-Max-Health: true #This is for some servers that get a health duplication glitch from plugins like CombatTagPlus(v1.2.3 down)
   Refresh-Potion-Effects-On-World-Change: false #In the odd chance potion effects disappear on world change.
-  InvName: '&4&l&nCustom Enchanter' #The name of the /CE inventory
+  InvName: '&4&l&nEnchanter' #The name of the /CE inventory
   Enchantment-Book-Item: 'BOOK' #The item that the enchantment book is.
   Enchantment-Book-Glowing: true #Toggle on or off if the book will have an enchanted look.
   GUISize: 9 #The size of the GUI, must be a factor of 9
@@ -210,17 +210,18 @@ Settings:
       - '&b>>&7&nClick to view&b<<'
   Dust: #Settings for the Magical Dust
     MysteryDust:
-      Item: 'GUNPOWDER' #Item mystery dust is
+      Item: 'SUGAR' #Item mystery dust is
       # Item model settings
       Model:
         # minecraft, or nexo, or oraxen
         Namespace: ""
         # diamond_helmet
         Key: ""
-      Name: '&7Mystery Dust' #Name of the dust
-      Lore: #Use %percent% to set the percent
+      Name: '%tier% &7Mystery Dust' #Name of the dust, %tier% gives a tier-specific name
+      Lore: #Use %percent% and %tier% to set the percent and tier
         - '&aUp to %percent%% &7will be on a'
         - '&aMagical AngelDust &7or &eMagical Fixing &7Dust'
+        - '&7Tier: %tier%'
         - '&7&l(&6&l!&7&l) &7Right click'
       Firework:
         Toggle: true #Toggle if the firework happens on open.
@@ -229,9 +230,11 @@ Settings:
         Success: true #Toggle whether you can get success dust from Mystery Dust.
         Destroy: true #Toggle whether you can get destroy dust from Mystery Dust.
         Failed: true #Toggle whether you can get failed dust from Mystery Dust.
+      Fail-Chance: 25 #Percent chance Mystery Dust fails and becomes Failed Dust.
       PercentRange: #Range the mystery rate will be.
-        Max: 30 #Max percent
-        #Non-tinkered Mystery Dust rolls from 1. Tinkered book rewards use their own range.
+        Max: 25 #Max percent
+        Min: 5 #Minimum percent
+        #Tinkered Mystery Dust is bound to the tinkered book's tier and always rolls 5-25.
     SuccessDust:
       InGUI: false #If you can buy it in the /CE GUI
       GUIName: '&aMagical Angel Dust' #Name of the item in the GUI
@@ -240,7 +243,7 @@ Settings:
         - '&7Dust allows you to bring'
         - '&7up your &aSuccess Rate&7.'
       Slot: 25 #Slot number it is on
-      Item: 'SUGAR' #Item the dust is
+      Item: 'GLOWSTONE_DUST' #Item the dust is
       # Item model settings
       Model:
         # minecraft, or nexo, or oraxen
@@ -250,11 +253,12 @@ Settings:
       Name: '&aMagical Angel Dust' #Name of the dust
       Lore: #Lore for the dust
         - '&a+%percent%% Success Rate'
+        - '&7Tier: %tier%'
         - '&7Apply to an Enchantment Book to'
         - '&7Increase the Success Rate by &e%percent%%'
       PercentRange: #Range the success rate will be.
-        Max: 30 #Max percent
-        Min: 2 #Minimum percent
+        Max: 25 #Max percent
+        Min: 5 #Minimum percent
     DestroyDust:
       InGUI: false #If you can buy it in the /CE GUI
       GUIName: '&eMagical Fixing Dust' #Name of the item in the GUI
@@ -273,11 +277,12 @@ Settings:
       Name: '&eMagical Fixing Dust' #Name of the dust
       Lore: #Lore for the dust
         - '&c-%percent%% Destroy Rate'
+        - '&7Tier: %tier%'
         - '&7Apply to an Enchantment Book to'
         - '&7Decrease the Destroy Rate by &e%percent%%'
       PercentRange: #Range the destroy rate will be.
-        Max: 10 #Max percent
-        Min: 2 #Minimum percent
+        Max: 25 #Max percent
+        Min: 5 #Minimum percent
     FailedDust:
       Item: 'GUNPOWDER' #Item the dust is
       # Item model settings
@@ -289,8 +294,8 @@ Settings:
       Name: '&7Failed Dust' #Name of the dust
       Lore: #Lore for the dust
         - '&7This dust has failed.'
-        - '&7It is now useless unless you'
-        - '&7needed to make TNT or a throwable potion.'
+        - '&7Tier: %tier%'
+        - '&7It is now useless.'
   BlackScroll: #Settings for the black scrolls
     Item: 'INK_SAC' #The item the black scroll can be
     # Item model settings
@@ -513,7 +518,7 @@ Categories: #You can make as many different categories as you want
         Min: 1
   Unique:
     Name: '&a&l&nUnique'
-    Slot: 2
+    Slot: 3
     InGUI: true
     Lore:
       - '&eCost: &6&l5000 &6XP Points'
@@ -566,7 +571,7 @@ Categories: #You can make as many different categories as you want
         Min: 2
   Elite:
     Name: '&b&l&nElite'
-    Slot: 4
+    Slot: 5
     InGUI: true
     Lore:
       - '&eCost: &6&l25000 &6XP Points'
@@ -619,7 +624,7 @@ Categories: #You can make as many different categories as you want
         Min: 3
   Legendary:
     Name: '&6&l&nLegendary'
-    Slot: 8
+    Slot: 9
     InGUI: true
     Lore:
       - '&eCost: &6&l100000 &6XP Points'
@@ -672,7 +677,7 @@ Categories: #You can make as many different categories as you want
         Min: 1
   Ultimate: #FORK category added for the CosmicPvP port (Heavy, Tank, Marksman)
     Name: '&e&l&nUltimate'
-    Slot: 6
+    Slot: 7
     InGUI: true
     Lore:
       - '&eCost: &6&l70000 &6XP Points'

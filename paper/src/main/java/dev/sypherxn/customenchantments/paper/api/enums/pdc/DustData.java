@@ -12,17 +12,25 @@ public class DustData {
      * roll they were created with.
      */
     private final boolean rollFromZero;
+    private final String tier;
+    private final Integer rollMinimum;
 
     public DustData(String dustConfigName, int min, int max, int chance) {
         this(dustConfigName, min, max, chance, false);
     }
 
     public DustData(String dustConfigName, int min, int max, int chance, boolean rollFromZero) {
+        this(dustConfigName, min, max, chance, rollFromZero, null, null);
+    }
+
+    public DustData(String dustConfigName, int min, int max, int chance, boolean rollFromZero, String tier, Integer rollMinimum) {
         this.name = dustConfigName;
         this.min = min;
         this.max = max;
         this.chance = chance;
         this.rollFromZero = rollFromZero;
+        this.tier = tier;
+        this.rollMinimum = rollMinimum;
     }
 
     /**
@@ -30,7 +38,14 @@ public class DustData {
      * serialized dust, so it defaults to the legacy 1.
      */
     public int getRollMinimum() {
+        if (this.rollMinimum != null) return this.rollMinimum;
+
         return this.rollFromZero ? 0 : 1;
+    }
+
+    /** Canonical book tier this dust is bound to, or null when unrestricted. */
+    public String getTier() {
+        return this.tier;
     }
 
     public int getMax() {

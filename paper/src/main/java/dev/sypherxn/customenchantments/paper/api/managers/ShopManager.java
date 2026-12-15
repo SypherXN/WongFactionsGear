@@ -42,7 +42,7 @@ public class ShopManager {
         this.customizerItems.clear();
         this.shopItems.clear();
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
-        this.inventoryName = ColorUtils.color(config.getString("Settings.InvName", "&4&l&nCustom Enchanter"));
+        this.inventoryName = ColorUtils.color(config.getString("Settings.InvName", "&4&l&nEnchanter"));
         this.inventorySize = config.getInt("Settings.GUISize", 54);
         this.enchantmentTableShop = config.getBoolean("Settings.EnchantmentOptions.Right-Click-Enchantment-Table", false);
 

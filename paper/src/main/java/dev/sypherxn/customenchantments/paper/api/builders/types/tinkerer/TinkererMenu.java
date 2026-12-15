@@ -153,7 +153,12 @@ public class TinkererMenu extends InventoryBuilder {
                 } else { // Clicking in their inventory.
                     if (!hasRoomFor(player, current, topInventory)) return;
 
-                    final ItemStack dust = Dust.MYSTERY_DUST.getDust(TinkererManager.getMaxDustLevelFromBook(book, this.configuration), 1, true);
+                    final ItemStack dust = Dust.MYSTERY_DUST.getDust(
+                            TinkererManager.MAX_TIERED_DUST_PERCENT,
+                            1,
+                            true,
+                            TinkererManager.getBookTier(book),
+                            TinkererManager.MIN_TIERED_DUST_PERCENT);
 
                     // Only take the book once its reward exists, so a bad value cannot eat it.
                     event.setCurrentItem(null);

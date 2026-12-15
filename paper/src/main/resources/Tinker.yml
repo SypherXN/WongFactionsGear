@@ -24,15 +24,8 @@ Settings:
     Lore: #Lore of the Bottle
       - '&a&lRecycled &6%total%XP'
       - '&7&l(&6&l!&7&l) &7Throw to get XP.'
-  # Mystery Dust from a tinkered book is capped per rarity. Every entry here is
-  # an explicit override and wins over the XP-point shop price; use any whole
-  # number from 0 to 50. Remove an entry (or the whole section) to let that
-  # rarity scale by price instead: round(50 * tier price / highest XP_Total
-  # tier price). Malformed, fractional or out-of-range entries are ignored and
-  # also scale by price. Only XP_Total shop prices set the scale; XP levels and
-  # Vault money never do. If a rarity has no positive XP_Total price either,
-  # the Tinker.Custom-Enchantments.<name>.Book value is used, clamped to 50.
-  # The shipped defaults match the shipped 400/800/2500/5000/25000 prices.
+  # Legacy potency caps. Tinkered Mystery Dust no longer uses these: it is bound
+  # to the tinkered book's tier and always rolls between 5 and 25 percent.
   Tier-Potency-Cap:
     Simple: 1
     Unique: 2

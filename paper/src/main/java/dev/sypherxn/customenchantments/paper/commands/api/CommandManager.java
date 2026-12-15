@@ -10,6 +10,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.Scrolls;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.Category;
 import dev.sypherxn.customenchantments.paper.api.objects.enchants.EnchantmentType;
+import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.commands.api.relations.ArgumentRelations;
 import dev.sypherxn.customenchantments.paper.commands.types.KitCommand;
 import dev.sypherxn.customenchantments.paper.commands.types.admin.EnchantCommand;
@@ -128,6 +129,13 @@ public class CommandManager {
             for (final Dust dust: Dust.values()) {
                 completions.addAll(dust.getKnownNames());
             }
+
+            return completions;
+        });
+
+        commandManager.registerSuggestion(SuggestionKey.of("tiers"), (_) -> {
+            final List<String> completions = new ArrayList<>(TuningConfig.RARITIES);
+            completions.add("any");
 
             return completions;
         });

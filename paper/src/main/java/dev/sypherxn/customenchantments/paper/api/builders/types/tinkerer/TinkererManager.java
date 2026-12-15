@@ -195,6 +195,77 @@ public class TinkererManager {
 
     }
 
+    /** Tier-bound dust always rolls inside this fixed potency range. */
+    public static final int MIN_TIERED_DUST_PERCENT = 5;
+    public static final int MAX_TIERED_DUST_PERCENT = 25;
+
+    public static String normalizeDustTier(final String raw) {
+        if (raw == null) return null;
+
+        final String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+
+        for (final String rarity : TuningConfig.RARITIES) {
+            if (rarity.equalsIgnoreCase(trimmed)) return rarity;
+        }
+
+        return null;
+    }
+
+    public static String getBookTier(final CEBook book) {
+        return book == null ? null : getBookTier(book.getEnchantment());
+    }
+
+    public static String getBookTier(final CEnchantment enchantment) {
+        if (enchantment == null) return null;
+
+        final List<String> identities = new ArrayList<>();
+        for (final Category category : enchantment.getCategories()) identities.add(category.getIdentity());
+
+        final String rarity = resolvedRarity(identities);
+
+        return rarity != null && TuningConfig.RARITIES.contains(rarity) ? rarity : null;
+    }
+
+    public static boolean dustAllowsTier(final String requiredTier, final String bookTier) {
+        final String required = normalizeDustTier(requiredTier);
+
+        if (required == null) return true;
+
+        return required.equals(normalizeDustTier(bookTier));
+    }
+
+    /**
+     * The tier label shown on dust lore, coloured from the matching category's
+     * GUI name just like enchantment names.
+     */
+    public static String colorDustTier(final String rawTier) {
+        return colorDustTier(rawTier, starter().getEnchantmentBookSettings().getCategories());
+    }
+
+    static String colorDustTier(final String rawTier, final List<Category> categories) {
+        final String tier = normalizeDustTier(rawTier);
+
+        if (tier == null) return rawTier == null || rawTier.isBlank() ? "&7Any" : "&f" + rawTier;
+
+        if (categories != null) {
+            for (final Category category : categories) {
+                if (!tier.equalsIgnoreCase(category.getIdentity())) continue;
+
+                final String colour = category.getColour();
+                if (colour != null) return colour + tier;
+            }
+        }
+
+        return "&f" + tier;
+    }
+
+    public static int clampTieredDustPercent(final int requested) {
+        if (requested <= 0) return MAX_TIERED_DUST_PERCENT;
+
+        return Math.max(MIN_TIERED_DUST_PERCENT, Math.min(MAX_TIERED_DUST_PERCENT, requested));
+    }
+
     /**
      * Path of the optional rarity-to-potency-cap overrides in Tinker.yml. Each
      * key is a canonical rarity identity and each value the highest percent the

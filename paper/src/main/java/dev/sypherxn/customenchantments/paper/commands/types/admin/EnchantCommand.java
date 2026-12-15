@@ -292,9 +292,9 @@ public class EnchantCommand extends dev.sypherxn.customenchantments.paper.comman
 
     @Command(value = "dust")
     @Permission(value = "customenchantments.dust", def = PermissionDefault.OP)
-    @Syntax("/customenchantments dust <destroy,failed,mystery,success> <amount> [player]")
-    public void dust(final CommandSender sender, @Suggestion("dust") final String name, @Suggestion("numbers") final int amount, final Player player, @Suggestion("numbers") final int percent) {
-        this.dustCommand.execute(sender, name, amount, player, percent);
+    @Syntax("/customenchantments dust <destroy,failed,mystery,success> <amount> [player] [percent] [tier]")
+    public void dust(final CommandSender sender, @Suggestion("dust") final String name, @Suggestion("numbers") final int amount, final Player player, @Suggestion("numbers") final int percent, @dev.triumphteam.cmd.core.annotations.Optional @Suggestion("tiers") final String tier) {
+        this.dustCommand.execute(sender, name, amount, player, percent, tier);
     }
 
     @Command(value = "scroll")

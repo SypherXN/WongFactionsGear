@@ -6,6 +6,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DustData;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
+import dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer.TinkererManager;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -88,7 +89,14 @@ public enum Dust {
     }
     
     public ItemStack getDust(int amount) {
-        return getDust(this.methods.percentPick(this.max, this.min), amount);
+        return getDust(rollPercent(this.min, this.max), amount);
+    }
+
+    private int rollPercent(final int min, final int max) {
+        final int low = Math.min(min, max);
+        final int high = Math.max(min, max);
+
+        return this.methods.percentPick(high + 1, low);
     }
 
     public ItemStack getDust(final int percent, final int amount) {
@@ -102,11 +110,21 @@ public enum Dust {
      *                     includes 0; false keeps the legacy 1..percent roll.
      */
     public ItemStack getDust(final int percent, final int amount, final boolean rollFromZero) {
-        final ItemStack item = itemBuilderDust.get(this).addLorePlaceholder("%Percent%", String.valueOf(percent)).setAmount(amount).build();
+        return getDust(percent, amount, rollFromZero, null, null);
+    }
+
+    public ItemStack getDust(final int percent, final int amount, final boolean rollFromZero, final String tier, final Integer rollMinimum) {
+        final String tierLabel = TinkererManager.colorDustTier(tier);
+        final ItemStack item = new ItemBuilder(itemBuilderDust.get(this))
+                .addNamePlaceholder("%tier%", tierLabel)
+                .addLorePlaceholder("%Percent%", String.valueOf(percent))
+                .addLorePlaceholder("%tier%", tierLabel)
+                .setAmount(amount)
+                .build();
 
         if (Objects.equals(getName(), FAILED_DUST.getName())) return item;
 
-        item.editPersistentDataContainer(container -> container.set(DataKeys.dust.getNamespacedKey(), PersistentDataType.STRING, Methods.getGson().toJson(new DustData(getConfigName(), this.min, this.max, percent, rollFromZero))));
+        item.editPersistentDataContainer(container -> container.set(DataKeys.dust.getNamespacedKey(), PersistentDataType.STRING, Methods.getGson().toJson(new DustData(getConfigName(), this.min, this.max, percent, rollFromZero, tier, rollMinimum))));
 
         return item;
     }
