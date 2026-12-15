@@ -44,8 +44,11 @@ public enum Dust {
         
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
         
-        this.max = config.getInt("Settings.Dust." + configName + ".PercentRange.Max", 100);
-        this.min = config.getInt("Settings.Dust." + configName + ".PercentRange.Min", max);
+        final int configuredMax = config.getInt("Settings.Dust." + configName + ".PercentRange.Max", TinkererManager.MAX_TIERED_DUST_PERCENT);
+        final int configuredMin = config.getInt("Settings.Dust." + configName + ".PercentRange.Min", configuredMax);
+
+        this.max = TinkererManager.clampDustRangeMax(configuredMin, configuredMax);
+        this.min = TinkererManager.clampDustRangeMin(configuredMin, configuredMax);
     }
     
     public static void loadDust() {
@@ -114,17 +117,19 @@ public enum Dust {
     }
 
     public ItemStack getDust(final int percent, final int amount, final boolean rollFromZero, final String tier, final Integer rollMinimum) {
+        final TinkererManager.DustIssuance issuance = TinkererManager.issueDust(
+                getConfigName(), this.min, this.max, percent, rollFromZero, tier, rollMinimum);
         final String tierLabel = TinkererManager.colorDustTier(tier);
         final ItemStack item = new ItemBuilder(itemBuilderDust.get(this))
                 .addNamePlaceholder("%tier%", tierLabel)
-                .addLorePlaceholder("%Percent%", String.valueOf(percent))
+                .addLorePlaceholder("%Percent%", issuance.lorePercent())
                 .addLorePlaceholder("%tier%", tierLabel)
                 .setAmount(amount)
                 .build();
 
         if (Objects.equals(getName(), FAILED_DUST.getName())) return item;
 
-        item.editPersistentDataContainer(container -> container.set(DataKeys.dust.getNamespacedKey(), PersistentDataType.STRING, Methods.getGson().toJson(new DustData(getConfigName(), this.min, this.max, percent, rollFromZero, tier, rollMinimum))));
+        item.editPersistentDataContainer(container -> container.set(DataKeys.dust.getNamespacedKey(), PersistentDataType.STRING, Methods.getGson().toJson(issuance.data())));
 
         return item;
     }

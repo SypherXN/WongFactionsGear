@@ -232,9 +232,9 @@ Settings:
         Failed: true #Toggle whether you can get failed dust from Mystery Dust.
       Fail-Chance: 25 #Percent chance Mystery Dust fails and becomes Failed Dust.
       PercentRange: #Range the mystery rate will be.
-        Max: 25 #Max percent
-        Min: 5 #Minimum percent
-        #Tinkered Mystery Dust is bound to the tinkered book's tier and always rolls 5-25.
+        Max: 10 #Max percent
+        Min: 1 #Minimum percent
+        #Tinkered Mystery Dust is bound to the tinkered book's tier and always rolls 1-10.
     SuccessDust:
       InGUI: false #If you can buy it in the /CE GUI
       GUIName: '&aMagical Angel Dust' #Name of the item in the GUI
@@ -257,8 +257,8 @@ Settings:
         - '&7Apply to an Enchantment Book to'
         - '&7Increase the Success Rate by &e%percent%%'
       PercentRange: #Range the success rate will be.
-        Max: 25 #Max percent
-        Min: 5 #Minimum percent
+        Max: 10 #Max percent
+        Min: 1 #Minimum percent
     DestroyDust:
       InGUI: false #If you can buy it in the /CE GUI
       GUIName: '&eMagical Fixing Dust' #Name of the item in the GUI
@@ -281,8 +281,8 @@ Settings:
         - '&7Apply to an Enchantment Book to'
         - '&7Decrease the Destroy Rate by &e%percent%%'
       PercentRange: #Range the destroy rate will be.
-        Max: 25 #Max percent
-        Min: 5 #Minimum percent
+        Max: 10 #Max percent
+        Min: 1 #Minimum percent
     FailedDust:
       Item: 'GUNPOWDER' #Item the dust is
       # Item model settings

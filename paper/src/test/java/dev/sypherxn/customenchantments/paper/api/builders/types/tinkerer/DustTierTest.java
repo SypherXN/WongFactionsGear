@@ -34,13 +34,66 @@ class DustTierTest {
     }
 
     @Test
-    void tieredDustPercentStaysInsideFiveToTwentyFive() {
-        assertEquals(5, TinkererManager.MIN_TIERED_DUST_PERCENT);
-        assertEquals(25, TinkererManager.MAX_TIERED_DUST_PERCENT);
-        assertEquals(25, TinkererManager.clampTieredDustPercent(0));
-        assertEquals(5, TinkererManager.clampTieredDustPercent(1));
-        assertEquals(15, TinkererManager.clampTieredDustPercent(15));
-        assertEquals(25, TinkererManager.clampTieredDustPercent(80));
+    void tieredDustPercentStaysInsideOneToTen() {
+        assertEquals(1, TinkererManager.MIN_TIERED_DUST_PERCENT);
+        assertEquals(10, TinkererManager.MAX_TIERED_DUST_PERCENT);
+        assertEquals(10, TinkererManager.clampTieredDustPercent(0));
+        assertEquals(10, TinkererManager.clampTieredDustPercent(-5));
+        assertEquals(1, TinkererManager.clampTieredDustPercent(1));
+        assertEquals(7, TinkererManager.clampTieredDustPercent(7));
+        assertEquals(10, TinkererManager.clampTieredDustPercent(10));
+        assertEquals(10, TinkererManager.clampTieredDustPercent(80));
+    }
+
+    @Test
+    void dustPotencyAndConfiguredRangesStayInsideOneToTen() {
+        assertEquals(1, TinkererManager.clampDustPotency(Integer.MIN_VALUE));
+        assertEquals(1, TinkererManager.clampDustPotency(0));
+        assertEquals(1, TinkererManager.clampDustPotency(1));
+        assertEquals(10, TinkererManager.clampDustPotency(10));
+        assertEquals(10, TinkererManager.clampDustPotency(25));
+        assertEquals(10, TinkererManager.clampDustPotency(Integer.MAX_VALUE));
+
+        assertEquals(5, TinkererManager.clampDustRangeMin(5, 25), "existing 5..25 config stays in range");
+        assertEquals(10, TinkererManager.clampDustRangeMax(5, 25), "existing 5..25 config stays in range");
+        assertEquals(3, TinkererManager.clampDustRangeMin(3, 7), "a narrower valid range is honoured");
+        assertEquals(7, TinkererManager.clampDustRangeMax(3, 7), "a narrower valid range is honoured");
+        assertEquals(2, TinkererManager.clampDustRangeMin(7, 2), "inverted bounds are ordered");
+        assertEquals(7, TinkererManager.clampDustRangeMax(7, 2), "inverted bounds are ordered");
+    }
+
+    @Test
+    void issuedDustLoreAndStoredPotencyUseClampedValue() {
+        final TinkererManager.DustIssuance issued = TinkererManager.issueDust(
+                "Success-Dust", 1, 10, 25, false, null, null);
+
+        assertEquals("10", issued.lorePercent());
+        assertEquals(10, issued.data().getChance());
+
+        final TinkererManager.DustIssuance low = TinkererManager.issueDust(
+                "Mystery-Dust", 3, 7, 0, true, "Legendary", 1);
+
+        assertEquals("1", low.lorePercent());
+        assertEquals(1, low.data().getChance());
+        assertEquals(3, low.data().getMin(), "narrower configured range is kept");
+        assertEquals(7, low.data().getMax(), "narrower configured range is kept");
+        assertEquals("Legendary", low.data().getTier());
+    }
+
+    @Test
+    void legacyTieredMysterySuppliesFiveToTenBeforeRolling() {
+        final TinkererManager.DustRollBounds legacy = TinkererManager.dustRollBounds(25, 5);
+
+        assertEquals(5, legacy.min());
+        assertEquals(10, legacy.max());
+
+        final TinkererManager.DustRollBounds untiered = TinkererManager.dustRollBounds(25, 1);
+        assertEquals(1, untiered.min());
+        assertEquals(10, untiered.max());
+
+        final TinkererManager.DustRollBounds inverted = TinkererManager.dustRollBounds(3, 9);
+        assertEquals(3, inverted.min(), "min never exceeds max");
+        assertEquals(3, inverted.max());
     }
 
     @Test
@@ -125,13 +178,13 @@ class DustTierTest {
     }
 
     @Test
-    void bundledDustRangesAreFiveToTwentyFive() {
+    void bundledDustRangesAreOneToTen() {
         final YamlConfiguration config = YamlConfiguration.loadConfiguration(Path.of("src/main/resources/config.yml").toFile());
 
         for (final String dust : new String[]{"MysteryDust", "SuccessDust", "DestroyDust"}) {
             final String path = "Settings.Dust." + dust + ".PercentRange.";
-            assertEquals(5, config.getInt(path + "Min"), dust + " min");
-            assertEquals(25, config.getInt(path + "Max"), dust + " max");
+            assertEquals(1, config.getInt(path + "Min"), dust + " min");
+            assertEquals(10, config.getInt(path + "Max"), dust + " max");
         }
     }
 }

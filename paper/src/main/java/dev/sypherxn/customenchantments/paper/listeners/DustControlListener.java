@@ -227,10 +227,11 @@ public class DustControlListener implements Listener {
                 inventory.setItemInOffHand(this.methods.removeItem(item));
             }
 
-            // Tier-bound dust keeps its tier and rolls inside 5..25; admin and
-            // older dust keep the legacy roll through getRollMinimum().
+            // Bound persisted bounds before rolling so old dust (5..25) cannot
+            // produce out-of-range items or skew toward an endpoint.
             final String tier = data.getTier();
-            final int rolled = this.methods.percentPick(data.getChance() + 1, data.getRollMinimum());
+            final TinkererManager.DustRollBounds bounds = TinkererManager.dustRollBounds(data.getChance(), data.getRollMinimum());
+            final int rolled = this.methods.percentPick(bounds.max() + 1, bounds.min());
             final Integer rollMinimum = tier == null ? null : TinkererManager.MIN_TIERED_DUST_PERCENT;
             ItemStack item2 = pickDust().getDust(rolled, 1, false, tier, rollMinimum);
 

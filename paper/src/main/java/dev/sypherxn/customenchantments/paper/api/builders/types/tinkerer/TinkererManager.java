@@ -7,6 +7,7 @@ import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.economy.CurrencyAPI;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
+import dev.sypherxn.customenchantments.paper.api.enums.pdc.DustData;
 import dev.sypherxn.customenchantments.paper.api.objects.CEBook;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.Category;
@@ -195,9 +196,9 @@ public class TinkererManager {
 
     }
 
-    /** Tier-bound dust always rolls inside this fixed potency range. */
-    public static final int MIN_TIERED_DUST_PERCENT = 5;
-    public static final int MAX_TIERED_DUST_PERCENT = 25;
+    /** Every new potency-bearing dust item stays inside this fixed range. */
+    public static final int MIN_TIERED_DUST_PERCENT = 1;
+    public static final int MAX_TIERED_DUST_PERCENT = 10;
 
     public static String normalizeDustTier(final String raw) {
         if (raw == null) return null;
@@ -260,10 +261,50 @@ public class TinkererManager {
         return "&f" + tier;
     }
 
+    /** Clamps any potency written to a new dust item into 1..10 inclusive. */
+    public static int clampDustPotency(final int requested) {
+        return Math.max(MIN_TIERED_DUST_PERCENT, Math.min(MAX_TIERED_DUST_PERCENT, requested));
+    }
+
+    /**
+     * Fits a configured PercentRange into 1..10. A narrower valid range is kept,
+     * inverted bounds are ordered, and out-of-range endpoints are clamped.
+     */
+    public static int clampDustRangeMin(final int configuredMin, final int configuredMax) {
+        return clampDustPotency(Math.min(configuredMin, configuredMax));
+    }
+
+    public static int clampDustRangeMax(final int configuredMin, final int configuredMax) {
+        return clampDustPotency(Math.max(configuredMin, configuredMax));
+    }
+
     public static int clampTieredDustPercent(final int requested) {
         if (requested <= 0) return MAX_TIERED_DUST_PERCENT;
 
-        return Math.max(MIN_TIERED_DUST_PERCENT, Math.min(MAX_TIERED_DUST_PERCENT, requested));
+        return clampDustPotency(requested);
+    }
+
+    /** Persisted data and lore placeholder produced together from one potency. */
+    public record DustIssuance(String lorePercent, DustData data) {
+    }
+
+    public static DustIssuance issueDust(final String configName, final int min, final int max, final int requestedPercent,
+                                         final boolean rollFromZero, final String tier, final Integer rollMinimum) {
+        final int potency = clampDustPotency(requestedPercent);
+
+        return new DustIssuance(String.valueOf(potency),
+                new DustData(configName, min, max, potency, rollFromZero, tier, rollMinimum));
+    }
+
+    /** Inclusive bounds a Mystery Dust opening roll uses before picking a number. */
+    public record DustRollBounds(int min, int max) {
+    }
+
+    public static DustRollBounds dustRollBounds(final int persistedChance, final int persistedRollMinimum) {
+        final int max = clampDustPotency(persistedChance);
+        final int min = Math.min(max, clampDustPotency(persistedRollMinimum));
+
+        return new DustRollBounds(min, max);
     }
 
     /**

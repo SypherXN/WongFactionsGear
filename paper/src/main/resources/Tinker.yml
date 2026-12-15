@@ -25,7 +25,7 @@ Settings:
       - '&a&lRecycled &6%total%XP'
       - '&7&l(&6&l!&7&l) &7Throw to get XP.'
   # Legacy potency caps. Tinkered Mystery Dust no longer uses these: it is bound
-  # to the tinkered book's tier and always rolls between 5 and 25 percent.
+  # to the tinkered book's tier and always rolls between 1 and 10 percent.
   Tier-Potency-Cap:
     Simple: 1
     Unique: 2
