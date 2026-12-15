@@ -11,7 +11,7 @@ import org.bukkit.inventory.PlayerInventory;
 import java.util.HashMap;
 import java.util.Map;
 
-public class BottleCommand extends EnchantCommand {
+public class BottleCommand extends dev.sypherxn.customenchantments.paper.commands.EnchantCommand {
 
     public void execute(final CommandSender sender, final Player player, final int xp, final int amount) {
         final ItemStack itemStack = TinkererManager.getXPBottle(String.valueOf(xp), FileKeys.TINKER.getConfiguration());

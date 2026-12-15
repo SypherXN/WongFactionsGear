@@ -260,6 +260,24 @@ class CommandRegistrationTest {
         }
     }
 
+    @Test
+    void commandHandlersDoNotExtendAdminRoot() throws Exception {
+        final Class<?> admin = EnchantCommand.class;
+        final Class<?> root = Class.forName("dev.sypherxn.customenchantments.paper.commands.EnchantCommand", false,
+                CommandRegistrationTest.class.getClassLoader());
+
+        for (final java.lang.reflect.Field field : admin.getDeclaredFields()) {
+            assertFalse(admin.isAssignableFrom(field.getType()),
+                    admin.getSimpleName() + "." + field.getName() + " creates a constructor cycle through "
+                            + field.getType().getSimpleName());
+        }
+
+        for (final String name : DELEGATES) {
+            final Class<?> clazz = Class.forName(name, false, CommandRegistrationTest.class.getClassLoader());
+            assertEquals(root, clazz.getSuperclass(), name + " must extend the shared root EnchantCommand");
+        }
+    }
+
     private static boolean hasCommandAnnotation(final AnnotatedElement element) {
         return Arrays.stream(element.getAnnotations())
                 .anyMatch(annotation -> annotation.annotationType().getName().startsWith("dev.triumphteam.cmd."));
