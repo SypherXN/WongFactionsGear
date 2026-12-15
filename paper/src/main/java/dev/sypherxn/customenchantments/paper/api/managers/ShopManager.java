@@ -34,6 +34,10 @@ public class ShopManager {
     private final Map<ItemBuilder, Integer> customizerItems = new HashMap<>();
     private final Map<ItemBuilder, Integer> shopItems = new HashMap<>();
     
+    static boolean isValidSlot(final int slot, final int inventorySize) {
+        return slot >= 0 && slot < inventorySize;
+    }
+
     public void load() {
         this.customizerItems.clear();
         this.shopItems.clear();
@@ -53,15 +57,16 @@ public class ShopManager {
                 }
             }
 
-            if (slot > this.inventorySize || slot <= 0) continue;
-
             slot--;
+
+            if (!isValidSlot(slot, this.inventorySize)) continue;
+
             this.customizerItems.put(ItemBuilder.convertString(customItemString), slot);
         }
 
         for (Category category : this.enchantmentBookSettings.getCategories()) {
             if (category.isInGUI()) {
-                if (category.getSlot() > this.inventorySize) continue;
+                if (!isValidSlot(category.getSlot(), this.inventorySize)) continue;
 
                 this.shopItems.put(category.getDisplayItem(), category.getSlot());
             }
@@ -69,7 +74,7 @@ public class ShopManager {
             LostBook lostBook = category.getLostBook();
 
             if (lostBook.isInGUI()) {
-                if (lostBook.getSlot() > this.inventorySize) continue;
+                if (!isValidSlot(lostBook.getSlot(), this.inventorySize)) continue;
 
                 this.shopItems.put(lostBook.getDisplayItem(), lostBook.getSlot());
             }
@@ -77,7 +82,7 @@ public class ShopManager {
 
         for (ShopOption option : ShopOption.values()) {
             if (option.isInGUI()) {
-                if (option.getSlot() > this.inventorySize) continue;
+                if (!isValidSlot(option.getSlot(), this.inventorySize)) continue;
 
                 this.shopItems.put(option.getItemBuilder(), option.getSlot());
             }

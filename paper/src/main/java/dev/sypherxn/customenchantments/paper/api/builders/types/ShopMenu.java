@@ -34,11 +34,17 @@ public class ShopMenu extends InventoryBuilder {
         }
 
         for (Map.Entry<ItemBuilder, Integer> itemBuilders : this.shopManager.getCustomizerItems().entrySet()) {
+            final int slot = itemBuilders.getValue();
+            if (slot < 0 || slot >= getInventory().getSize()) continue;
             itemBuilders.getKey().setNamePlaceholders(placeholders).setLorePlaceholders(placeholders);
-            getInventory().setItem(itemBuilders.getValue(), itemBuilders.getKey().build());
+            getInventory().setItem(slot, itemBuilders.getKey().build());
         }
 
-        this.shopManager.getShopItems().keySet().forEach(itemBuilder -> getInventory().setItem(this.shopManager.getShopItems().get(itemBuilder), itemBuilder.build()));
+        for (Map.Entry<ItemBuilder, Integer> itemBuilders : this.shopManager.getShopItems().entrySet()) {
+            final int slot = itemBuilders.getValue();
+            if (slot < 0 || slot >= getInventory().getSize()) continue;
+            getInventory().setItem(slot, itemBuilders.getKey().build());
+        }
 
         return this;
     }

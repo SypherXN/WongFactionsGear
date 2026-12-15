@@ -191,7 +191,7 @@ Settings:
       # diamond_helmet
       Key: ""
     Glowing: false #If it has a glowing effect.
-    Name: '&7&lThe &b&lCustom &9&lTinkerer' #Name of the Item
+    Name: '&7&lThe &9&lTinkerer' #Name of the Item
     Lore: #Lore of the item
       - '&b>>&7&nClick to open&b<<'
   Info: #Settings for Info item in the GUI
@@ -460,7 +460,7 @@ Settings:
 Categories: #You can make as many different categories as you want
   Simple: #Name of the category
     Name: '&f&l&nCommon' #Name in the GUI
-    Slot: 0
+    Slot: 1
     InGUI: true #Toggle if it's in the GUI or not.
     Lore: #The lore of the Item
       - '&eCost: &6&l1500 &6XP Points'

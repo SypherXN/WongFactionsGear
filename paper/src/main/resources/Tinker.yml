@@ -1,6 +1,6 @@
 Settings:
   Tinker-Version: 1.1
-  GUIName: '&7&lThe &4&lCustom &c&lTinkerer' #Name of the Tinker GUI
+  GUIName: '&7&lThe &c&lTinkerer' #Name of the Tinker GUI
   Currency: XP_Total #The currency you wish to use.
   TradeButton: '&eClick to accept the trade' #The Red Buttons in the Tinkerer
   TradeButton-Type: "RED_STAINED_GLASS_PANE"

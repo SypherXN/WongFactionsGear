@@ -89,7 +89,7 @@ public class MenuManager {
     }
 
     public static void openTinkererMenu(Player player) {
-        player.openInventory(new TinkererMenu(player, 54, FileKeys.TINKER.getConfiguration().getString("Settings.GUIName", "&7&lThe &4&lCustom &c&lTinkerer")).build().getInventory());
+        player.openInventory(new TinkererMenu(player, 54, FileKeys.TINKER.getConfiguration().getString("Settings.GUIName", "&7&lThe &c&lTinkerer")).build().getInventory());
     }
 
     public static int getInventorySize(FileConfiguration configuration) {
