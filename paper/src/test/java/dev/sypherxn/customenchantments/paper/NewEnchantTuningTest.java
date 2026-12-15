@@ -18,13 +18,14 @@ class NewEnchantTuningTest {
     private static final double EPS = 1.0e-9;
 
     @Test
-    void blightScalesReductionAndWindowByLevel() {
+    void blightCapsReductionAtTwentyFivePercentAndScalesWindowByLevel() {
         final ForkEnchantSettings.Blight blight = TuningConfig.fork().blight();
 
         assertEquals(0.25, blight.reduction(1), EPS);
-        assertEquals(0.50, blight.reduction(3), EPS);
+        assertEquals(0.25, blight.reduction(3), EPS);
         assertEquals(60, blight.durationTicks(1));
         assertEquals(100, blight.durationTicks(3));
+        assertEquals(0.25, new ForkEnchantSettings.Blight(25, 12.5, 3, 1).reduction(3), EPS);
     }
 
     @Test

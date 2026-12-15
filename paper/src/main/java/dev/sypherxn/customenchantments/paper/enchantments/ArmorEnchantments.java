@@ -24,6 +24,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.ChestplateDamageLogic;
 import dev.sypherxn.customenchantments.paper.api.utils.CurseSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DestructionSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
+import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
 import dev.sypherxn.customenchantments.paper.api.utils.EnderShiftSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.FeignDeathSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.ForkEnchantSettings.LastStand;
@@ -200,6 +201,7 @@ public class ArmorEnchantments implements Listener {
     // class (Arrow Deflect, Ender Walker) compare it to discard their per-player state on
     // the same lifecycle points that clear this class's state.
     private final AtomicLong reloadEpoch = new AtomicLong();
+    private final DebuffCooldown<CEnchantments> debuffCooldown = new DebuffCooldown<>();
 
     /**
      * Closes proc admission for a reload. Called by CustomManager#load before the first
@@ -208,6 +210,7 @@ public class ArmorEnchantments implements Listener {
      */
     public void beginReload() {
         this.registryUnpublished = true;
+        this.debuffCooldown.clear();
     }
 
     /**
@@ -217,8 +220,8 @@ public class ArmorEnchantments implements Listener {
      * tuning records the reload replaced.
      */
     public void endReload() {
-        this.registryUnpublished = false;
         this.reloadEpoch.incrementAndGet();
+        this.registryUnpublished = false;
     }
 
     /**
@@ -236,6 +239,14 @@ public class ArmorEnchantments implements Listener {
      */
     public long reloadEpoch() {
         return this.reloadEpoch.get();
+    }
+
+    /** Other combat listeners share this reload boundary for debuff procs. */
+    static long debuffEpoch(final CustomEnchantments plugin) {
+        final ArmorEnchantments armor = plugin.getArmorEnchantments();
+        if (armor == null) return 0L;
+        if (armor.isReloading()) return -1L;
+        return armor.reloadEpoch();
     }
 
     /**
@@ -411,6 +422,7 @@ public class ArmorEnchantments implements Listener {
 
     public void stop() {
         this.supportStopped = true;
+        this.debuffCooldown.clear();
         this.angelicRuns.forEach((id, run) -> finishSupportRun(this.angelicRuns, id, run, true));
         this.spiritsRuns.forEach((id, run) -> finishSupportRun(this.spiritsRuns, id, run, true));
         this.spiritsCooldowns.clear();
@@ -782,11 +794,13 @@ public class ArmorEnchantments implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDamage(EntityDamageByEntityEvent event) {
         if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
+        final long epoch = this.reloadEpoch.get();
         if (this.registryUnpublished) return;
 
         if (!(event.getDamager() instanceof LivingEntity damager) || !(event.getEntity() instanceof Player player)) return;
 
         if (this.support.isFriendly(damager, player)) return;
+        final UUID wearerId = player.getUniqueId();
 
         for (ItemStack armor : player.getEquipment().getArmorContents()) {
             Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(armor);
@@ -794,18 +808,28 @@ public class ArmorEnchantments implements Listener {
 
             for (ArmorEnchantment armorEnchantment : this.armorEnchantmentManager.getArmorEnchantments()) {
                 CEnchantments enchantment = armorEnchantment.getEnchantment();
+                final Integer level = enchants.get(enchantment.getEnchantment());
+                if (level == null) continue;
 
-                if (EnchantUtils.isEventActive(enchantment, player, armor, enchants)) {
+                final boolean active;
+                if (enchantment == CEnchantments.FROZEN || enchantment == CEnchantments.SMOKEBOMB) {
+                    final int ticks = armorEnchantment.getPotionEffects().stream().mapToInt(PotionEffects::duration).max().orElse(0);
+                    active = !staleProc(epoch) && this.debuffCooldown.tryProc(wearerId, enchantment, ticks,
+                            () -> EnchantUtils.isEventActive(enchantment, player, armor, enchants) && !staleProc(epoch));
+                } else {
+                    active = EnchantUtils.isEventActive(enchantment, player, armor, enchants);
+                }
 
+                if (active) {
                     if (armorEnchantment.isPotionEnchantment()) {
                         for (PotionEffects effect : armorEnchantment.getPotionEffects()) {
-                            final PotionEffect applied = new PotionEffect(effect.potionEffect(), effect.duration(), (armorEnchantment.isLevelAddedToAmplifier() ? enchants.get(enchantment.getEnchantment()) : 0) + effect.amplifier());
+                            final PotionEffect applied = new PotionEffect(effect.potionEffect(), effect.duration(), (armorEnchantment.isLevelAddedToAmplifier() ? level : 0) + effect.amplifier());
 
                             // The attacker can be owned by another region; the effect is applied there.
                             runOnOwner(damager, () -> damager.addPotionEffect(applied));
                         }
                     } else {
-                        HitAccumulator.multiply(event, (armorEnchantment.isLevelAddedToAmplifier() ? enchants.get(enchantment.getEnchantment()) : 0) + armorEnchantment.getDamageAmplifier());
+                        HitAccumulator.multiply(event, (armorEnchantment.isLevelAddedToAmplifier() ? level : 0) + armorEnchantment.getDamageAmplifier());
                     }
                 }
             }
@@ -1804,7 +1828,8 @@ public class ArmorEnchantments implements Listener {
      * Called from the same four lifecycle points everywhere - quit, death, world change and
      * reload - so no state can outlive the fight it belongs to.
      */
-    private void clearCombatState(final UUID id) {
+    private void clearCombatState(final UUID id, final boolean clearDebuffs) {
+        if (clearDebuffs) this.debuffCooldown.clear(id);
         this.aegisHits.remove(id);
         this.creeperHeals.remove(id);
         this.ragdollCooldowns.remove(id);
@@ -1821,6 +1846,10 @@ public class ArmorEnchantments implements Listener {
         this.pendingBulwarkIds.remove(id);
         this.rocketCooldowns.remove(id);
         this.fallImmunityUntil.remove(id);
+    }
+
+    private void clearCombatState(final UUID id) {
+        clearCombatState(id, true);
     }
 
     /**
@@ -2299,8 +2328,9 @@ public class ArmorEnchantments implements Listener {
         final UUID id = player.getUniqueId();
 
         // A reload replaces the tuning every queued or cached defensive decision was made
-        // with, so the per-player combat state is dropped with it.
-        clearCombatState(id);
+        // with, so the per-player combat state is dropped with it. Debuffs already reset in
+        // beginReload; a fresh proc after publication must not be cleared by this queued task.
+        clearCombatState(id, false);
 
         // Retire only the runs whose settings snapshot is no longer the current record.
         final FeignRun feign = this.feignRuns.get(id);

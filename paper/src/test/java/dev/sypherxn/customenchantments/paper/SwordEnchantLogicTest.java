@@ -3,6 +3,7 @@ package dev.sypherxn.customenchantments.paper;
 import dev.sypherxn.customenchantments.paper.api.utils.DisintegrateSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DoubleStrikeSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.GreatswordSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.IceAspectSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.InversionSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,47 @@ class SwordEnchantLogicTest {
         assertEquals(1, warnings.size());
 
         assertThrows(IllegalArgumentException.class, () -> new DoubleStrikeSettings(Double.NaN));
+    }
+
+    // ---- Ice Aspect: 2 / +3 (3/6/9 effective), 2x duration (6.0 s) per attacker ----
+
+    @Test
+    void iceAspectUsesLowChanceAndDoubleDurationCooldownPerAttacker() throws IOException {
+        final String source = read(ENUM_SOURCE);
+        final String yaml = read(ENCHANTMENTS_YML);
+        final IceAspectSettings settings = IceAspectSettings.DEFAULTS;
+        final ConcurrentHashMap<UUID, Long> cooldowns = new ConcurrentHashMap<>();
+        final UUID first = UUID.randomUUID();
+        final UUID second = UUID.randomUUID();
+
+        assertTrue(source.contains("ICE_ASPECT(\"Ice Aspect\", \"Sword\", 2, 3),"));
+        assertChance(yaml, "Ice Aspect", 2, 3);
+        assertEquals(8, 2 + 3 * (3 - 1), "declared 8% at III; the roll's inclusive threshold makes it 3/6/9%");
+        assertEquals(6_000L, settings.cooldownMillis(), "cooldown is 2x the 3 second duration");
+        assertFalse(settings.onCooldown(cooldowns, first, 0L));
+
+        assertTrue(settings.claim(cooldowns, first, 0L));
+        assertTrue(settings.onCooldown(cooldowns, first, 5_999L));
+        assertFalse(settings.onCooldown(cooldowns, first, 6_000L), "exactly six seconds later it is ready");
+        assertTrue(settings.claim(cooldowns, first, 6_000L));
+        assertTrue(settings.claim(cooldowns, second, 500L), "another attacker has its own cooldown");
+
+        cooldowns.remove(first);
+
+        assertFalse(settings.onCooldown(cooldowns, first, 6_001L), "quit clears the cooldown");
+    }
+
+    @Test
+    void iceAspectValidationFallsBackOnBadValues() {
+        final List<String> warnings = new ArrayList<>();
+
+        assertEquals(IceAspectSettings.DEFAULTS, IceAspectSettings.validated(6.0, warnings::add));
+        assertTrue(warnings.isEmpty());
+
+        assertEquals(IceAspectSettings.DEFAULTS, IceAspectSettings.validated(-1.0, warnings::add));
+        assertEquals(1, warnings.size());
+
+        assertThrows(IllegalArgumentException.class, () -> new IceAspectSettings(Double.NaN));
     }
 
     // ---- Inversion: 4 / +2, heal 1/2/2/3, 2.0 s per wearer ----
@@ -277,6 +319,7 @@ class SwordEnchantLogicTest {
         final String yaml = read(ENCHANTMENTS_YML);
 
         assertEquals("1.0", value(yaml, "DoubleStrike", "Cooldown-Seconds"));
+        assertEquals("6.0", value(yaml, "IceAspect", "Cooldown-Seconds"));
         assertEquals("2.0", value(yaml, "Inversion", "Cooldown-Seconds"));
         assertEquals("[1.0, 2.0, 2.0, 3.0]", value(yaml, "Inversion", "Heal"));
         assertEquals("4.0", value(yaml, "Disintegrate", "Damage-Per-Point"));
@@ -287,6 +330,8 @@ class SwordEnchantLogicTest {
 
         assertEquals(DoubleStrikeSettings.DEFAULTS.cooldownSeconds(),
                 Double.parseDouble(value(yaml, "DoubleStrike", "Cooldown-Seconds")), EPS);
+        assertEquals(IceAspectSettings.DEFAULTS.cooldownSeconds(),
+                Double.parseDouble(value(yaml, "IceAspect", "Cooldown-Seconds")), EPS);
         assertEquals(InversionSettings.DEFAULTS.cooldownSeconds(),
                 Double.parseDouble(value(yaml, "Inversion", "Cooldown-Seconds")), EPS);
         assertEquals(DisintegrateSettings.DEFAULTS.damagePerPoint(),
@@ -305,6 +350,7 @@ class SwordEnchantLogicTest {
 
         for (final String key : List.of(
                 "CosmicEnchants.DoubleStrike.Cooldown-Seconds",
+                "CosmicEnchants.IceAspect.Cooldown-Seconds",
                 "CosmicEnchants.Inversion.Cooldown-Seconds", "CosmicEnchants.Inversion.Heal",
                 "CosmicEnchants.Disintegrate.Damage-Per-Point", "CosmicEnchants.Disintegrate.Cap-Per-Piece",
                 "CosmicEnchants.Disintegrate.Multiplier-Per-Tier", "CosmicEnchants.Disintegrate.Duration-Seconds",
@@ -314,7 +360,7 @@ class SwordEnchantLogicTest {
                     "TuningConfig must read " + key);
         }
 
-        for (final String settings : List.of("DoubleStrikeSettings", "InversionSettings", "DisintegrateSettings", "GreatswordSettings")) {
+        for (final String settings : List.of("DoubleStrikeSettings", "IceAspectSettings", "InversionSettings", "DisintegrateSettings", "GreatswordSettings")) {
             assertTrue(tuning.contains(settings + ".validated("), "TuningConfig must validate " + settings);
         }
     }
@@ -474,22 +520,37 @@ class SwordEnchantLogicTest {
         final String inversion = read(INVERSION_SOURCE);
 
         assertTrue(method(sword, "onQuit").contains("this.doubleStrikeCooldowns.remove("));
+        assertTrue(method(sword, "onQuit").contains("this.iceAspectCooldowns.remove("));
         assertTrue(method(inversion, "onQuit").contains("this.inversionCooldowns.remove("));
 
         assertTrue(method(sword, "onPlayerDeath").contains("this.doubleStrikeCooldowns.remove("),
                 "a respawn starts a fresh Double Strike window");
+        assertTrue(method(sword, "onPlayerDeath").contains("this.iceAspectCooldowns.remove("),
+                "a respawn starts a fresh Ice Aspect window");
         assertTrue(method(inversion, "onDeath").contains("this.inversionCooldowns.remove("),
                 "a respawn starts a fresh Inversion window");
 
         assertTrue(method(sword, "onWorldChange").contains("this.doubleStrikeCooldowns.remove("));
+        assertTrue(method(sword, "onWorldChange").contains("this.iceAspectCooldowns.remove("));
         assertTrue(method(inversion, "onWorldChange").contains("this.inversionCooldowns.remove("));
 
         // A reload publishes a new settings record, and the first proc under it drops
         // the cooldowns claimed under the old one.
         assertTrue(method(sword, "applyDuelEnchants").contains("doubleStrike != this.doubleStrikeSettings"));
         assertTrue(method(sword, "applyDuelEnchants").contains("this.doubleStrikeCooldowns.clear()"));
+        assertTrue(method(sword, "onPlayerDamage").contains("iceAspect != this.iceAspectSettings"));
+        assertTrue(method(sword, "onPlayerDamage").contains("this.iceAspectCooldowns.clear()"));
         assertTrue(method(inversion, "onInversion").contains("inversion != this.inversionSettings"));
         assertTrue(method(inversion, "onInversion").contains("this.inversionCooldowns.clear()"));
+
+        final String damage = method(sword, "onPlayerDamage");
+        final int cooldown = damage.indexOf("!iceAspect.onCooldown(");
+        final int roll = damage.indexOf("EnchantUtils.isEventActive(CEnchantments.ICE_ASPECT");
+        final int claim = damage.indexOf("iceAspect.claim(");
+        final int effect = damage.indexOf("new PotionEffect(PotionEffectType.SLOWNESS, IceAspectSettings.DURATION_TICKS, iceAspectLevel)");
+
+        assertTrue(cooldown > 0 && roll > cooldown && claim > roll && effect > claim,
+                "Ice Aspect skips the roll on cooldown and claims only after a successful roll");
     }
 
     // ---- helpers ----
@@ -567,7 +628,8 @@ class SwordEnchantLogicTest {
         assertTrue(damage.contains("this.support.isFriendly(damager, en)"));
         assertTrue(damage.contains("en instanceof Player && !en.equals(damager) && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK"));
         assertFalse(damage.contains("DamageCause.ENTITY_ATTACK") || damage.contains("WeaponHit.Delivery.MELEE"));
-        assertTrue(sword.contains("HitAccumulator.finalDamage(event) > 0.0 && EnchantUtils.isEventActive(CEnchantments.INSOMNIA"), "positive damage, no material guard");
+        assertTrue(damage.matches("(?s).*HitAccumulator\\.finalDamage\\(event\\) > 0\\.0\\s*&&\\s*isDebuffActive\\(CEnchantments\\.INSOMNIA.*"),
+                "positive damage before checking cooldown or rolling the proc");
         assertFalse(sword.contains("isInsomniaWeapon"), "held item material is not an activation gate");
         assertTrue(sword.contains("PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));
         assertTrue(sword.contains("PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));
@@ -578,6 +640,23 @@ class SwordEnchantLogicTest {
         final var type = org.bukkit.Material.DIAMOND_SWORD;
         assertTrue(type.name().endsWith("_SWORD"));
         assertFalse(org.bukkit.Material.DIAMOND_CHESTPLATE.name().endsWith("_SWORD"));
+    }
+
+    @Test
+    void swordMovementDebuffsUseAttackerCooldownsAndClearWithCombatState() throws IOException {
+        final String sword = read(SWORD_SOURCE);
+        final String damage = method(sword, "onPlayerDamage");
+        for (final String enchant : List.of("PARALYZE", "TRAP", "INSOMNIA")) {
+            assertTrue(damage.contains("isDebuffActive(CEnchantments." + enchant + ","), enchant);
+        }
+        for (final String enchant : List.of("BLIND", "POISON", "FAMISHED")) {
+            assertTrue(damage.contains("EnchantUtils.isEventActive(CEnchantments." + enchant + ","), enchant);
+            assertFalse(damage.contains("isDebuffActive(CEnchantments." + enchant + ","), enchant);
+        }
+        assertTrue(method(sword, "isDebuffActive").contains("tryProc(attacker.getUniqueId()"));
+        for (final String handler : List.of("onQuit", "onWorldChange", "onPlayerDeath")) {
+            assertTrue(method(sword, handler).contains("debuffCooldown.clear("), handler);
+        }
     }
 
     @Test

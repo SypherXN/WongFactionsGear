@@ -312,7 +312,7 @@ class BowEnchantLogicTest2 {
         assertTrue(body.contains("this.drawnShots.put(arrow.getUniqueId()"));
         assertTrue(body.contains("pruneBowState(nowMillis())"), "the shoot path prunes stale state");
         assertTrue(bow.contains("this.drawnShots.values().removeIf"));
-        assertFalse(bow.contains("PlayerQuitEvent"), "stale shots expire instead of a second listener");
+        assertFalse(method(bow, "public void onQuit(").contains("drawnShots"), "stale shots still expire lazily");
     }
 
     @Test

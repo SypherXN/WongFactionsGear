@@ -32,6 +32,7 @@ class BowProjectileHitTest {
         for (final String signature : new String[]{
                 "public void onArrowDamage(",
                 "public void onVenomHit(",
+                "public void onStickyShotResolved(",
                 "public void onBowDamageModifiers(",
                 "public void onLandedBowDamage("}) {
             final String body = method(source, signature);
@@ -140,10 +141,12 @@ class BowProjectileHitTest {
         assertTrue(resolved.contains("tetherTargetReady("));
 
         final String apply = method(source, "private void applyTether(");
-        final int roll = apply.indexOf("activeLevel(CEnchantments.TETHER");
+        final int roll = apply.indexOf("isEventActive(CEnchantments.TETHER");
         final int recheck = apply.indexOf("tetherTargetReady(");
         final int mutate = apply.indexOf("setSprinting(false)");
         assertTrue(roll >= 0 && recheck > roll && mutate > recheck, "recheck between the roll and any mutation");
+        final int cooldown = apply.indexOf("tryProc(shooter.getUniqueId(), CEnchantments.TETHER");
+        assertTrue(cooldown >= 0 && cooldown < roll, "Tether checks the shooter's cooldown before rolling");
     }
 
     @Test
@@ -217,6 +220,71 @@ class BowProjectileHitTest {
         assertTrue(addArrow.contains("bow.clone()"), "snapshot the bow item");
         assertTrue(addArrow.contains("Collections.unmodifiableMap(new LinkedHashMap<>(enchantments))"),
                 "snapshot the enchant map");
+    }
+
+    @Test
+    void stickyShotWaitsForFinalEntityDamageOrAnUncancelledBlockImpact() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        final String land = method(source, "public void onLand(");
+        final String damage = method(source, "public void onArrowDamage(");
+        assertFalse(land.contains("applyStickyShot(") || damage.contains("applyStickyShot("),
+                "neither early event lane may roll, place webs or spend the cooldown");
+        final String block = method(source, "public void onBowBlockImpact(");
+        assertTrue(block.indexOf("event.getHitEntity() != null") < block.indexOf("applyStickyShot(null,"));
+        assertTrue(block.contains("() -> !event.isCancelled()"));
+
+        final String entity = method(source, "public void onStickyShotResolved(");
+        assertTrue(entity.indexOf("if (!accepted.getAsBoolean()) return;") < entity.indexOf("applyStickyShot(victim,"));
+        final String plugin = read(JAVA + "CustomEnchantments.java");
+        final int stickyMonitor = plugin.indexOf("bow.onStickyShotResolved(hit)");
+        for (final String earlier : new String[]{"feignDeath.onDamageResolved(hit)", "bow.onTetherResolved(hit)",
+                "bow.onVenomResolved(hit)", "bow.onArrowLifestealResolved(hit)"}) {
+            assertTrue(plugin.indexOf(earlier) >= 0 && plugin.indexOf(earlier) < stickyMonitor, earlier);
+        }
+        final int registration = plugin.lastIndexOf("registerEvent(", stickyMonitor);
+        assertTrue(registration >= 0 && plugin.substring(registration, stickyMonitor).contains("EventPriority.MONITOR"));
+    }
+
+    @Test
+    void stickyShotChecksEligibilityBeforeItsOnlyRollAndRemovesTheArrowNextTick() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        final String ready = method(source, "private boolean stickyShotReady(");
+        assertTrue(ready.contains("movementArrowTargetReady(shooter, victim)"));
+        assertTrue(ready.contains("isCombatEnabled(victim.getLocation())"));
+        final String target = method(source, "private boolean eligibleArrowTarget(");
+        assertTrue(target.contains("!this.support.isFriendly(player, target)"));
+        final String sticky = method(source, "private void applyStickyShot(");
+        assertTrue(sticky.contains("TuningConfig.fork().stickyShotDurationTicks()"));
+        assertTrue(sticky.contains("spawnWebs(victim, arrow, ticks,"));
+        final int guard = sticky.indexOf("data.has(this.stickyShotAttempted)");
+        final int claim = sticky.indexOf("tryProc(shooter.getUniqueId(), CEnchantments.STICKY_SHOT, ticks");
+        final int mark = sticky.indexOf("data.set(this.stickyShotAttempted");
+        final int roll = sticky.indexOf("isEventActive(CEnchantments.STICKY_SHOT");
+        assertTrue(guard >= 0 && guard < claim && claim < mark && mark < roll,
+                "each arrow gets one roll, and a shooter already on cooldown does not roll");
+        assertTrue(sticky.indexOf("!stickyShotReady(") < claim && sticky.indexOf("&& stickyShotReady(", roll) > roll);
+
+        final String utils = read(JAVA + "api/utils/BowUtils.java");
+        assertFalse(utils.contains("spawnWebs(Entity hitEntity, AbstractArrow arrow, WeaponHit hit)"));
+        final String placement = method(utils, "final int durationTicks, final BooleanSupplier accept)");
+        final int eligible = placement.indexOf("blocks.isEmpty()");
+        final int accept = placement.indexOf("accept.getAsBoolean()");
+        final int web = placement.indexOf("setType(Material.COBWEB)");
+        assertTrue(eligible >= 0 && eligible < accept && accept < web, "roll only with room, place only on acceptance");
+        assertTrue(placement.contains("runDelayed(durationTicks)"));
+        final int schedule = placement.indexOf("arrow.getScheduler().run(");
+        assertTrue(schedule > web && schedule < placement.indexOf("arrow.remove()"), "no synchronous arrow removal");
+    }
+
+    @Test
+    void snareChecksOnlyItsOwnTargetGateBeforeAndAfterRolling() throws IOException {
+        final String damage = method(read(JAVA + "enchantments/BowEnchantments.java"), "public void onArrowDamage(");
+        final int snare = damage.indexOf("enchantment == CEnchantments.SNARE");
+        final int claim = damage.indexOf("debuffCooldown.tryProc(", snare);
+        final int other = damage.indexOf("} else {", claim);
+        assertTrue(snare >= 0 && claim > snare && other > claim);
+        assertTrue(damage.substring(snare, claim).contains("!movementArrowTargetReady(shooter, entity)"));
+        assertTrue(damage.substring(claim, other).contains("&& movementArrowTargetReady(shooter, entity)"));
     }
 
     private static String method(final String source, final String signature) {

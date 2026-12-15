@@ -65,6 +65,7 @@ class TuningConfigTest {
         expected.put("Insanity", "Insanity");
         expected.put("Rogue", "Rogue");
         expected.put("DoubleStrike", "Double Strike");
+        expected.put("IceAspect", "Ice Aspect");
         expected.put("Inversion", "Inversion");
         expected.put("Disintegrate", "Disintegrate");
         expected.put("Greatsword", "Greatsword");

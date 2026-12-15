@@ -109,7 +109,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 ### Defensive Procs, Saves, Counter-Attacks & Death Effects
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Dodge** (`DODGE`) | Legendary | 3 | On-damaged (`10% + 5%/lvl`/pc) | Cancels incoming `EntityDamageByEntityEvent`. |
+| **Dodge** (`DODGE`) | Legendary | 3 | On-damaged (`5% + 2%/lvl`/pc) | Cancels incoming `EntityDamageByEntityEvent`. |
 | **Death God** (`DEATH_GOD`) | Legendary | 3 | On-damaged (`10% + 5%/lvl`/pc) | If `health <= finalDamage`, cancels hit and restores full health. |
 | **Feign Death** (`FEIGN_DEATH`) | Legendary | 4 | On-damaged (`5% + 5%/lvl`) | If direct hit would leave wearer `<= 25%` max HP, cancels hit and hides wearer for `6s` (or until `level` outgoing player hits). CD: `120s`. |
 | **Arrow Deflect** (`ARROW_DEFLECT`) | Ultimate | 4 | On-arrow-hit | After an enemy arrow deals damage, blocks further enemy arrows for `750ms * highestLevel`. |
@@ -117,9 +117,9 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Angelic** (`ANGELIC`) | Ultimate | 5 | On-damaged (`6% + 3%/lvl`) | Heals `0.5 HP/s` for `5s` (`2.5 HP` total); no refresh while active. |
 | **Spirits** (`SPIRITS`) | Elite | 10 | On-damaged (`4% + 1%/lvl`) | Summons invulnerable Blazes (more at IV/VII/X) for `10s` that heal allies/wearer within `4` blocks for `1.0 HP` every `2s` (`30s` CD). |
 | **Wither** (`WITHER`) | Elite | 5 | On-damaged (`10% + 3%/lvl`/pc) | Inflicts `WITHER III` (`2s`) on attacker. |
-| **Frozen** (`FROZEN`) | Unique | 2 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `SLOWNESS` (II/III, `3s`) on attacker. |
+| **Frozen** (`FROZEN`) | Unique | 2 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `SLOWNESS` (II/III, `3s`) on attacker. `6s` cooldown shared by the wearer's pieces. |
 | **Poisoned** (`POISONED`) | Unique | 4 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `POISON` (`level`, `3s`) on attacker. |
-| **Smoke Bomb** (`SMOKEBOMB`) | Unique | 3 | On-damaged (`5% + 5%/lvl`/pc) | Inflicts `SLOWNESS II` and `BLINDNESS I` (`3s`) on attacker. |
+| **Smoke Bomb** (`SMOKEBOMB`) | Unique | 3 | On-damaged (`5% + 5%/lvl`/pc) | Inflicts `SLOWNESS II` and `BLINDNESS I` (`3s`) on attacker. `6s` cooldown shared by the wearer's pieces. |
 | **Voodoo** (`VOODOO`) | Unique | 3 | On-damaged (`15% + 5%/lvl`/pc) | Inflicts `WEAKNESS` (`level`, `5s`) on attacker. |
 | **Molten** (`MOLTEN`) | Simple | 5 | On-damaged (`10% + 1%/lvl`/pc) | Ignites attacker for `2 * level` seconds. |
 | **Cactus** (`CACTUS`) | Simple | 3 | On-damaged (`25% + 25%/lvl`/pc) | Deals `level` HP back to attacker. |
@@ -165,14 +165,14 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Nutrition** (`NUTRITION`) | Simple | 3 | On-hit (`15% + 5%/lvl`) | Adds `2 * level` saturation (cap `20`). |
 | **Skill Swipe** (`SKILLSWIPE`) | Unique | 5 | On-hit PvP (`5% + 5%/lvl`) | Transfers up to `4 + level` XP points from victim to attacker. |
 | **Obliterate** (`OBLITERATE`) | Simple | 3 | On-hit (`15% + 5%/lvl` yml) | Launches victim (`dir * 8, Y = 5.0`) unless Shackle suppresses knockback. |
-| **Paralyze** (`PARALYZE`) | Elite | 3 | On-hit (`15% + 5%/lvl`) | Visual lightning + `SLOWNESS III` & `MINING_FATIGUE III` (`3s`) + `5.0` magic dmg within `2` blocks of attacker. |
-| **Ice Aspect** (`ICE_ASPECT`) | Ultimate | 3 | On-hit (`5% + 5%/lvl`) | `SLOWNESS` (II–IV, `3s`). |
-| **Trap** (`TRAP`) | Elite | 2 | On-hit (`10% + 5%/lvl`) | `SLOWNESS III` (`3s`). |
+| **Paralyze** (`PARALYZE`) | Elite | 3 | On-hit (`15% + 5%/lvl`) | Visual lightning + `SLOWNESS III` & `MINING_FATIGUE III` (`3s`) + `5.0` magic dmg within `2` blocks of attacker. `6s` per-attacker cooldown on the whole proc. |
+| **Ice Aspect** (`ICE_ASPECT`) | Ultimate | 3 | On-hit (`2% + 3%/lvl`) | `SLOWNESS` (II–IV, `3s`). Configurable per-attacker cooldown, `6s` by default. |
+| **Trap** (`TRAP`) | Elite | 2 | On-hit (`10% + 5%/lvl`) | `SLOWNESS III` (`3s`); `6s` per-attacker cooldown. |
 | **Poison** (`POISON`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `POISON` (II–IV, `5s`). |
 | **Blind** (`BLIND`) | Elite | 2 | On-hit (`5% + 1%/lvl`) | `BLINDNESS` (`level`, `3s`). |
 | **Famished** (`FAMISHED`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `HUNGER II` (`10s`). |
-| **Insomnia** (`INSOMNIA`) | Simple | 1 | Direct PvP (`10% + 5%/lvl`) | `SLOWNESS II`, `MINING_FATIGUE II`, `NAUSEA I` (`3s`). |
-| **Blight** (`BLIGHT`) | Legendary | 3 | On-hit (`15% + 5%/lvl`) | Reduces victim's healing by `25% + 12.5% * (level - 1)` for `3 + (level - 1)s`. |
+| **Insomnia** (`INSOMNIA`) | Simple | 1 | Direct PvP (`10% + 5%/lvl`) | `SLOWNESS II`, `MINING_FATIGUE II`, `NAUSEA I` (`3s`); `6s` per-attacker cooldown on the whole proc. |
+| **Blight** (`BLIGHT`) | Legendary | 3 | On-hit (`15% + 5%/lvl`) | Reduces victim's healing by `25%` (capped) for `3 + (level - 1)s`. |
 | **Bounty** (`BOUNTY`) | Ultimate | 3 | On-mob-kill (`5% + 5%/lvl`) | Pays `$2–$8` Vault currency. |
 | **Inquisitive** (`INQUISITIVE`) | Legendary | 5 | On-kill (`50% + 25%/lvl`) | Multiplies dropped XP by `level + 1`. |
 | **Headless** (`HEADLESS`) | Simple | 5 | On-kill (`10% + 10%/lvl`) | Drops player head or eligible mob head. |
@@ -201,7 +201,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Battle Cry** (`BATTLECRY`) | Elite | 5 | On-hit (`10% + 5%/lvl`) | Flings non-allied entities within `3` blocks away (`strength 1.0, Y = 0.5`). |
 | **Tree Feller** (`TREEFELLER`) | Simple | 5 | On-mine (`5% + 1%/lvl`) | Fells connected logs within `5` horiz blocks, up to `5 * level + 1` logs. |
 | **Stripper** (`STRIPPER`) | Unique | 3 | Right-click log | Strips up to `min(16, 4 + 2 * (level - 1))` connected logs (`1` durability). |
-| **Pummel** (`PUMMEL`) | Elite | 3 | `MONITOR` (`8% + 4%/lvl`) | `SLOWNESS II` for `[3, 4, 5]s` on victim + up to 31 enemies within `3` blocks. |
+| **Pummel** (`PUMMEL`) | Elite | 3 | `MONITOR` (`8% + 4%/lvl`) | `SLOWNESS II` for `[3, 4, 5]s` on victim + up to 31 enemies within `3` blocks. Per-attacker cooldown is twice the duration (default `[6, 8, 10]s`). |
 | **Cleave** (`CLEAVE`) | Ultimate | 7 | `MONITOR` (`12% + 2%/lvl`) | Splashes `35%` of final damage (`SyntheticHit`, no chaining) to up to `4` nearest enemies within `1.0 + 0.5 * level` blocks. |
 | **Arrow Break** (`ARROW_BREAK`) | Elite | 6 | On-arrow (`10% + 5%/lvl`) | While held, cancels incoming arrow hit and removes arrow. |
 | **Blacksmith** (`BLACKSMITH`) | Legendary | 5 | Direct PvP (`6% + 3%/lvl`) | Halves hit (`0.5×`) and repairs wearer's most damaged armor by `[1, 1, 1, 2, 2]` durability at `MONITOR`. |
@@ -224,10 +224,10 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 | **Venom** (`VENOM`) | Ultimate | 5 | On-hit, melee or projectile (`10% + 5%/lvl`) | Adds `1.25 * level` HP burst at `LOWEST` + `POISON` (`level`, `2s`) at `MONITOR`; deferred `Virus` runs after the poison. |
 | **Healing** (`HEALING`) | Simple | 3 | On-ally-arrow-hit | Heals hit ally `1 + level` HP 1 tick later. |
 | **Piercing** (`PIERCING`) | Legendary | 3 | On-hit, melee or projectile (`5% + 5%/lvl`) | Multiplies hit damage by `2×`. |
-| **Snare** (`SNARE`) | Elite | 1 | On-hit, melee or projectile (`25% + 10%/lvl`) | `SLOWNESS II` (`5s`). |
+| **Snare** (`SNARE`) | Elite | 1 | On-hit, melee or projectile (`25% + 10%/lvl`) | `SLOWNESS II` (`5s`); `10s` per-attacker cooldown. |
 | **Lightning** (`LIGHTNING`) | Simple | 1 | On-projectile-land (`25% + 10%/lvl`) | Visual lightning + `5.0 HP` (`SyntheticHit`) to enemies within `2` blocks (skips direct arrow victim). |
 | **Multi Arrow** (`MULTIARROW`) | Legendary | 5 | On-shoot (`25% + 10%/lvl`) | Fires `1 * level` extra arrows (`0.2` spread). |
-| **Sticky Shot** (`STICKY_SHOT`) | Elite | 3 | On-projectile-land/hit (`10% + 10%/lvl`) | Places temporary cobweb (`5s`) at impact or 3×3 cube around hit entity; removes arrow. |
+| **Sticky Shot** (`STICKY_SHOT`) | Elite | 3 | Block impact or uncancelled damaging arrow hit (`10% + 10%/lvl`) | Places a cobweb at a block impact or a 3×3 patch around the enemy hit (`5s` by default). Removes any surviving arrow next tick. Per-shooter cooldown is twice the web duration (`10s` by default). |
 | **Poison Shot** (`POISON_SHOT`) | Elite | 3 | On-hit, melee or projectile (`25% + 5%/lvl`) | `POISON` (`level`, `5s`). |
 | **Unfocus** (`UNFOCUS`) | Simple | 5 | On landed hit (`MONITOR`, melee or projectile) (`8% + 3%/lvl`) | Applies a debuff: the target's own projectile/arrow hits deal `[10, 20, 30, 40, 50]%` less damage for `[2, 4, 6, 8, 10]s` (their melee hits are unaffected; mob-shooter arrows are included). |
 | **Arrow Lifesteal** (`ARROW_LIFESTEAL`) | Legendary | 5 | `MONITOR` (`5% + 3%/lvl`) | Heals attacker `20%` of dealt landed hit damage (melee or projectile; cap `3.0 HP`). |
@@ -243,7 +243,7 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 | **Farcast** (`FARCAST`) | Unique | 5 | On-melee (`8% + 4%/lvl`) | Defensive; while held, pushes attacker away (`vel 2.0`); `1.5×` chance at `<= 40%` HP (`3s` CD). |
 | **Overdraw** (`OVERDRAW`) | Legendary | 3 | On-shoot, projectile-only | Holding full draw past `1s` ramps over `3s` up to `+25% * level` damage (cap `75%`) and `+5% * level` speed (cap `20%`). |
 | **Straight Shot** (`STRAIGHT_SHOT`) | Elite | 1 | On-shoot | Disables arrow gravity and removes arrow after `10s`. |
-| **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR`, melee or projectile (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). |
+| **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR`, melee or projectile (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). Per-attacker cooldown is twice the effect duration (default `[2, 4]s`). |
 | **Quickdraw** (`QUICKDRAW`) | Ultimate | 3 | On-shoot | Releasing at `>= 70% - 10% * (level - 1)` draw (min `30%`) fires at full-draw velocity and counts as full draw for Sniper. |
 
 ---

@@ -377,19 +377,24 @@ Enchantments:
   Ice Aspect:
     Enabled: true
     Rarity: 'Ultimate'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml). On a hit, slows the target by Slowness II-IV for 3 seconds by default.
+      # FORK Seconds before the same attacker can proc Ice Aspect again.
+      Cooldown-Seconds: 6.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Ice Aspect'
     MaxPower: 3
     Enchantment-Type: 'Sword'
     Chance-System:
-      Base: 5
-      Increase: 5
+      Base: 2
+      Increase: 3
     Info:
       Name: '&e&lIce Aspect &7(&bI-&bIII&7)'
       Description:
         - '&7Hits have a chance to slow your'
         - '&7enemy with &cSlowness II-IV&7 for'
         - '&c3 seconds&7 by default.'
+        - '&7Cooldown: &c6 seconds&7 by default.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -650,6 +655,7 @@ Enchantments:
         - '&7On a proc, slows your target and up to'
         - '&731 other enemies within &c3 blocks&7 with'
         - '&cSlowness II&7 for &c3-5 seconds&7 by level.'
+        - '&7Cooldown: twice the Slowness duration.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
@@ -1067,7 +1073,8 @@ Enchantments:
         - '&7give the attacker Slowness'
         - '&7III, or IV at level II,'
         - '&7for 3 seconds.'
-        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - '&7Cooldown: &c6 seconds&7.'
+        - '&7Stacking: Worn pieces share one cooldown.'
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
@@ -1317,6 +1324,7 @@ Enchantments:
       Description:
         - '&7Arrow hits can inflict Slowness II'
         - '&7for 5 seconds.'
+        - '&7Cooldown: &c10 seconds&7.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -1468,6 +1476,7 @@ Enchantments:
         - '&7an enemy player Slowness II,'
         - '&7Mining Fatigue II and'
         - '&7Nausea for &c3 seconds&7.'
+        - '&7Cooldown: &c6 seconds&7.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -1538,6 +1547,7 @@ Enchantments:
         - '&7your target &cSlowness III&7 and Mining'
         - '&7Fatigue III for &c3 seconds&7, and damage'
         - '&7enemies near you.'
+        - '&7Cooldown: &c6 seconds&7.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -1585,6 +1595,7 @@ Enchantments:
       Description:
         - '&7Hits have a chance to give your'
         - '&7enemy &cSlowness III&7 for &c3 seconds&7.'
+        - '&7Cooldown: &c6 seconds&7.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -1692,7 +1703,8 @@ Enchantments:
         - '&7give the attacker Blindness'
         - '&7I and Slowness II for'
         - '&73 seconds.'
-        - '&7Stacking: Each piece can roll; the same debuff does not add up.'
+        - '&7Cooldown: &c6 seconds&7.'
+        - '&7Stacking: Worn pieces share one cooldown.'
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
@@ -2385,8 +2397,8 @@ Enchantments:
     MaxPower: 3
     Enchantment-Type: 'Armor'
     Chance-System:
-      Base: 10
-      Increase: 5
+      Base: 5
+      Increase: 2
     Info:
       Name: '&e&lDodge &7(&bI-&bIII&7)'
       Description:
@@ -2487,9 +2499,10 @@ Enchantments:
     Info:
       Name: '&e&lSticky Shot &7(&bI-&bIII&7)'
       Description:
-        - '&7Arrow impacts can leave a cobweb for'
-        - '&75 seconds. Hitting an entity can leave'
-        - '&7a 3x3 patch instead.'
+        - '&7Block impacts can leave a cobweb for'
+        - '&c5 seconds&7 by default. A damaging enemy'
+        - '&7hit can leave a 3x3 patch instead.'
+        - '&7Cooldown: twice the web duration.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBow'
@@ -3174,9 +3187,9 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # FORK Healing reduction percentage points at level I, plus this much per extra level (25/37.5/50 at I-III).
+      # FORK Healing reduction percentage points at level I, plus this much per extra level. Capped at 25%.
       Base-Reduction-PP: 25
-      Reduction-Per-Level-PP: 12.5
+      Reduction-Per-Level-PP: 0
       # FORK Window length in seconds at level I, plus this much per extra level (3/4/5s at I-III).
       Base-Duration-Seconds: 3
       Duration-Per-Level-Seconds: 1
@@ -3190,10 +3203,10 @@ Enchantments:
     Info:
       Name: '&e&lBlight &7(&bI-&bIII&7)'
       Description:
-        - '&7Struck enemies heal less for a few'
-        - '&7seconds. Higher levels heal less'
-        - '&7and last longer.'
-        - '&7Default: 25-50% for 3-5s.'
+        - '&7Struck enemies heal 25% less for'
+        - '&7a few seconds. Higher levels'
+        - '&7last longer.'
+        - '&7Default: 25% for 3-5s.'
         - '&7Stacking: Main hand only; repeat hits extend the window.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -4245,6 +4258,7 @@ Enchantments:
         - '&7Arrow hits can stop a player'
         - '&7sprinting for &c1-2 seconds&7 by level.'
         - '&7Mobs receive Slowness instead.'
+        - '&7Cooldown: twice the effect duration.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'

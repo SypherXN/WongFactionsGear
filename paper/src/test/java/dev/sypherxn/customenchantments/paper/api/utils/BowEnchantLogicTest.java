@@ -115,6 +115,7 @@ class BowEnchantLogicTest {
         final int roll = hit.indexOf("EnchantUtils.isEventActive(CEnchantments.VENOM");
 
         assertTrue(roll > 0);
+        assertFalse(hit.contains("debuffCooldown"), "Venom does not impair movement");
         for (final String gate : List.of("SyntheticHit.isSynthetic()", "EventUtils.isIgnoredEvent(event)",
                 "WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)",
                 "Bukkit.isOwnedByCurrentRegion(event.getEntity())",
@@ -164,6 +165,7 @@ class BowEnchantLogicTest {
         assertTrue(resolved.indexOf("Bukkit.isOwnedByCurrentRegion(event.getDamager())") < resolved.indexOf("victim.isValid()"));
         assertFalse(resolved.contains("setDamage"), "the resolution pass never mutates damage");
         assertFalse(resolved.contains("applyOutgoingBonus"), "the resolution pass never mutates damage");
+        assertFalse(resolved.contains("debuffCooldown"), "Venom resolves without a cooldown");
 
         // Not an annotated handler: registered once, explicitly, at MONITOR including cancelled hits.
         assertFalse(source.substring(source.lastIndexOf("\n", source.indexOf("public void onVenomResolved(") - 2),
@@ -173,6 +175,17 @@ class BowEnchantLogicTest {
                 + "        }, this, false);"));
         assertTrue(plugin.indexOf("bow.onVenomResolved(hit)") > plugin.indexOf("bow.onTetherResolved(hit)"),
                 "Venom resolves after Arrow Deflect, Feign Death and Undying like Tether");
+    }
+
+    @Test
+    void bowDebuffStateClearsOnQuitWorldChangeAndDeath() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        for (final String handler : List.of("onQuit", "onWorldChange", "onCombatDeath")) {
+            final String body = method(source, "public void " + handler + "(");
+            assertTrue(body.contains("debuffCooldown.clear("), handler);
+            assertFalse(body.contains("pendingVenom") || body.contains("pendingTether"),
+                    handler + " must only clear the cooldown, not in-flight effects");
+        }
     }
 
     @Test
@@ -549,7 +562,10 @@ class BowEnchantLogicTest {
     @Test
     void bowStateExpiresLazilyAndCannotBeClearedByRelogging() throws IOException {
         final String source = read(JAVA + "enchantments/BowEnchantments.java");
-        assertFalse(source.contains("PlayerQuitEvent"));
+        final String quit = method(source, "public void onQuit(");
+        for (final String persistent : List.of("unfocusEffects", "PacifyState", "hellfireWindows", "teleportCooldowns")) {
+            assertFalse(quit.contains(persistent), persistent + " survives relogging");
+        }
         assertTrue(source.contains("this.unfocusEffects.values().removeIf"));
         assertTrue(source.contains("PacifyState.prune(now)"));
         assertTrue(source.contains("this.hellfireWindows.values().removeIf"));

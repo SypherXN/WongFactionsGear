@@ -47,11 +47,13 @@ public record ForkEnchantSettings(
     public record MultiArrow(int extraArrowsPerLevel, float spread) {}
     public record VeinMiner(int searchDepthPerLevel, int maxBlocks) {}
 
-    /** Blight: healing reduction on a struck victim, scaled by the sword's level. */
+    /** Blight: healing reduction on a struck victim, capped at 25%. */
     public record Blight(double baseReductionPp, double reductionPerLevelPp, int baseDurationSeconds,
                          int durationPerLevelSeconds) {
+        public static final double MAX_REDUCTION = 0.25;
+
         public double reduction(final int level) {
-            return Math.min(1.0, (this.baseReductionPp + this.reductionPerLevelPp * (level - 1)) / 100.0);
+            return Math.min(MAX_REDUCTION, (this.baseReductionPp + this.reductionPerLevelPp * (level - 1)) / 100.0);
         }
 
         public int durationTicks(final int level) {
@@ -234,7 +236,7 @@ public record ForkEnchantSettings(
                 read.integer("Charge", "Base-Radius", 4, 0, 16),
                 read.integer("Revenge", "Radius", 10, 1, 16),
                 new Blight(read.number("Blight", "Base-Reduction-PP", 25, 0, 100),
-                        read.number("Blight", "Reduction-Per-Level-PP", 12.5, 0, 100),
+                        read.number("Blight", "Reduction-Per-Level-PP", 0, 0, 100),
                         read.integer("Blight", "Base-Duration-Seconds", 3, 0, 60),
                         read.integer("Blight", "Duration-Per-Level-Seconds", 1, 0, 60)),
                 new LastStand(read.number("Last Stand", "Trigger-Percent", 20, 0, 100),

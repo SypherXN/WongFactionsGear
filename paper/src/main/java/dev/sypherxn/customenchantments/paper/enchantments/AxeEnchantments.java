@@ -17,6 +17,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.BarbarianSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.BlacksmithSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.CleaveSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
+import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
 import dev.sypherxn.customenchantments.paper.api.utils.DeepWoundsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DemonForgedSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
@@ -108,15 +109,20 @@ public class AxeEnchantments implements Listener {
     @NotNull
     private final CustomManager customManager = this.starter.getCustomManager();
 
-    private volatile CombatState combatState = new CombatState();
+    private volatile CombatState combatState = new CombatState(this.plugin);
 
     private static final class CombatState {
         // Each inner map is accessed only on its wielder's owning region.
         private final Map<UUID, Map<UUID, Long>> recentAttackers = new ConcurrentHashMap<>();
         private final ConcurrentHashMap<UUID, Long> rogueCooldowns = new ConcurrentHashMap<>();
+        private final DebuffCooldown<CEnchantments> debuffCooldown;
         // Weak keys: an event whose MONITOR pass never runs cannot pin these entries.
         private final Map<EntityDamageEvent, HitItem> pendingHits = Collections.synchronizedMap(new WeakHashMap<>());
         private final Map<EntityDamageEvent, PendingRepair> pendingBlacksmith = Collections.synchronizedMap(new WeakHashMap<>());
+
+        private CombatState(final CustomEnchantments plugin) {
+            this.debuffCooldown = new DebuffCooldown<>(() -> ArmorEnchantments.debuffEpoch(plugin));
+        }
     }
 
     private record HitItem(WeaponHit hit, boolean canBleed) {}
@@ -124,7 +130,7 @@ public class AxeEnchantments implements Listener {
 
     public void clearCombatState() {
         // In-flight hits can finish against their old state without repopulating the new maps.
-        this.combatState = new CombatState();
+        this.combatState = new CombatState(this.plugin);
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -589,7 +595,8 @@ public class AxeEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPummelCleave(final EntityDamageByEntityEvent event) {
-        final HitItem hitItem = this.combatState.pendingHits.remove(event);
+        final CombatState state = this.combatState;
+        final HitItem hitItem = state.pendingHits.remove(event);
         if (hitItem == null || event.isCancelled()) return;
         if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
 
@@ -615,12 +622,17 @@ public class AxeEnchantments implements Listener {
 
         if (pummelLevel < 1 && cleaveLevel < 1) return;
 
-        final boolean pummel = pummelLevel > 0 && EnchantUtils.isEventActive(CEnchantments.PUMMEL, damager, item, enchantments);
+        final PummelSettings pummelSettings = TuningConfig.pummel();
+        final int pummelTicks = pummelSettings.durationTicks(pummelLevel);
+        final boolean pummel = pummelLevel > 0
+                && state.debuffCooldown.tryProc(damager.getUniqueId(), CEnchantments.PUMMEL, pummelTicks,
+                        () -> EnchantUtils.isEventActive(CEnchantments.PUMMEL, damager, item, enchantments)
+                                && !event.isCancelled() && Bukkit.isOwnedByCurrentRegion(damager)
+                                && Bukkit.isOwnedByCurrentRegion(victim));
         final boolean cleave = cleaveLevel > 0 && EnchantUtils.isEventActive(CEnchantments.CLEAVE, damager, item, enchantments);
 
         if ((!pummel && !cleave) || !Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
 
-        final PummelSettings pummelSettings = TuningConfig.pummel();
         final CleaveSettings cleaveSettings = TuningConfig.cleave();
 
         final double pummelRadius = pummel ? pummelSettings.radius() : 0.0;
@@ -662,7 +674,7 @@ public class AxeEnchantments implements Listener {
         }
 
         if (pummel) {
-            final PotionEffect slow = new PotionEffect(PotionEffectType.SLOWNESS, pummelSettings.durationTicks(pummelLevel), pummelSettings.amplifier());
+            final PotionEffect slow = new PotionEffect(PotionEffectType.SLOWNESS, pummelTicks, pummelSettings.amplifier());
 
             // The primary victim is always included.
             if (victim.isValid()) victim.addPotionEffect(slow);
@@ -778,6 +790,7 @@ public class AxeEnchantments implements Listener {
         final UUID id = player.getUniqueId();
         state.recentAttackers.remove(id);
         state.rogueCooldowns.remove(id);
+        state.debuffCooldown.clear(id);
     }
 
     private void onBleedDamage(final Player damager, final LivingEntity entity, final ItemStack item,

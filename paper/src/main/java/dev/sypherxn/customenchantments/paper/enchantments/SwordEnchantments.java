@@ -16,6 +16,7 @@ import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.BowUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
+import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
 import dev.sypherxn.customenchantments.paper.api.utils.DisintegrateSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DoubleStrikeSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
@@ -24,6 +25,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.GreatswordSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
+import dev.sypherxn.customenchantments.paper.api.utils.IceAspectSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.ShackleSupport;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
@@ -71,6 +73,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BooleanSupplier;
 
 public class SwordEnchantments implements Listener {
 
@@ -102,6 +105,10 @@ public class SwordEnchantments implements Listener {
     // Double Strike: attacker -> millis of the last accepted proc.
     private final ConcurrentHashMap<UUID, Long> doubleStrikeCooldowns = new ConcurrentHashMap<>();
 
+    // Ice Aspect: attacker -> millis of the last accepted proc.
+    private final ConcurrentHashMap<UUID, Long> iceAspectCooldowns = new ConcurrentHashMap<>();
+    private final DebuffCooldown<CEnchantments> debuffCooldown = new DebuffCooldown<>(() -> ArmorEnchantments.debuffEpoch(this.plugin));
+
     // Vampire: wielder -> the token of the heal still owed. One entry per wielder; the delayed task
     // removes its own token, and a death, quit or world change removes it to cancel the heal.
     private final ConcurrentHashMap<UUID, Object> vampirePending = new ConcurrentHashMap<>();
@@ -111,6 +118,8 @@ public class SwordEnchantments implements Listener {
 
     // The record the cooldowns were claimed under; a reload publishes a new one.
     private volatile DoubleStrikeSettings doubleStrikeSettings;
+
+    private volatile IceAspectSettings iceAspectSettings;
 
     // The accepted second instance, in HP, folded into the event at MONITOR.
     private record PendingStrike(UUID attackerId, double amount) {}
@@ -211,7 +220,10 @@ public class SwordEnchantments implements Listener {
             event.getEntity().setVelocity(damager.getLocation().getDirection().multiply(8).setY(5.0));
         }
 
-        if (EnchantUtils.isEventActive(CEnchantments.PARALYZE, damager, item, enchantments)) {
+        final int shortDebuffTicks = 3 * 20;
+        final BooleanSupplier debuffTargetReady = () -> !event.isCancelled() && Bukkit.isOwnedByCurrentRegion(damager)
+                && Bukkit.isOwnedByCurrentRegion(en) && en.isValid() && !en.isDead() && !EventUtils.isIgnoredUUID(en.getUniqueId());
+        if (isDebuffActive(CEnchantments.PARALYZE, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
 
             for (LivingEntity entity : this.methods.getNearbyLivingEntities(2D, damager)) {
                 EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(entity, EntityDamageEvent.DamageCause.MAGIC, DamageSource.builder(DamageType.INDIRECT_MAGIC).withDirectEntity(damager).build(), 5D);
@@ -219,16 +231,31 @@ public class SwordEnchantments implements Listener {
             }
 
             en.getWorld().strikeLightningEffect(en.getLocation());
-            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 3 * 20, 2));
-            en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, 3 * 20, 2));
+            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, shortDebuffTicks, 2));
+            en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, shortDebuffTicks, 2));
         }
 
-        if (EnchantUtils.isEventActive(CEnchantments.ICE_ASPECT, damager, item, enchantments)) {
-            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 3 * 20, enchantments.get(CEnchantments.ICE_ASPECT.getEnchantment())));
+        final int iceAspectLevel = levelOf(enchantments, CEnchantments.ICE_ASPECT);
+        if (iceAspectLevel > 0) {
+            final IceAspectSettings iceAspect = TuningConfig.iceAspect();
+
+            if (iceAspect != this.iceAspectSettings) {
+                this.iceAspectSettings = iceAspect;
+                this.iceAspectCooldowns.clear();
+            }
+
+            final UUID attackerId = damager.getUniqueId();
+            final long now = System.nanoTime() / 1_000_000L;
+
+            if (!iceAspect.onCooldown(this.iceAspectCooldowns, attackerId, now)
+                    && EnchantUtils.isEventActive(CEnchantments.ICE_ASPECT, damager, item, enchantments)
+                    && iceAspect.claim(this.iceAspectCooldowns, attackerId, now)) {
+                en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, IceAspectSettings.DURATION_TICKS, iceAspectLevel));
+            }
         }
 
-        if (EnchantUtils.isEventActive(CEnchantments.TRAP, damager, item, enchantments)) {
-            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 3 * 20, 2));
+        if (isDebuffActive(CEnchantments.TRAP, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
+            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, shortDebuffTicks, 2));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.POISON, damager, item, enchantments)) {
@@ -246,13 +273,22 @@ public class SwordEnchantments implements Listener {
 
         // Insomnia accepts direct swings and projectiles, but not sweep damage.
         if (en instanceof Player && !en.equals(damager) && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
-                && HitAccumulator.finalDamage(event) > 0.0 && EnchantUtils.isEventActive(CEnchantments.INSOMNIA, damager, item, enchantments)) {
+                && HitAccumulator.finalDamage(event) > 0.0
+                && isDebuffActive(CEnchantments.INSOMNIA, damager, item, enchantments, INSOMNIA_TICKS, debuffTargetReady)) {
             en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
             en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
             en.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, INSOMNIA_TICKS, 0));
         }
 
         applyDuelEnchants(event, damager, en, item, enchantments, baseDamage);
+    }
+
+    private boolean isDebuffActive(final CEnchantments enchant, final Player attacker, final ItemStack item,
+                                   final Map<CEnchantment, Integer> enchantments, final int effectTicks,
+                                   final BooleanSupplier targetReady) {
+        return enchantments.containsKey(enchant.getEnchantment()) && targetReady.getAsBoolean()
+                && this.debuffCooldown.tryProc(attacker.getUniqueId(), enchant, effectTicks,
+                        () -> EnchantUtils.isEventActive(enchant, attacker, item, enchantments) && targetReady.getAsBoolean());
     }
 
     /** Insomnia debuff length: three seconds, the same as Ice Aspect, Trap and Paralyze. */
@@ -503,6 +539,8 @@ public class SwordEnchantments implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         this.doubleStrikeCooldowns.remove(event.getPlayer().getUniqueId());
+        this.iceAspectCooldowns.remove(event.getPlayer().getUniqueId());
+        this.debuffCooldown.clear(event.getPlayer().getUniqueId());
         this.vampirePending.remove(event.getPlayer().getUniqueId());
         BlightState.clear(event.getPlayer().getUniqueId());
     }
@@ -511,6 +549,8 @@ public class SwordEnchantments implements Listener {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
         this.doubleStrikeCooldowns.remove(event.getPlayer().getUniqueId());
+        this.iceAspectCooldowns.remove(event.getPlayer().getUniqueId());
+        this.debuffCooldown.clear(event.getPlayer().getUniqueId());
         this.vampirePending.remove(event.getPlayer().getUniqueId());
         BlightState.clear(event.getPlayer().getUniqueId());
     }
@@ -519,6 +559,8 @@ public class SwordEnchantments implements Listener {
     public void onPlayerDeath(PlayerDeathEvent event) {
         // A respawn starts a fresh Double Strike window (a reload drops it too).
         this.doubleStrikeCooldowns.remove(event.getEntity().getUniqueId());
+        this.iceAspectCooldowns.remove(event.getEntity().getUniqueId());
+        this.debuffCooldown.clear(event.getEntity().getUniqueId());
 
         // A heal Vampire still owes a wielder who died is cancelled.
         this.vampirePending.remove(event.getEntity().getUniqueId());

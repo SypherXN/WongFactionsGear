@@ -10,10 +10,12 @@ import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.managers.BowEnchantmentManager;
 import dev.sypherxn.customenchantments.paper.api.objects.BowEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
+import dev.sypherxn.customenchantments.paper.api.objects.PotionEffects;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.BowBlastContext;
 import dev.sypherxn.customenchantments.paper.api.utils.BowUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
+import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
 import dev.sypherxn.customenchantments.paper.api.utils.EagleEyeSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
@@ -40,6 +42,7 @@ import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -63,14 +66,18 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
@@ -91,6 +98,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 
 public class BowEnchantments implements Listener {
 
@@ -125,6 +133,8 @@ public class BowEnchantments implements Listener {
             Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<EntityDamageByEntityEvent, PendingVenom> pendingVenom =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private final DebuffCooldown<CEnchantments> debuffCooldown = new DebuffCooldown<>(() -> ArmorEnchantments.debuffEpoch(this.plugin));
+    private final NamespacedKey stickyShotAttempted = new NamespacedKey(this.plugin, "sticky_shot_attempted");
     private final Map<UUID, SniperSettings.Shot> drawnShots = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<DrawKey, Long> overdrawDrawStarts = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Double> overdrawDamage = new ConcurrentHashMap<>();
@@ -230,6 +240,21 @@ public class BowEnchantments implements Listener {
 
         this.overdrawDrawStarts.remove(new DrawKey(id, EquipmentSlot.HAND));
         this.overdrawDrawStarts.remove(new DrawKey(id, EquipmentSlot.OFF_HAND));
+    }
+
+    @EventHandler
+    public void onQuit(final PlayerQuitEvent event) {
+        this.debuffCooldown.clear(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onWorldChange(final PlayerChangedWorldEvent event) {
+        this.debuffCooldown.clear(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCombatDeath(final PlayerDeathEvent event) {
+        this.debuffCooldown.clear(event.getEntity().getUniqueId());
     }
 
     /**
@@ -428,9 +453,6 @@ public class BowEnchantments implements Listener {
 
         if (!combat) return;
 
-        // Spawn webs related to STICKY_SHOT.
-        this.bowUtils.spawnWebs(event.getHitEntity(), entityArrow, hit);
-
         if (EnchantUtils.isEventActive(CEnchantments.BOOM, shooter, hit.weapon(), hit.enchantments())) {
             this.methods.explode(shooter, entityArrow);
             entityArrow.remove();
@@ -481,6 +503,52 @@ public class BowEnchantments implements Listener {
                 bowUtils.removeArrow(projectileId);
             }
         }.runDelayed(5);
+    }
+
+    /** Registered after Feign Death, Arrow Deflect and the other bow resolution callbacks. */
+    public void onStickyShotResolved(final EntityDamageByEntityEvent event) {
+        if (SyntheticHit.isSynthetic() || EventUtils.isIgnoredEvent(event)) return;
+        if (event.getCause() != DamageCause.PROJECTILE || !(event.getDamager() instanceof AbstractArrow arrow)
+                || !(event.getEntity() instanceof LivingEntity victim)) return;
+
+        final BooleanSupplier accepted = () -> stickyShotHitAccepted(event.isCancelled(), event.getFinalDamage());
+        if (!accepted.getAsBoolean()) return;
+
+        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
+        if (hit != null) applyStickyShot(victim, arrow, hit, accepted);
+    }
+
+    static boolean stickyShotHitAccepted(final boolean cancelled, final double finalDamage) {
+        return !cancelled && finalDamage > 0.0 && Double.isFinite(finalDamage);
+    }
+
+    private boolean stickyShotReady(final LivingEntity victim, final AbstractArrow arrow, final Player shooter,
+                                    final BooleanSupplier accepted) {
+        if (!accepted.getAsBoolean() || !Bukkit.isOwnedByCurrentRegion(shooter)
+                || !Bukkit.isOwnedByCurrentRegion(arrow) || !shooter.isOnline() || shooter.isDead()
+                || !arrow.isValid() || isIgnored(shooter) || isIgnored(arrow)) return false;
+        return this.support.isCombatEnabled(arrow.getLocation())
+                && (victim == null || (movementArrowTargetReady(shooter, victim)
+                        && this.support.isCombatEnabled(victim.getLocation())));
+    }
+
+    private void applyStickyShot(final LivingEntity victim, final AbstractArrow arrow, final WeaponHit hit,
+                                 final BooleanSupplier accepted) {
+        final Player shooter = hit.attacker();
+        if (storedLevel(CEnchantments.STICKY_SHOT, hit.enchantments()) <= 0
+                || !stickyShotReady(victim, arrow, shooter, accepted)) return;
+
+        final var data = arrow.getPersistentDataContainer();
+        if (data.has(this.stickyShotAttempted)) return;
+
+        final int ticks = TuningConfig.fork().stickyShotDurationTicks();
+        this.bowUtils.spawnWebs(victim, arrow, ticks,
+                () -> this.debuffCooldown.tryProc(shooter.getUniqueId(), CEnchantments.STICKY_SHOT, ticks, () -> {
+                    // Piercing/ricocheting projectiles can report another impact even if the roll misses.
+                    data.set(this.stickyShotAttempted, PersistentDataType.BOOLEAN, true);
+                    return EnchantUtils.isEventActive(CEnchantments.STICKY_SHOT, shooter, hit.weapon(), hit.enchantments())
+                            && stickyShotReady(victim, arrow, shooter, accepted);
+                }));
     }
 
     /**
@@ -540,9 +608,6 @@ public class BowEnchantments implements Listener {
 
         if (overdraw != null && overdraw > 1.0) HitAccumulator.multiply(event, overdraw);
 
-        // Sticky Shot needs a projectile to leave its cobweb at.
-        if (entityArrow != null) this.bowUtils.spawnWebs(event.getEntity(), entityArrow, hit);
-
         // The direction is validated before the roll: overlapping or non-finite
         // positions must not consume a proc or fire the use event.
         final Vector pullVelocity = pullVelocity(shooter.getLocation().toVector(),
@@ -560,7 +625,18 @@ public class BowEnchantments implements Listener {
             // onVenomResolved. Rolling it here too would be a second proc.
             if (enchantment == CEnchantments.VENOM) continue;
 
-            if (!EnchantUtils.isEventActive(enchantment, shooter, hit.weapon(), hit.enchantments())) continue;
+            final boolean active;
+            if (enchantment == CEnchantments.SNARE) {
+                if (storedLevel(enchantment, hit.enchantments()) <= 0 || event.isCancelled()
+                        || !movementArrowTargetReady(shooter, entity)) continue;
+                final int ticks = bowEnchantment.getPotionEffects().stream().mapToInt(PotionEffects::duration).max().orElse(0);
+                active = this.debuffCooldown.tryProc(shooter.getUniqueId(), enchantment, ticks,
+                        () -> EnchantUtils.isEventActive(enchantment, shooter, hit.weapon(), hit.enchantments())
+                                && !event.isCancelled() && movementArrowTargetReady(shooter, entity));
+            } else {
+                active = EnchantUtils.isEventActive(enchantment, shooter, hit.weapon(), hit.enchantments());
+            }
+            if (!active) continue;
 
             if (bowEnchantment.isPotionEnchantment()) {
                 bowEnchantment.getPotionEffects().forEach(effect -> entity.addPotionEffect(new PotionEffect(effect.potionEffect(), effect.duration(),
@@ -770,15 +846,16 @@ public class BowEnchantments implements Listener {
      * they have no sprint toggle to block.
      */
     private void applyTether(final LivingEntity victim, final Player shooter, final WeaponHit hit) {
-        final int level = activeLevel(CEnchantments.TETHER, shooter, hit.weapon(), hit.enchantments());
+        final int level = storedLevel(CEnchantments.TETHER, hit.enchantments());
 
         if (level <= 0) return;
 
-        // The use event ran callbacks that may have moved or killed a participant.
-        if (!tetherTargetReady(shooter, victim, Bukkit::isOwnedByCurrentRegion)) return;
-
         final var settings = TuningConfig.fork().tether();
         final int ticks = settings.durationTicks(level);
+        // The use event can move or kill a participant before the proc is accepted.
+        if (!this.debuffCooldown.tryProc(shooter.getUniqueId(), CEnchantments.TETHER, ticks,
+                () -> EnchantUtils.isEventActive(CEnchantments.TETHER, shooter, hit.weapon(), hit.enchantments())
+                        && tetherTargetReady(shooter, victim, Bukkit::isOwnedByCurrentRegion))) return;
 
         if (victim instanceof Player player) {
             player.setSprinting(false);
@@ -1300,6 +1377,7 @@ public class BowEnchantments implements Listener {
         final List<Blast> blasts = rollExplosions(player, hit.weapon(), hit.enchantments());
 
         ExplosionHelper.explode(player, impact, blasts, null, 0.0, this.support);
+        applyStickyShot(null, arrow, hit, () -> !event.isCancelled());
     }
 
     private List<Blast> rollExplosions(final Player player, final ItemStack bow, final Map<CEnchantment, Integer> enchantments) {
@@ -1336,6 +1414,11 @@ public class BowEnchantments implements Listener {
             return next;
         });
         return accepted[0];
+    }
+
+    private boolean movementArrowTargetReady(final Player shooter, final LivingEntity target) {
+        return Bukkit.isOwnedByCurrentRegion(shooter) && Bukkit.isOwnedByCurrentRegion(target)
+                && shooter.isOnline() && target.isValid() && eligibleArrowTarget(shooter, target);
     }
 
     private boolean eligibleArrowTarget(final Player player, final LivingEntity target) {

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Behavioral checks for the pure Pull, Tether and Eagle Eye guard helpers. */
+/** Behavioral checks for the pure bow guard helpers. */
 class BowGuardHelpersTest {
 
     @Test
@@ -91,6 +91,15 @@ class BowGuardHelpersTest {
         assertFalse(BowEnchantments.tetherTargetReady(
                 proxy(Player.class, new ArrayList<>(), "s", true), proxy(LivingEntity.class, new ArrayList<>(), "v", false),
                 e -> true));
+    }
+
+    @Test
+    void stickyShotOnlyAcceptsUncancelledFinitePositiveDamage() {
+        assertTrue(BowEnchantments.stickyShotHitAccepted(false, 1.0));
+        assertFalse(BowEnchantments.stickyShotHitAccepted(true, 1.0));
+        for (final double damage : new double[] {0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY}) {
+            assertFalse(BowEnchantments.stickyShotHitAccepted(false, damage));
+        }
     }
 
     /** healthy=false makes the player offline and the victim invalid. */

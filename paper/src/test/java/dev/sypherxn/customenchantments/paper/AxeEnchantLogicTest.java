@@ -603,6 +603,12 @@ class AxeEnchantLogicTest {
         assertTrue(body.contains("EventUtils.isIgnoredEvent(event)"));
         assertTrue(body.contains("EventUtils.isIgnoredUUID(damager.getUniqueId())"));
         assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(damager)") && body.contains("Bukkit.isOwnedByCurrentRegion(victim)"));
+        final int pummelRoll = body.indexOf("EnchantUtils.isEventActive(CEnchantments.PUMMEL");
+        final int cleaveRoll = body.indexOf("final boolean cleave");
+        assertTrue(pummelRoll >= 0 && cleaveRoll > pummelRoll);
+        final String acceptance = body.substring(pummelRoll, cleaveRoll);
+        assertTrue(acceptance.contains("Bukkit.isOwnedByCurrentRegion(damager)")
+                && acceptance.contains("Bukkit.isOwnedByCurrentRegion(victim)"), "recheck before committing Pummel's cooldown");
         assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(living)"), "every splash target must be owned before it is read");
         assertTrue(body.contains("SyntheticHit.damage(damager, living, splash)"), "splash goes through the attributed SyntheticHit helper");
         assertFalse(body.contains("living.damage("), "no raw damage call: it would skip the synthetic marker");
@@ -802,10 +808,11 @@ class AxeEnchantLogicTest {
 
         assertTrue(clear.contains("state.recentAttackers.remove(id)"));
         assertTrue(clear.contains("state.rogueCooldowns.remove(id)"));
+        assertTrue(clear.contains("state.debuffCooldown.clear(id)"));
         for (final String handler : List.of("onQuit", "onWorldChange", "onCombatDeath")) {
             assertTrue(method(axe, handler).contains("clearPlayerState("), handler + " must clear both maps");
         }
-        assertTrue(method(axe, "clearCombatState").contains("this.combatState = new CombatState()"));
+        assertTrue(method(axe, "clearCombatState").contains("this.combatState = new CombatState("));
     }
 
     // ---- helpers ----

@@ -9,6 +9,7 @@ import dev.sypherxn.customenchantments.paper.api.objects.EnchantedArrow;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -17,8 +18,10 @@ import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -30,6 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 
 public class BowUtils {
 
@@ -229,58 +233,49 @@ public class BowUtils {
         return this.webBlocks;
     }
 
-    public void spawnWebs(Entity hitEntity, AbstractArrow arrow, WeaponHit hit) {
-        if (arrow == null || hit == null) return;
+    /** The impact handler supplies proc admission; do not roll without room for a web. */
+    @ApiStatus.Internal
+    public void spawnWebs(final Entity hitEntity, final AbstractArrow arrow, final int durationTicks, final BooleanSupplier accept) {
+        if (!Bukkit.isOwnedByCurrentRegion(arrow)
+                || (hitEntity != null && !Bukkit.isOwnedByCurrentRegion(hitEntity))) return;
 
-        if (!EnchantUtils.isEventActive(CEnchantments.STICKY_SHOT, hit.attacker(), hit.weapon(), hit.enchantments())) return;
-
-        final int durationTicks = TuningConfig.fork().stickyShotDurationTicks();
+        final List<Block> blocks;
         if (hitEntity == null) {
-            Location entityLocation = arrow.getLocation();
-
-            if (entityLocation.getBlock().getType() != Material.AIR) return;
-
-            entityLocation.getBlock().setType(Material.COBWEB);
-            this.webBlocks.add(entityLocation.getBlock());
-
-            new FoliaScheduler(this.plugin, entityLocation) {
-                @Override
-                public void run() {
-                    entityLocation.getBlock().setType(Material.AIR);
-                    webBlocks.remove(entityLocation.getBlock());
-                }
-            }.runDelayed(durationTicks);
+            final Block block = arrow.getLocation().getBlock();
+            if (block.getType() != Material.AIR) return;
+            blocks = List.of(block);
         } else {
-            setWebBlocks(hitEntity, durationTicks);
+            blocks = getCube(hitEntity.getLocation());
         }
 
-        arrow.remove();
-    }
+        if (blocks.isEmpty() || !accept.getAsBoolean()) return;
 
-    private void setWebBlocks(Entity hitEntity, int durationTicks) {
-        final Location location = hitEntity.getLocation();
+        boolean placed = false;
+        for (final Block block : blocks) {
+            if (block.getType() != Material.AIR) continue; // The use event may have filled the spot.
+            block.setType(Material.COBWEB);
+            this.webBlocks.add(block);
+            placed = true;
 
-        new FoliaScheduler(this.plugin, location) {
-            @Override
-            public void run() {
-                for (final Block block : getCube(hitEntity.getLocation())) {
-
-                    block.setType(Material.COBWEB);
-
-                    webBlocks.add(block);
-
-                    new FoliaScheduler(plugin, block.getLocation()) {
-                        @Override
-                        public void run() {
-                            if (block.getType() == Material.COBWEB) {
-                                block.setType(Material.AIR);
-                                webBlocks.remove(block);
-                            }
-                        }
-                    }.runDelayed(durationTicks);
+            new FoliaScheduler(this.plugin, block.getLocation()) {
+                @Override
+                public void run() {
+                    if (block.getType() == Material.COBWEB) block.setType(Material.AIR);
+                    webBlocks.remove(block);
                 }
-            }
-        }.execute();
+            }.runDelayed(durationTicks);
+        }
+
+        if (!placed) return;
+
+        // Finish the native impact and let all damage listeners see the arrow and its shot data.
+        try {
+            arrow.getScheduler().run(this.plugin, task -> {
+                if (arrow.isValid()) arrow.remove();
+            }, null);
+        } catch (final IllegalPluginAccessException ignored) {
+            // The plugin or scheduler is shutting down.
+        }
     }
 
     // Sticky Shot End!
@@ -291,7 +286,9 @@ public class BowUtils {
         for (double x = start.getX() - 1; x <= start.getX() + 1; x++) {
             for (double z = start.getZ() - 1; z <= start.getZ() + 1; z++) {
                 Location loc = new Location(start.getWorld(), x, start.getY(), z);
-                if (loc.getBlock().getType() == Material.AIR) newBlocks.add(loc.getBlock());
+                if (!Bukkit.isOwnedByCurrentRegion(loc)) continue;
+                final Block block = loc.getBlock();
+                if (block.getType() == Material.AIR) newBlocks.add(block);
             }
         }
 

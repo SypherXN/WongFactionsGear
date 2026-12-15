@@ -631,14 +631,16 @@ class ArmorFixLogicTest {
 
         for (final String field : List.of("this.aegisHits.remove(id)", "this.creeperHeals.remove(id)",
                 "this.ragdollCooldowns.remove(id)", "this.ragdollSessions.remove(id)",
-                "this.bloodLustCooldowns.remove(id)")) {
+                "this.bloodLustCooldowns.remove(id)", "this.debuffCooldown.clear(id)")) {
             assertTrue(clear.contains(field), field);
         }
 
         assertTrue(method(source, "onArmorQuit").contains("clearCombatState(id)"));
         assertTrue(method(source, "onRunDeath").contains("clearCombatState(id)"), "a death ends the fight too");
         assertTrue(method(source, "onArmorWorldChange").contains("clearCombatState(event.getPlayer().getUniqueId())"));
-        assertTrue(method(source, "reconcileWornRuns").contains("clearCombatState(id)"), "a reload drops it as well");
+        assertTrue(method(source, "reconcileWornRuns").contains("clearCombatState(id, false)"),
+                "reconciliation does not clear fresh debuff procs after publication");
+        assertTrue(method(source, "beginReload").contains("debuffCooldown.clear()"), "drop cooldowns even if reload fails");
 
         // The Ragdoll push carries the session it was queued under.
         final String ragdoll = method(source, "onRagdollHit");

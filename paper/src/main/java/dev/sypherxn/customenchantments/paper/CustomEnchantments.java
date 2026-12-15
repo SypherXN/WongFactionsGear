@@ -244,6 +244,10 @@ public class CustomEnchantments extends JavaPlugin {
         this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, bow, EventPriority.MONITOR, (listener, event) -> {
             if (event instanceof EntityDamageByEntityEvent hit) bow.onArrowLifestealResolved(hit);
         }, this, false);
+        // Sticky Shot reads the final hit after defenses and the other bow callbacks.
+        this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, bow, EventPriority.MONITOR, (listener, event) -> {
+            if (event instanceof EntityDamageByEntityEvent hit) bow.onStickyShotResolved(hit);
+        }, this, true);
 
         this.pluginManager.registerEvents(new ProtectionCrystalListener(), this);
         this.pluginManager.registerEvents(new AuraListener(), this);

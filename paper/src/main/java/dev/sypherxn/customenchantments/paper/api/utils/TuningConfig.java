@@ -93,6 +93,7 @@ public final class TuningConfig {
             Map.entry("Insanity", "Insanity"),
             Map.entry("Rogue", "Rogue"),
             Map.entry("DoubleStrike", "Double Strike"),
+            Map.entry("IceAspect", "Ice Aspect"),
             Map.entry("Inversion", "Inversion"),
             Map.entry("Disintegrate", "Disintegrate"),
             Map.entry("Greatsword", "Greatsword"),
@@ -178,6 +179,8 @@ public final class TuningConfig {
     private static volatile RogueSettings rogue = RogueSettings.DEFAULTS;
 
     private static volatile DoubleStrikeSettings doubleStrike = DoubleStrikeSettings.DEFAULTS;
+
+    private static volatile IceAspectSettings iceAspect = IceAspectSettings.DEFAULTS;
 
     private static volatile InversionSettings inversion = InversionSettings.DEFAULTS;
 
@@ -302,6 +305,10 @@ public final class TuningConfig {
 
     public static DoubleStrikeSettings doubleStrike() {
         return doubleStrike;
+    }
+
+    public static IceAspectSettings iceAspect() {
+        return iceAspect;
     }
 
     public static InversionSettings inversion() {
@@ -530,6 +537,11 @@ public final class TuningConfig {
 
         doubleStrike = DoubleStrikeSettings.validated(
                 config.getDouble("CosmicEnchants.DoubleStrike.Cooldown-Seconds", DoubleStrikeSettings.DEFAULTS.cooldownSeconds()),
+                warn
+        );
+
+        iceAspect = IceAspectSettings.validated(
+                config.getDouble("CosmicEnchants.IceAspect.Cooldown-Seconds", IceAspectSettings.DEFAULTS.cooldownSeconds()),
                 warn
         );
 
