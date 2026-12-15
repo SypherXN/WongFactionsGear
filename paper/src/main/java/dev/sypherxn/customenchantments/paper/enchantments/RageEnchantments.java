@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
@@ -43,9 +43,9 @@ import java.util.Map;
  */
 public class RageEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final SupportUtils support = this.platform.getSupport();
 
@@ -53,7 +53,7 @@ public class RageEnchantments implements Listener {
     private final Starter starter = this.plugin.getStarter();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -83,7 +83,7 @@ public class RageEnchantments implements Listener {
         final ItemStack item = hit.weapon();
         final Map<CEnchantment, Integer> enchantments = hit.enchantments();
 
-        this.crazyManager.getCEPlayer(damager).ifPresent(cePlayer -> {
+        this.customManager.getCEPlayer(damager).ifPresent(cePlayer -> {
             // Check if CEPlayer is null as plugins like citizen use Player objects.
             final var rageHit = PacifySettings.rageHit(PacifyState.remainingMillis(damager.getUniqueId()) > 0L, cePlayer.hasRage(),
                     levelOf(enchantments, CEnchantments.RAGE) > 0,
@@ -93,16 +93,16 @@ public class RageEnchantments implements Listener {
                     cePlayer.getRageTask().cancel();
 
                     if (rageHit == PacifySettings.RageHit.GAIN) {
-                        final double rageMax = this.crazyManager.getRageMaxLevel();
+                        final double rageMax = this.customManager.getRageMaxLevel();
                         final double gained = gainedRageMultiplier(cePlayer.getRageMultiplier(),
                                 enchantments.get(CEnchantments.RAGE.getEnchantment()),
-                                crazyManager.getRageIncrement(), rageMax);
+                                customManager.getRageIncrement(), rageMax);
                         cePlayer.setRageMultiplier(gained);
 
                         final int rageUp = raisedRageLevel(gained, cePlayer.getRageLevel());
 
                         if (rageUp > cePlayer.getRageLevel()) {
-                            rageInformPlayer(damager, Messages.RAGE_RAGE_UP, Map.of("%Level%", String.valueOf(rageUp)), ((float) rageUp / (float) (this.crazyManager.getRageMaxLevel() + 1)));
+                            rageInformPlayer(damager, Messages.RAGE_RAGE_UP, Map.of("%Level%", String.valueOf(rageUp)), ((float) rageUp / (float) (this.customManager.getRageMaxLevel() + 1)));
                             cePlayer.setRageLevel(rageUp);
                         }
                     }
@@ -114,7 +114,7 @@ public class RageEnchantments implements Listener {
                     cePlayer.setRage(true);
                     cePlayer.setRageLevel(1);
 
-                    rageInformPlayer(damager, Messages.RAGE_BUILDING, ((float) cePlayer.getRageLevel() / (float) this.crazyManager.getRageMaxLevel()));
+                    rageInformPlayer(damager, Messages.RAGE_BUILDING, ((float) cePlayer.getRageLevel() / (float) this.customManager.getRageMaxLevel()));
                 }
 
                 cePlayer.setRageTask(new FoliaScheduler(this.plugin, null, damager) {
@@ -162,7 +162,7 @@ public class RageEnchantments implements Listener {
     private void rageInformPlayer(Player player, Messages message, Map<String, String> placeholders, float progress) {
         if (message.getMessageNoPrefix().isBlank()) return;
 
-        if (this.crazyManager.useRageBossBar()) {
+        if (this.customManager.useRageBossBar()) {
             this.bossBarController.updateBossBar(player, message.getMessageNoPrefix(placeholders), progress);
         } else {
             // Action bar instead of chat: rage fires on every hit, so chat would flood.

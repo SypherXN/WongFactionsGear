@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.McMMOXpLogic;
@@ -22,7 +22,7 @@ public final class McMMOExperienceListener implements Listener {
 
     private final EnchantmentBookSettings books;
 
-    public McMMOExperienceListener(final CrazyEnchantments plugin) {
+    public McMMOExperienceListener(final CustomEnchantments plugin) {
         this.books = plugin.getStarter().getEnchantmentBookSettings();
     }
 

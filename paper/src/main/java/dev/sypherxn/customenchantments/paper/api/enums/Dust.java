@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.enums;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
@@ -31,7 +31,7 @@ public enum Dust {
     private final int min;
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Methods methods = this.plugin.getStarter().getMethods();

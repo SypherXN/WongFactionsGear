@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.utils;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /**
@@ -9,7 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class BowDebug {
 
-    private static final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     private static volatile boolean enabled = false;
 

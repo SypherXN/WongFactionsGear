@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper;
 
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith.BlackSmithManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.gkitz.KitsManager;
@@ -26,9 +26,9 @@ import org.jspecify.annotations.NonNull;
 public class Starter {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private CrazyManager crazyManager;
+    private CustomManager customManager;
     private Methods methods;
 
     // Settings.
@@ -88,7 +88,7 @@ public class Starter {
         this.plugin.pluginManager.registerEvents(this.slotCrystalListener = new SlotCrystalListener(), this.plugin);
         this.plugin.pluginManager.registerEvents(this.nameTagListener = new NameTagListener(), this.plugin);
 
-        this.crazyManager = new CrazyManager();
+        this.customManager = new CustomManager();
 
         // Plugin Utils.
         this.bowUtils = new BowUtils();
@@ -100,8 +100,8 @@ public class Starter {
         return this.methods;
     }
 
-    public CrazyManager getCrazyManager() {
-        return this.crazyManager;
+    public CustomManager getCustomManager() {
+        return this.customManager;
     }
 
     // Settings.

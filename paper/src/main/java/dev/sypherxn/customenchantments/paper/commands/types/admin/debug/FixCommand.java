@@ -5,20 +5,13 @@ import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantmentKeys;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.permissions.PermissionDefault;
 import java.util.ArrayList;
 import java.util.List;
 
 public class FixCommand extends EnchantCommand {
 
-    @Command("fix")
-    @Permission(value = "customenchantments.fix", def = PermissionDefault.OP)
-    @Syntax("/customenchantments fix")
     public void execute(final CommandSender sender) {
         final List<CEnchantments> brokenEnchantments = new ArrayList<>();
 

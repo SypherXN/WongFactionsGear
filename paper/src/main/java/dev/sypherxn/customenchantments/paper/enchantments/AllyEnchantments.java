@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.managers.AllyManager;
 import dev.sypherxn.customenchantments.paper.api.objects.AllyMob;
@@ -37,9 +37,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class AllyEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final SupportUtils support = this.platform.getSupport();
 

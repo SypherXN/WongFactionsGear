@@ -1,10 +1,10 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
@@ -42,9 +42,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class HoeEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final SupportUtils support = this.platform.getSupport();
 
@@ -57,7 +57,7 @@ public class HoeEnchantments implements Listener {
     private final Methods methods = this.starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     // Settings.
     @NotNull

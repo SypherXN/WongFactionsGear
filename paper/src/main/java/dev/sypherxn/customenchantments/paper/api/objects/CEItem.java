@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -17,13 +17,13 @@ import java.util.Map;
 public class CEItem {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -89,14 +89,14 @@ public class CEItem {
     }
 
     public boolean canAddEnchantment(Player player) {
-        return crazyManager.canAddEnchantment(player, this.cEnchantments.size(), this.vanillaEnchantments.size());
+        return customManager.canAddEnchantment(player, this.cEnchantments.size(), this.vanillaEnchantments.size());
     }
 
     public ItemStack build() {
         this.vanillaEnchantmentRemove.forEach(this.item::removeEnchantment);
         this.vanillaEnchantments.keySet().forEach(enchantment -> this.item.addUnsafeEnchantment(enchantment, this.vanillaEnchantments.get(enchantment)));
         this.cEnchantmentRemove.forEach(enchantment -> this.enchantmentBookSettings.removeEnchantment(this.item, enchantment));
-        this.crazyManager.addEnchantments(this.item, this.cEnchantments);
+        this.customManager.addEnchantments(this.item, this.cEnchantments);
 
         return this.item;
     }

@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.objects.gkitz;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import org.bukkit.inventory.ItemStack;
@@ -13,10 +13,10 @@ import java.util.Map;
 public class GKitzItem {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
-    private final CrazyManager crazyManager = this.plugin.getStarter().getCrazyManager();
+    private final CustomManager customManager = this.plugin.getStarter().getCustomManager();
     
     private final ItemBuilder itemBuilder;
     private final HashMap<CEnchantment, Integer> ceEnchantments;
@@ -38,7 +38,7 @@ public class GKitzItem {
     }
     
     /**
-     * @param enchant Crazy Enchantment
+     * @param enchant Custom Enchantment
      * @param level Level of the enchantment
      */
     public void addCEEnchantment(CEnchantment enchant, int level) {
@@ -52,7 +52,7 @@ public class GKitzItem {
         ItemStack item = this.itemBuilder.build();
 
         for (Map.Entry<CEnchantment, Integer> enchantment : this.ceEnchantments.entrySet()) {
-            this.crazyManager.addEnchantment(item, enchantment.getKey(), enchantment.getValue());
+            this.customManager.addEnchantment(item, enchantment.getKey(), enchantment.getValue());
         }
 
         return item;

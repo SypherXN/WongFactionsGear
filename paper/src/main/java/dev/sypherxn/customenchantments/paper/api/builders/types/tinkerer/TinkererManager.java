@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
@@ -31,8 +31,17 @@ import java.util.function.IntSupplier;
 
 public class TinkererManager {
 
-    private static CrazyEnchantments plugin() {
-        return JavaPlugin.getPlugin(CrazyEnchantments.class);
+    public static final String CUSTOM_ENCHANTMENTS_PATH = "Tinker.Custom-Enchantments";
+    private static final String LEGACY_ENCHANTMENTS_PATH = "Tinker.Crazy-Enchantments";
+
+    public static String customEnchantmentsPath(ConfigurationSection config) {
+        // An existing Tinker.yml may still have the old section; defaults must not mask it.
+        return !config.contains(CUSTOM_ENCHANTMENTS_PATH, true) && config.contains(LEGACY_ENCHANTMENTS_PATH, true)
+                ? LEGACY_ENCHANTMENTS_PATH : CUSTOM_ENCHANTMENTS_PATH;
+    }
+
+    private static CustomEnchantments plugin() {
+        return JavaPlugin.getPlugin(CustomEnchantments.class);
     }
 
     private static Starter starter() {
@@ -98,9 +107,10 @@ public class TinkererManager {
 
         Map<CEnchantment, Integer> ceEnchants = starter().getEnchantmentBookSettings().getEnchantments(item);
 
-        if (!ceEnchants.isEmpty()) { // CrazyEnchantments
+        if (!ceEnchants.isEmpty()) {
+            String customPath = customEnchantmentsPath(config);
             for (Map.Entry<CEnchantment, Integer> enchantment : ceEnchants.entrySet()) {
-                String[] values = config.getString("Tinker.Crazy-Enchantments." + enchantment.getKey().getName() + ".Items", "0").replaceAll(" ", "").split(",");
+                String[] values = config.getString(customPath + "." + enchantment.getKey().getName() + ".Items", "0").replaceAll(" ", "").split(",");
                 int baseAmount = Integer.parseInt(values[0]);
                 int multiplier = values.length < 2 ? 0 : Integer.parseInt(values[1]);
                 int enchantmentLevel = enchantment.getValue();
@@ -335,7 +345,7 @@ public class TinkererManager {
     }
 
     private static int getLegacyMaxDustLevelFromBook(CEBook book, FileConfiguration config, final int ceiling) {
-        String path = "Tinker.Crazy-Enchantments." + book.getEnchantment().getName() + ".Book";
+        String path = customEnchantmentsPath(config) + "." + book.getEnchantment().getName() + ".Book";
         if (!config.contains(path)) return 1;
 
         return parseLegacyDustCap(config.getString(path, "0"), book.getLevel(), ceiling);

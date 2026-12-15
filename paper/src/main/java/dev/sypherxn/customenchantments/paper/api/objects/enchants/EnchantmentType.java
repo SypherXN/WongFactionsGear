@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.objects.enchants;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -16,7 +16,7 @@ import java.util.List;
 public class EnchantmentType {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Methods methods = this.plugin.getStarter().getMethods();

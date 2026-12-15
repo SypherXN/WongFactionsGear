@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.utils;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
@@ -30,7 +30,7 @@ import java.util.logging.Level;
  * Auto Sell: sells the drops of one block break for their EconomyShopGUI sell price.
  *
  * <p>This is the only class that touches EconomyShopGUI types; it is only constructed when EconomyShopGUI or
- * EconomyShopGUI-Premium is enabled (see {@code CrazyEnchantments}).
+ * EconomyShopGUI-Premium is enabled (see {@code CustomEnchantments}).
  *
  * <p>Pricing uses {@code getShopItem}, {@code isSellAble}, {@code hasPermissions} and
  * {@code getSellPrice(OfflinePlayer, ItemStack)}; crediting uses the registered Vault economy directly
@@ -47,7 +47,7 @@ import java.util.logging.Level;
  */
 public final class AutoSellSupport implements AutoSellLogic.DropSeller<BlockDropItemEvent> {
 
-    private final CrazyEnchantments plugin;
+    private final CustomEnchantments plugin;
     private final Methods methods;
     private final EnchantmentBookSettings books;
 
@@ -55,7 +55,7 @@ public final class AutoSellSupport implements AutoSellLogic.DropSeller<BlockDrop
     private volatile boolean runtimeWarned;
     private final AtomicBoolean paymentWarned = new AtomicBoolean();
 
-    public AutoSellSupport(final CrazyEnchantments plugin) {
+    public AutoSellSupport(final CustomEnchantments plugin) {
         this.plugin = plugin;
         this.methods = plugin.getStarter().getMethods();
         this.books = plugin.getStarter().getEnchantmentBookSettings();

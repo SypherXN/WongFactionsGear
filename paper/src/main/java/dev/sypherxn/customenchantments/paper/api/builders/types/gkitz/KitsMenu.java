@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types.gkitz;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.builders.InventoryBuilder;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
@@ -38,7 +38,7 @@ public class KitsMenu extends InventoryBuilder {
 
     private final Starter starter = this.plugin.getStarter();
 
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @Override
     public InventoryBuilder build() {
@@ -60,8 +60,8 @@ public class KitsMenu extends InventoryBuilder {
             getInventory().setItem(slot, ItemBuilder.convertString(value).build());
         }
 
-        this.crazyManager.getCEPlayer(getPlayer()).ifPresent(cePlayer -> {
-            for (final GKitz kit : this.crazyManager.getGKitz()) {
+        this.customManager.getCEPlayer(getPlayer()).ifPresent(cePlayer -> {
+            for (final GKitz kit : this.customManager.getGKitz()) {
                 final ItemStack displayItem = kit.getDisplayItem().clone();
                 final List<Component> lore = new ArrayList<>();
                 final GkitCoolDown gkitCooldown = !cePlayer.canUseGKit(kit) && cePlayer.hasGkitPermission(kit) ? cePlayer.getCoolDown(kit) : new GkitCoolDown();
@@ -88,11 +88,11 @@ public class KitsMenu extends InventoryBuilder {
 
     public static class KitsListener implements Listener {
 
-        private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+        private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
         private final Starter starter = this.plugin.getStarter();
 
-        private final CrazyManager crazyManager = this.starter.getCrazyManager();
+        private final CustomManager customManager = this.starter.getCustomManager();
 
         @EventHandler(ignoreCancelled = true)
         public void onPreviewClick(InventoryClickEvent event) {
@@ -123,7 +123,7 @@ public class KitsMenu extends InventoryBuilder {
 
             if (itemStack == null || itemStack.isEmpty()) return;
 
-            this.crazyManager.getCEPlayer(player.getUniqueId()).ifPresent(cePlayer -> {
+            this.customManager.getCEPlayer(player.getUniqueId()).ifPresent(cePlayer -> {
                 if (event.getClickedInventory() != holder.getInventoryView().getTopInventory()) return;
 
                 final PersistentDataContainerView container = itemStack.getPersistentDataContainer();
@@ -134,7 +134,7 @@ public class KitsMenu extends InventoryBuilder {
 
                 if (kitName == null) return;
 
-                final GKitz kit = this.crazyManager.getGKitFromName(kitName);
+                final GKitz kit = this.customManager.getGKitFromName(kitName);
 
                 if (event.getAction() == InventoryAction.PICKUP_HALF) {
                     final int amountOfItems = kit.getPreviewItems().size() + 1; // Add 1 to account for the back button.

@@ -35,7 +35,7 @@ skip-elytra: true
 skip-shields: true
 
 # Config rules let you target items whose PDC tag was lost or never set, e.g.
-# custom armor from CrazyEnchantments or CustomCrafting. A rule matches when
+# custom armor from CustomEnchantments or CustomCrafting. A rule matches when
 # every field it specifies matches the item; multipliers of all matching rules
 # multiply together.
 #

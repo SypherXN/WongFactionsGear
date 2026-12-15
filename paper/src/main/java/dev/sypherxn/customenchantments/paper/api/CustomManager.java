@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
@@ -72,11 +72,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-public class CrazyManager {
+public class CustomManager {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final FusionPaper fusion = this.platform.getFusion();
 
@@ -153,7 +153,7 @@ public class CrazyManager {
     private int CEFailureOverride;
 
     /**
-     * Loads everything for the Crazy Enchantments plugin.
+     * Loads everything for the Custom Enchantments plugin.
      * Do not use unless needed.
      *
      * <p>The reload gate is set before the first tuning record is replaced and before the
@@ -1059,7 +1059,7 @@ public class CrazyManager {
     /**
      * Checks if the player can add more enchants to the current item based on set limits without the enchant limiter.
      * @param player The {@link Player} that has the item.
-     * @param cEnchantments The amount of crazy enchants on the item.
+     * @param cEnchantments The amount of custom enchants on the item.
      * @param vanillaEnchantments The amount of vanilla enchantments on the item.
      * @return True if they are able to add more enchants.
      */
@@ -1194,15 +1194,22 @@ public class CrazyManager {
         return items;
     }
 
+    private static final String LEGACY_GKIT_PREFIX = "crazyenchantments:";
+
     public String getNewItemString(String itemString) {
+        return normalizeItemString(itemString);
+    }
+
+    static String normalizeItemString(String itemString) {
         StringBuilder newItemString = new StringBuilder();
 
         for (String option : itemString.split(", ")) {
             String lowerOption = option.toLowerCase();
-            if (lowerOption.startsWith("enchantments:") || lowerOption.startsWith("customenchantments:") || lowerOption.startsWith("crazyenchantments:")) {
+            if (lowerOption.startsWith("enchantments:") || lowerOption.startsWith("customenchantments:")
+                    || lowerOption.startsWith(LEGACY_GKIT_PREFIX)) {
                 StringBuilder newOption = new StringBuilder();
 
-                for (String enchantment : lowerOption.replace("customenchantments:", "").replace("crazyenchantments:", "").replace("enchantments:", "").split(",")) {
+                for (String enchantment : lowerOption.substring(lowerOption.indexOf(':') + 1).split(",")) {
                     newOption.append(enchantment).append(", ");
                 }
 

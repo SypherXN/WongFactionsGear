@@ -60,7 +60,7 @@ public final class TuningConfig {
      * The pre-move CosmicEnchants section that owns a set of values, and the
      * Enchantments.yml key those values now live under as
      * {@code Enchantments.<key>.Tuning}. The key must equal the CEnchantments
-     * display name because {@code CrazyManager.load()} reads
+     * display name because {@code CustomManager.load()} reads
      * {@code "Enchantments." + name}. The mapping is not derivable by name
      * alone: the Cosmic section "Sniper" is the headshot enchant, whose key is
      * now also "Sniper" (the poison enchant it used to name is "Poison Shot"),

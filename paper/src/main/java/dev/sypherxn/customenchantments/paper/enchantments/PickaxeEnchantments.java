@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -51,7 +51,7 @@ import java.util.function.IntConsumer;
 public class PickaxeEnchantments implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -60,7 +60,7 @@ public class PickaxeEnchantments implements Listener {
     private final Methods methods = this.starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -136,7 +136,7 @@ public class PickaxeEnchantments implements Listener {
         Block block = event.getClickedBlock();
 
         if (block == null || !Bukkit.isOwnedByCurrentRegion(block.getLocation())
-                || block.isEmpty() || !this.crazyManager.getBlastBlockList().contains(block.getType())) return;
+                || block.isEmpty() || !this.customManager.getBlastBlockList().contains(block.getType())) return;
 
         HashMap<Block, BlockFace> blockFace = new HashMap<>();
         blockFace.put(block, event.getBlockFace());
@@ -182,7 +182,7 @@ public class PickaxeEnchantments implements Listener {
                 if (!Bukkit.isOwnedByCurrentRegion(block.getLocation())) continue;
                 // The break clears the material, so the roll has to read it first.
                 final Material type = block.getType();
-                if (block.isEmpty() || !crazyManager.getBlastBlockList().contains(type)) continue;
+                if (block.isEmpty() || !customManager.getBlastBlockList().contains(type)) continue;
                 if (breakBlastBlock(player, block, currentItem, blockList, fuse)) continue;
                 // One Prospector roll per block Detonate really broke; a vetoed break returned above.
                 rollProspector(player, type, currentItem, enchantments, xp -> dropProspectorXp(block, xp));
@@ -205,7 +205,7 @@ public class PickaxeEnchantments implements Listener {
 
             // The hook receives the exact event this break creates, so a nested drop event for the same block and
             // player cannot be mistaken for the Blast one.
-            return this.methods.playerBreakBlock(player, block, tool, this.crazyManager.isDropBlocksBlast(), binding == null ? null : binding::bind);
+            return this.methods.playerBreakBlock(player, block, tool, this.customManager.isDropBlocksBlast(), binding == null ? null : binding::bind);
         } finally {
             if (previous == null) this.blastSmelting.remove();
             else this.blastSmelting.set(previous);
@@ -238,7 +238,7 @@ public class PickaxeEnchantments implements Listener {
 
         for (Block block : blockList) {
             if (block.isEmpty()) continue;
-            if (this.methods.playerBreakBlock(player, block, currentItem, this.crazyManager.isDropBlocksVeinMiner())) continue;
+            if (this.methods.playerBreakBlock(player, block, currentItem, this.customManager.isDropBlocksVeinMiner())) continue;
             if (damage) this.methods.removeDurability(currentItem, player, enchantments);
         }
 

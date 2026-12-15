@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.objects.gkitz;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import org.bukkit.inventory.ItemStack;
@@ -13,10 +13,10 @@ import java.util.List;
 public class GKitz {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
-    private final CrazyManager crazyManager = this.plugin.getStarter().getCrazyManager();
+    private final CustomManager customManager = this.plugin.getStarter().getCustomManager();
     
     private final int slot;
     private final String name;
@@ -91,18 +91,18 @@ public class GKitz {
 
         for (String itemString : this.itemStrings) {
             //This is used to convert old v1.7- gkit files to use newer way.
-            itemString = this.crazyManager.getNewItemString(itemString);
+            itemString = this.customManager.getNewItemString(itemString);
 
             GKitzItem item = new GKitzItem(ItemBuilder.convertString(itemString));
 
             for (String option : itemString.split(", ")) {
                 try {
-                    CEnchantment enchantment = this.crazyManager.getEnchantmentFromName(option.split(":")[0]);
+                    CEnchantment enchantment = this.customManager.getEnchantmentFromName(option.split(":")[0]);
                     String level = option.split(":")[1];
 
                     if (enchantment != null) {
                         if (level.contains("-")) {
-                            int randomLevel = this.crazyManager.pickLevel(Integer.parseInt(level.split("-")[0]), Integer.parseInt(level.split("-")[1]));
+                            int randomLevel = this.customManager.pickLevel(Integer.parseInt(level.split("-")[0]), Integer.parseInt(level.split("-")[1]));
 
                             if (randomLevel > 0) item.addCEEnchantment(enchantment, randomLevel);
                         } else {

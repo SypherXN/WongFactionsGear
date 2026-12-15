@@ -50,11 +50,11 @@ class RageEnchantLogicTest {
         }
 
         // Shared per-player state and stacking rules stay in the one handler.
-        assertTrue(rage.contains("this.crazyManager.getCEPlayer(damager)"));
+        assertTrue(rage.contains("this.customManager.getCEPlayer(damager)"));
         assertTrue(rage.contains("PacifySettings.rageHit("));
         assertTrue(rage.contains("HitAccumulator.multiply(event, cePlayer.getRageMultiplier());"));
         assertTrue(rage.contains("gainedRageMultiplier("));
-        assertTrue(rage.contains("final double rageMax = this.crazyManager.getRageMaxLevel();"));
+        assertTrue(rage.contains("final double rageMax = this.customManager.getRageMaxLevel();"));
         assertTrue(rage.contains("}.runDelayed(40));"));
 
         // Nothing of Rage's hit logic may remain in the per-weapon handlers.
@@ -66,7 +66,7 @@ class RageEnchantLogicTest {
 
     @Test
     void rageIsRegisteredAfterTheSharedLayerAndBeforeWeaponLanes() throws IOException {
-        final String plugin = read(JAVA + "CrazyEnchantments.java");
+        final String plugin = read(JAVA + "CustomEnchantments.java");
         final String bow = read(JAVA + "enchantments/BowEnchantments.java");
 
         final int modifiers = plugin.indexOf("new DamageModifierListener()");

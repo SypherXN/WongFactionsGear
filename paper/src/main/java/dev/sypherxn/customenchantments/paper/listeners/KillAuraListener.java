@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
@@ -31,7 +31,7 @@ public class KillAuraListener implements Listener {
 
     private static final long RECENT_DAMAGE_WINDOW_MILLIS = KillAuraLogic.RECENT_DAMAGE_WINDOW_MILLIS;
 
-    private final CrazyEnchantments plugin;
+    private final CustomEnchantments plugin;
     private final Methods methods;
     private final EnchantmentBookSettings books;
     private final ConcurrentHashMap<UUID, ConcurrentHashMap<UUID, Long>> recentDamage = new ConcurrentHashMap<>();
@@ -40,7 +40,7 @@ public class KillAuraListener implements Listener {
     private record BountyHit(UUID player, UUID mob, DamageSource source, long time) {}
     private record BountyIncrease(BountyHit hit, int before, int extras) {}
 
-    public KillAuraListener(CrazyEnchantments plugin) {
+    public KillAuraListener(CustomEnchantments plugin) {
         this.plugin = plugin;
         this.methods = plugin.getStarter().getMethods();
         this.books = plugin.getStarter().getEnchantmentBookSettings();

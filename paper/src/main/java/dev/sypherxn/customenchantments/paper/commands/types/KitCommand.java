@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.commands.types;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.gkitz.KitsMenu;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -23,11 +23,11 @@ import java.util.Optional;
 @Command(value = "gkitz")
 public class KitCommand {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     private final Starter starter = this.plugin.getStarter();
 
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @Command
     @Permission(value = "customenchantments.gkitz", def = PermissionDefault.TRUE)
@@ -42,8 +42,8 @@ public class KitCommand {
     @Permission(value = "customenchantments.gkitz.reset", def = PermissionDefault.OP)
     @Syntax("/gkitz reset <kit> [player]")
     public void reset(final CommandSender sender, @Suggestion("kits") final String kit, final Player player) {
-        Optional.ofNullable(this.crazyManager.getGKitFromName(kit)).ifPresentOrElse(gkit -> {
-            this.crazyManager.getCEPlayer(player.getUniqueId()).ifPresent(cePlayer -> {
+        Optional.ofNullable(this.customManager.getGKitFromName(kit)).ifPresentOrElse(gkit -> {
+            this.customManager.getCEPlayer(player.getUniqueId()).ifPresent(cePlayer -> {
                 cePlayer.removeCoolDown(gkit);
 
                 final Map<String, String> placeholders = new HashMap<>();
@@ -76,8 +76,8 @@ public class KitCommand {
 
         final boolean ignoreCooldown = safePlayer.hasPermission("customenchantments.gkitz.give");
 
-        Optional.ofNullable(this.crazyManager.getGKitFromName(kit)).ifPresentOrElse(gkit -> {
-            this.crazyManager.getCEPlayer(safePlayer.getUniqueId()).ifPresent(cePlayer -> {
+        Optional.ofNullable(this.customManager.getGKitFromName(kit)).ifPresentOrElse(gkit -> {
+            this.customManager.getCEPlayer(safePlayer.getUniqueId()).ifPresent(cePlayer -> {
                 final Map<String, String> placeholders = new HashMap<>();
 
                 placeholders.put("%Player%", safePlayer.getName());

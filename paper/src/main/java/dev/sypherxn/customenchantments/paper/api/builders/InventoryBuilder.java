@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.builders;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.enchants.EnchantmentType;
 import dev.sypherxn.customenchantments.paper.api.objects.gkitz.GKitz;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
@@ -16,7 +16,7 @@ import org.jetbrains.annotations.NotNull;
 public abstract class InventoryBuilder implements InventoryHolder {
 
     @NotNull
-    protected final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    protected final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     protected final Server server = this.plugin.getServer();
 

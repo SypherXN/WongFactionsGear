@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
@@ -38,7 +38,7 @@ public class LostBook {
         try { // If the sound doesn't exist it will not error.
             this.sound = Sound.valueOf(sound);
         } catch (Exception e) {
-            CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+            CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
             plugin.getServer().getLogger().info(("The sound " + sound + " is not a sound found in this minecraft version."));
             this.sound = null;
         }

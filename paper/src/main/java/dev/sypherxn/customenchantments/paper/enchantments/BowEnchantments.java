@@ -1,10 +1,10 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
 import dev.durabilitymodifier.DurabilityModule;
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.managers.BowEnchantmentManager;
@@ -94,9 +94,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public class BowEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final FusionPaper fusion = this.platform.getFusion();
 
@@ -681,7 +681,7 @@ public class BowEnchantments implements Listener {
     /**
      * Venom's poison, applied only to a hit that was not cancelled. Registered
      * explicitly at MONITOR after Arrow Deflect and Feign Death (see
-     * CrazyEnchantments), with cancelled hits included so a cancelled proc is
+     * CustomEnchantments), with cancelled hits included so a cancelled proc is
      * dropped. Same duration and amplifier as before. When Virus was deferred it
      * runs here, after the poison, so it can still extend it. This callback
      * never touches the hit's damage.

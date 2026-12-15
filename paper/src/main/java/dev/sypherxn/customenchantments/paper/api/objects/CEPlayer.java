@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.gkitz.GKitz;
@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 public class CEPlayer {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     private final Server server = this.plugin.getServer();
 

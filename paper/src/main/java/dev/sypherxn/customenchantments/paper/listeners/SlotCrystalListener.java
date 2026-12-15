@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
@@ -27,7 +27,7 @@ import java.util.Map;
 public class SlotCrystalListener implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -57,10 +57,10 @@ public class SlotCrystalListener implements Listener {
 
         if (item == null || item.isEmpty() || !isSlotCrystal(crystalItem) || isSlotCrystal(item)) return;
 
-        int maxEnchants = this.starter.getCrazyManager().getPlayerMaxEnchantments(player);
-        int enchAmount = this.enchantmentBookSettings.getEnchantmentAmount(item, this.starter.getCrazyManager().checkVanillaLimit());
-        int baseEnchants = this.starter.getCrazyManager().getPlayerBaseEnchantments(player);
-        int limiter = this.starter.getCrazyManager().getEnchantmentLimiter(item);
+        int maxEnchants = this.starter.getCustomManager().getPlayerMaxEnchantments(player);
+        int enchAmount = this.enchantmentBookSettings.getEnchantmentAmount(item, this.starter.getCustomManager().checkVanillaLimit());
+        int baseEnchants = this.starter.getCustomManager().getPlayerBaseEnchantments(player);
+        int limiter = this.starter.getCustomManager().getEnchantmentLimiter(item);
 
         event.setCancelled(true);
 
@@ -80,7 +80,7 @@ public class SlotCrystalListener implements Listener {
 
         crystalItem.setAmount(crystalItem.getAmount() - 1);
         event.getCursor().setAmount(crystalItem.getAmount());
-        event.setCurrentItem(this.starter.getCrazyManager().changeEnchantmentLimiter(item, -1));
+        event.setCurrentItem(this.starter.getCustomManager().changeEnchantmentLimiter(item, -1));
 
         final Map<String, String> placeholders = new HashMap<>();
 

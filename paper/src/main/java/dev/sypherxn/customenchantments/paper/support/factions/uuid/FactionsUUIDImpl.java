@@ -45,7 +45,7 @@ public final class FactionsUUIDImpl extends Mod {
             } catch (final LinkageError error) {
                 // A fork can expose the Factions API marker without every class this
                 // support uses; losing ally checks beats failing plugin startup.
-                Bukkit.getLogger().warning("[CrazyEnchantments] Factions support could not load: " + error);
+                Bukkit.getLogger().warning("[CustomEnchantments] Factions support could not load: " + error);
             }
         }
 

@@ -5,20 +5,13 @@ import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.permissions.PermissionDefault;
 import java.util.ArrayList;
 import java.util.List;
 
 public class DebugCommand extends EnchantCommand {
 
-    @Command("debug")
-    @Permission(value = "customenchantments.debug", def = PermissionDefault.OP)
-    @Syntax("/customenchantments debug")
     public void execute(final CommandSender sender) {
         final List<String> brokenEnchantments = new ArrayList<>();
         final List<String> brokenEnchantmentTypes = new ArrayList<>();

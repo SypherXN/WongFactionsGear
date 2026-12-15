@@ -1,10 +1,10 @@
 # GearSets
 
-Embedded full-armor set bonus module wired into `CrazyEnchantments` (`GearSetsModule`). Uses `sets.yml` and preserves the legacy `gearsets` PDC namespace.
+Embedded full-armor set bonus module wired into `CustomEnchantments` (`GearSetsModule`). Uses `sets.yml` and preserves the legacy `gearsets` PDC namespace.
 
 ## Wiring & Legacy Migration
 
-- Enabled in `CrazyEnchantments.java` (`onEnable`) after `DurabilityModule` and immediately **before** `DamageFinalizerListener` so GearSets' damage lanes run last at `HIGHEST` among WongFactionsGear listeners.
+- Enabled in `CustomEnchantments.java` (`onEnable`) after `DurabilityModule` and immediately **before** `DamageFinalizerListener` so GearSets' damage lanes run last at `HIGHEST` among WongFactionsGear listeners.
 - `LegacyMigration` runs only when the plugin data directory is absent or empty, copying `GearSets/sets.yml` → `sets.yml` if the destination does not exist (legacy files are kept).
 
 ## Configuration (`sets.yml`)
@@ -70,7 +70,7 @@ Issued pieces receive fixed attributes and max durability regardless of configur
 
 ### Damage Pipeline Integration
 
-Runs at **`HIGHEST`** (`ignoreCancelled = true`), registered after all CrazyEnchantments damage listeners and right before `DamageFinalizerListener`. Feeds `HitAccumulator` two separate multiplicative lanes, then clamps non-negative:
+Runs at **`HIGHEST`** (`ignoreCancelled = true`), registered after all CustomEnchantments damage listeners and right before `DamageFinalizerListener`. Feeds `HitAccumulator` two separate multiplicative lanes, then clamps non-negative:
 
 1. **Dealt lane:** `1 + dealtPercent / 100`
    - PvP (`Player` attacker vs `Player` victim, non-self): `damage-dealt` (+ `bow-damage-dealt` if arrow fired from a `BOW`).

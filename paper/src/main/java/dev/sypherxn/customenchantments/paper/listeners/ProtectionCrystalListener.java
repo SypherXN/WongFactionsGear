@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
@@ -25,7 +25,7 @@ import java.util.List;
 public class ProtectionCrystalListener implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();

@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -22,7 +22,7 @@ import java.util.Random;
 public class CEBook {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -208,7 +208,7 @@ public class CEBook {
      * @return Destroy rate of the book or the override value if set in config.yml
      */
     public int getDestroyRate() {
-        return this.starter.getCrazyManager().getCEFailureOverride() == -1 ? this.destroyRate : this.starter.getCrazyManager().getCEFailureOverride();
+        return this.starter.getCustomManager().getCEFailureOverride() == -1 ? this.destroyRate : this.starter.getCustomManager().getCEFailureOverride();
     }
     
     /**
@@ -225,7 +225,7 @@ public class CEBook {
      * @return The success rate of the book or the override value if set in config.yml.
      */
     public int getSuccessRate() {
-        return this.starter.getCrazyManager().getCESuccessOverride() == -1 ? this.successRate : this.starter.getCrazyManager().getCESuccessOverride();
+        return this.starter.getCustomManager().getCESuccessOverride() == -1 ? this.successRate : this.starter.getCustomManager().getCESuccessOverride();
     }
     
     /**

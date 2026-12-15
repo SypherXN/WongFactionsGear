@@ -5,16 +5,10 @@ import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.Category;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Optional;
-import dev.triumphteam.cmd.core.annotations.Suggestion;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.permissions.PermissionDefault;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,11 +45,8 @@ public class RandomGearCommand extends EnchantCommand {
 
     private static final Random RANDOM = new Random();
 
-    @Command("randomgear")
-    @Permission(value = "customenchantments.randomgear", def = PermissionDefault.OP)
-    @Syntax("/customenchantments randomgear <hand|material> <rarity|any|mixed> <count|min-max> [player]")
     public void execute(final CommandSender player, final String source, final String rarity, final String count,
-                        @Suggestion("players") @Optional final Player target) {
+                        final Player target) {
         // Console and RCON run reward commands, so the sender may not be a player.
         final Player destination;
 
@@ -176,7 +167,7 @@ public class RandomGearCommand extends EnchantCommand {
             selection = rollMixed(pool, existing, requested, free, RANDOM);
         } else {
             final List<CEnchantment> sourceList = any
-                    ? this.crazyManager.getRegisteredEnchantments()
+                    ? this.customManager.getRegisteredEnchantments()
                     : category.getEnabledEnchantments();
 
             final List<Candidate> pool = new ArrayList<>();
@@ -224,7 +215,7 @@ public class RandomGearCommand extends EnchantCommand {
             report.append("lvl &e").append(roll.level()).append("&7)");
         }
 
-        this.crazyManager.addEnchantments(item, additions);
+        this.customManager.addEnchantments(item, additions);
 
         if (fromHand) {
             this.methods.setItemInHand(target, item);
@@ -254,14 +245,14 @@ public class RandomGearCommand extends EnchantCommand {
      * base/max limits and the item's slot-crystal upgrades both apply.
      */
     private int freeSlots(final Player player, final ItemStack item) {
-        if (!this.crazyManager.checkMaxEnchantments()
+        if (!this.customManager.checkMaxEnchantments()
                 || player.hasPermission("customenchantments.bypass.limit")) return Integer.MAX_VALUE;
 
         final int cap = Math.min(
-                this.crazyManager.getPlayerBaseEnchantments(player) - this.crazyManager.getEnchantmentLimiter(item),
-                this.crazyManager.getPlayerMaxEnchantments(player));
+                this.customManager.getPlayerBaseEnchantments(player) - this.customManager.getEnchantmentLimiter(item),
+                this.customManager.getPlayerMaxEnchantments(player));
 
-        return cap - this.bookSettings.getEnchantmentAmount(item, this.crazyManager.checkVanillaLimit());
+        return cap - this.bookSettings.getEnchantmentAmount(item, this.customManager.checkVanillaLimit());
     }
 
     private Category findTier(final String name) {

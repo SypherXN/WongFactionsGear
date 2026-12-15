@@ -1,6 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer;
 
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DustData;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
@@ -205,6 +206,25 @@ class TinkerDustCapTest {
         assertEquals(5, ((Number) caps.get("Elite")).intValue());
         assertEquals(10, ((Number) caps.get("Ultimate")).intValue());
         assertEquals(50, ((Number) caps.get("Legendary")).intValue());
+    }
+
+    @Test
+    void usesTheRenamedTinkerSectionWithoutMaskingExistingValues() {
+        final String customPath = "Tinker.Custom-Enchantments";
+        final String legacyPath = "Tinker.Crazy-Enchantments";
+        final YamlConfiguration shipped = YamlConfiguration.loadConfiguration(Path.of("src/main/resources/Tinker.yml").toFile());
+        assertTrue(shipped.isConfigurationSection(customPath));
+        assertFalse(shipped.contains(legacyPath));
+
+        final YamlConfiguration installed = new YamlConfiguration();
+        installed.setDefaults(shipped);
+        assertEquals(customPath, TinkererManager.customEnchantmentsPath(installed));
+
+        installed.set(legacyPath + ".Test.Book", "5, 1");
+        assertEquals(legacyPath, TinkererManager.customEnchantmentsPath(installed));
+
+        installed.set(customPath + ".Test.Book", "10, 1");
+        assertEquals(customPath, TinkererManager.customEnchantmentsPath(installed));
     }
 
     @Test

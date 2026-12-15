@@ -39,8 +39,8 @@ class ShopBookRatesTest {
         final ScriptedRandom random = new ScriptedRandom(0, 100);
 
         // Both ends are reachable, so the roll is 0-100 inclusive rather than 1-100.
-        assertEquals(0, CrazyManager.rollBookRate(random));
-        assertEquals(100, CrazyManager.rollBookRate(random));
+        assertEquals(0, CustomManager.rollBookRate(random));
+        assertEquals(100, CustomManager.rollBookRate(random));
         // One draw per rate: the second roll must not reuse the first value.
         assertEquals(List.of(101, 101), random.bounds);
     }

@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
@@ -55,7 +55,7 @@ public class NameTagListener implements Listener {
     /** What a grant actually delivered; {@code dropped} names what had to go on the ground. */
     public record Delivery(int requested, int delivered, int dropped) {}
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     private final Map<UUID, NameTagSession> sessions = new ConcurrentHashMap<>();
 

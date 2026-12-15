@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.controllers;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.objects.CEBook;
@@ -27,7 +27,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public class LostBookController implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -36,7 +36,7 @@ public class LostBookController implements Listener {
     private final Methods methods = this.starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -68,7 +68,7 @@ public class LostBookController implements Listener {
 
         LostBook lostBook = category.getLostBook();
 
-        CEBook book = crazyManager.getRandomEnchantmentBook(category, ThreadLocalRandom.current());
+        CEBook book = customManager.getRandomEnchantmentBook(category, ThreadLocalRandom.current());
 
         if (book == null) {
             player.sendMessage(ColorUtils.getPrefix("&cThe category &6" + category.getName() + " &chas no enchantments assigned to it."));

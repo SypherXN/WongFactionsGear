@@ -1,8 +1,8 @@
-# Contributing to CrazyEnchantments
+# Contributing to WongFactionsGear
 Contributions to the project are always welcome, Pull Requests do have some guidelines before being approved.
 
 ### Prerequisites
-A list of things necessary to make sure you can build CrazyEnchantments properly.
+A list of things necessary to make sure you can build WongFactionsGear properly.
 * Java 21 ( Adoptium or Corretto is recommended )
 * Intellij IDEA
     * > https://www.jetbrains.com/idea/download/
@@ -13,7 +13,7 @@ A list of things necessary to make sure you can build CrazyEnchantments properly
 ### Installation
 1. Clone the repo
    ```sh
-   git clone https://github.com/Crazy-Crew/CrazyEnchantments.git
+   git clone https://github.com/SypherXN/WongFactionsGear.git
    ```
 2. Open the repository using Intellij IDEA & wait until it finishes downloading/indexing.
 3. Run the build task.

@@ -1,6 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer.TinkererManager;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import com.ryderbelserion.fusion.core.api.enums.Level;
 import com.ryderbelserion.fusion.paper.FusionPaper;
@@ -12,9 +13,9 @@ import java.io.File;
 
 public class MigrateManager {
 
-    private static final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private static final CrazyPlatform platform = plugin.getPlatform();
+    private static final CustomPlatform platform = plugin.getPlatform();
 
     private static final FusionPaper fusion = platform.getFusion();;
 
@@ -69,13 +70,14 @@ public class MigrateManager {
             }
         }
 
-        final ConfigurationSection custom = secondConfiguration.getConfigurationSection("Tinker.Crazy-Enchantments");
+        final ConfigurationSection custom = secondConfiguration.getConfigurationSection(
+                TinkererManager.customEnchantmentsPath(secondConfiguration));
 
         if (custom == null) {
             fusion.log(Level.WARNING, "The black-smith section cannot be found in config.yml, It's possible the file is badly formatted!");
         } else {
             for (String enchantment : custom.getKeys(false)) {
-                final ConfigurationSection type = secondConfiguration.getConfigurationSection("Tinker.Crazy-Enchantments." + enchantment);
+                final ConfigurationSection type = custom.getConfigurationSection(enchantment);
 
                 if (type == null) {
                     fusion.log(Level.WARNING, "The enchantment {} could not be found in the tinker.yml", enchantment);
@@ -84,9 +86,9 @@ public class MigrateManager {
                 }
 
                 for (String itemBook : type.getKeys(false)) {
-                    int value = secondConfiguration.getInt("Tinker.Crazy-Enchantments." + enchantment + "." + itemBook);
+                    int value = type.getInt(itemBook);
 
-                    TINKER.set("Tinker.Crazy-Enchantments." + enchantment + "." + itemBook, value + ", " + 1);
+                    TINKER.set(TinkererManager.CUSTOM_ENCHANTMENTS_PATH + "." + enchantment + "." + itemBook, value + ", " + 1);
                 }
             }
         }

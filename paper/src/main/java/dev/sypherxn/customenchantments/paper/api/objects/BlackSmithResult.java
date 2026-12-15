@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith.BlackSmithManager;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import org.bukkit.enchantments.Enchantment;
@@ -22,9 +22,9 @@ public class BlackSmithResult {
     public BlackSmithResult(Player player, ItemStack mainItem, ItemStack subItem) {
         resultItem = mainItem.clone();
 
-        CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+        CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-        CrazyManager crazyManager = plugin.getStarter().getCrazyManager();
+        CustomManager customManager = plugin.getStarter().getCustomManager();
 
         Starter starter = plugin.getStarter();
 

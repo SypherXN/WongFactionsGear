@@ -1,5 +1,5 @@
 name: '${name}'
-main: 'dev.sypherxn.customenchantments.paper.CrazyEnchantments'
+main: 'dev.sypherxn.customenchantments.paper.CustomEnchantments'
 
 authors:
   - ryderbelserion
@@ -12,7 +12,7 @@ description: '${description}'
 
 website: '${website}'
 
-provides: [CustomEnchantments, CrazyEnchantments, GearSets, DurabilityModifier, StrengthModifier]
+provides: [CustomEnchantments, GearSets, DurabilityModifier, StrengthModifier]
 
 softdepend:
   - WorldGuard

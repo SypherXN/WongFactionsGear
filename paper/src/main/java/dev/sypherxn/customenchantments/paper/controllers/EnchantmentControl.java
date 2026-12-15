@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.controllers;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.Scrolls;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -36,7 +36,7 @@ import java.util.Map;
 public class EnchantmentControl implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = plugin.getStarter();
@@ -45,7 +45,7 @@ public class EnchantmentControl implements Listener {
     private final Methods methods = starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = starter.getCrazyManager();
+    private final CustomManager customManager = starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = starter.getEnchantmentBookSettings();
@@ -90,7 +90,7 @@ public class EnchantmentControl implements Listener {
                 if (!methods.isEventCancelled(new BookApplyEvent(player, item, ceBook))) {
                     final ItemStack clone = item.clone();
 
-                    this.crazyManager.addEnchantment(clone, enchantment, ceBook.getLevel());
+                    this.customManager.addEnchantment(clone, enchantment, ceBook.getLevel());
 
                     event.setCurrentItem(clone);
 
@@ -145,7 +145,7 @@ public class EnchantmentControl implements Listener {
 
         }
 
-        if (!crazyManager.canAddEnchantment(player, item)) {
+        if (!customManager.canAddEnchantment(player, item)) {
             player.sendMessage(Messages.HIT_ENCHANTMENT_MAX.getMessage());
             return;
         }
@@ -162,7 +162,7 @@ public class EnchantmentControl implements Listener {
         if (preApplyEvent.getSuccessful()) {
             final ItemStack clone = item.clone();
 
-            this.crazyManager.addEnchantment(clone, enchantment, ceBook.getLevel());
+            this.customManager.addEnchantment(clone, enchantment, ceBook.getLevel());
 
             event.setCurrentItem(clone);
 
@@ -192,7 +192,7 @@ public class EnchantmentControl implements Listener {
 
         player.sendMessage(Messages.BOOK_FAILED.getMessage());
         methods.playItemBreak(player, book);
-        if (config.getBoolean("Settings.EnchantmentOptions.Limit.Change-On-Fail", true)) event.setCurrentItem(crazyManager.changeEnchantmentLimiter(item, 1));
+        if (config.getBoolean("Settings.EnchantmentOptions.Limit.Change-On-Fail", true)) event.setCurrentItem(customManager.changeEnchantmentLimiter(item, 1));
         player.setItemOnCursor(null);
     }
 
@@ -230,7 +230,7 @@ public class EnchantmentControl implements Listener {
         new FoliaScheduler(this.plugin, null, player) {
             @Override
             public void run() {
-                crazyManager.updatePlayerEffects(player);
+                customManager.updatePlayerEffects(player);
             }
         }.runDelayed(5);
     }

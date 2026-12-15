@@ -32,7 +32,7 @@ import java.util.List;
 
 /**
  * Re-evaluates sets on every equip path and applies combat modifiers. Damage runs at HIGHEST so the
- * set percentage composes after ordinary handlers; CrazyEnchantments also uses HIGHEST, so live
+ * set percentage composes after ordinary handlers; CustomEnchantments also uses HIGHEST, so live
  * ordering between the two plugins cannot be guaranteed by unit tests.
  *
  * <p>Combat effects read worn armour through {@link GearSetsService#setFor(Player)} at event time,
@@ -116,7 +116,7 @@ public final class GearSetsListeners implements Listener {
                 dealt += attackerSet.effects().bowDamageDealt();
             }
             // Last lane, and taken stays its own multiplicative factor so it can never
-            // merge into the CrazyEnchantments additive bonus cap.
+            // merge into the CustomEnchantments additive bonus cap.
             if (dealt != 0.0) {
                 HitAccumulator.multiply(event, DamageMath.dealtMultiplier(dealt));
             }

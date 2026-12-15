@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
@@ -39,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class DefensiveArmorListener implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
     private final SupportUtils support = this.plugin.getPlatform().getSupport();
     private final EnchantmentBookSettings books = this.plugin.getStarter().getEnchantmentBookSettings();
     private final Map<UUID, Long> nextArrowHit = new ConcurrentHashMap<>();

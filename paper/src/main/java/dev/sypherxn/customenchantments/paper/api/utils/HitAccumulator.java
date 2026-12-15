@@ -8,7 +8,7 @@ import java.util.WeakHashMap;
 /**
  * One ordered damage calculation per hit.
  *
- * <p>Every base-space CrazyEnchantments bonus in the HIGHEST cluster appends a
+ * <p>Every base-space CustomEnchantments bonus in the HIGHEST cluster appends a
  * lane here instead of writing the event. The lanes fold in the order they run,
  * {@code ((raw * m1 + a1) * m2 + a2) ...}, so a flat bonus is still scaled by the
  * multipliers that come after it. A finalizer writes the running total to the

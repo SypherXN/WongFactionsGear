@@ -3,15 +3,10 @@ package dev.sypherxn.customenchantments.paper.commands.types.admin;
 import dev.sypherxn.customenchantments.paper.api.enums.Dust;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.Scrolls;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Suggestion;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.permissions.PermissionDefault;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -19,10 +14,7 @@ import java.util.Optional;
 
 public class DustCommand extends dev.sypherxn.customenchantments.paper.commands.EnchantCommand {
 
-    @Command(value = "dust")
-    @Permission(value = "customenchantments.dust", def = PermissionDefault.OP)
-    @Syntax("/customenchantments dust <destroy,failed,mystery,success> <amount> [player]")
-    public void execute(final CommandSender sender, @Suggestion("dust") final String name, @Suggestion("numbers") final int amount, final Player player, @Suggestion("numbers") final int percent) {
+    public void execute(final CommandSender sender, final String name, final int amount, final Player player, final int percent) {
         final PlayerInventory inventory = player.getInventory();
 
         if (inventory.firstEmpty() == -1) {

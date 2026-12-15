@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.builders.InventoryBuilder;
@@ -61,7 +61,7 @@ public class BlackSmithMenu extends InventoryBuilder {
         private final int outputSlot = 17;
 
         @NotNull
-        private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+        private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
         @NotNull
         private final Starter starter = this.plugin.getStarter();

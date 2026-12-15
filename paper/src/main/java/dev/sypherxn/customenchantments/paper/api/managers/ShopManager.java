@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.managers;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.enums.ShopOption;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -20,7 +20,7 @@ import java.util.Map;
 public class ShopManager {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -38,7 +38,7 @@ public class ShopManager {
         this.customizerItems.clear();
         this.shopItems.clear();
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
-        this.inventoryName = ColorUtils.color(config.getString("Settings.InvName", "&4&l&nCrazy Enchanter"));
+        this.inventoryName = ColorUtils.color(config.getString("Settings.InvName", "&4&l&nCustom Enchanter"));
         this.inventorySize = config.getInt("Settings.GUISize", 54);
         this.enchantmentTableShop = config.getBoolean("Settings.EnchantmentOptions.Right-Click-Enchantment-Table", false);
 

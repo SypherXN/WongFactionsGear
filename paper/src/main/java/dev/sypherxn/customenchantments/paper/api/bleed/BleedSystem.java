@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.bleed;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.events.BleedTickEvent;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
@@ -325,8 +325,8 @@ public final class BleedSystem implements Listener {
         if (lease != null) cleanup(lease);
     }
 
-    private static CrazyEnchantments plugin() {
-        return JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static CustomEnchantments plugin() {
+        return JavaPlugin.getPlugin(CustomEnchantments.class);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

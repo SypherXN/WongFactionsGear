@@ -7,16 +7,16 @@ import java.util.Locale;
 
 public enum DataKeys {
 
-    dust("Crazy_Dust", PersistentDataType.STRING),
+    dust("Custom_Dust", PersistentDataType.STRING),
     white_scroll_protection("White_Scroll_Protection", PersistentDataType.STRING),
-    enchantments("CrazyEnchants", PersistentDataType.STRING),
+    enchantments("CustomEnchants", PersistentDataType.STRING),
     stored_enchantments("Stored_Enchantments", PersistentDataType.STRING),
     protection_crystal("is_Protections_Crystal", PersistentDataType.BOOLEAN),
     protected_item("isProtected", PersistentDataType.BOOLEAN),
     scrambler("isScrambler", PersistentDataType.BOOLEAN),
     lost_book("Lost_Book_Type", PersistentDataType.STRING),
     no_firework_damage("no_firework_damage", PersistentDataType.BOOLEAN),
-    scroll("Crazy_Scroll", PersistentDataType.STRING),
+    scroll("Custom_Scroll", PersistentDataType.STRING),
     experience("Experience", PersistentDataType.STRING),
     limit_reducer("Limit_Reducer", PersistentDataType.INTEGER),
     slot_crystal("Slot_Crystal", PersistentDataType.BOOLEAN),

@@ -469,7 +469,7 @@ class ArmorFixLogicTest {
 
     @Test
     void feignRunsAfterSwordBonusesAndRetriesOnlyUndecidedHitsAfterTheFolds() throws IOException {
-        final String plugin = read(JAVA + "CrazyEnchantments.java");
+        final String plugin = read(JAVA + "CustomEnchantments.java");
         final String listener = read(JAVA + "listeners/FeignDeathListener.java");
 
         final int modifiers = plugin.indexOf("new DamageModifierListener()");
@@ -501,7 +501,7 @@ class ArmorFixLogicTest {
     @Test
     void reloadReconciliationRunsAfterRegistryPublication() throws IOException {
         final String source = read(ARMOR);
-        final String manager = read(JAVA + "api/CrazyManager.java");
+        final String manager = read(JAVA + "api/CustomManager.java");
 
         assertTrue(source.contains("public void reconcileAfterReload()"));
         assertFalse(source.contains("TuningConfig.onLoad("), "the trigger is no longer registered from the constructor");
@@ -547,7 +547,7 @@ class ArmorFixLogicTest {
     @Test
     void procEntryPointsAreInertWhileTheRegistryIsUnpublished() throws IOException {
         final String source = read(ARMOR);
-        final String manager = read(JAVA + "api/CrazyManager.java");
+        final String manager = read(JAVA + "api/CustomManager.java");
 
         assertTrue(method(source, "beginReload").contains("this.registryUnpublished = true;"));
         assertTrue(method(source, "endReload").contains("this.registryUnpublished = false;"));
@@ -579,7 +579,7 @@ class ArmorFixLogicTest {
 
     @Test
     void aFailedReloadStillClearsTheGate() throws IOException {
-        final String manager = read(JAVA + "api/CrazyManager.java");
+        final String manager = read(JAVA + "api/CustomManager.java");
         final int begin = manager.indexOf("armor.beginReload();");
         final int guarded = manager.indexOf("try {", begin);
         final int cleared = manager.indexOf("armor.endReload();", guarded);

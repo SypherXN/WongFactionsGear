@@ -46,7 +46,7 @@ class SwordEnchantLogicTest {
 
     private static final String INVERSION_SOURCE = "src/main/java/dev/sypherxn/customenchantments/paper/listeners/InversionListener.java";
 
-    private static final String PLUGIN_SOURCE = "src/main/java/dev/sypherxn/customenchantments/paper/CrazyEnchantments.java";
+    private static final String PLUGIN_SOURCE = "src/main/java/dev/sypherxn/customenchantments/paper/CustomEnchantments.java";
 
     private static final String TUNING_SOURCE = "src/main/java/dev/sypherxn/customenchantments/paper/api/utils/TuningConfig.java";
 
@@ -586,7 +586,7 @@ class SwordEnchantLogicTest {
         assertFalse(armor.contains("isEventActive(CEnchantments.INSOMNIA"), "retaliation removed");
         assertFalse(armor.contains("LEGACY_INSOMNIA_EFFECTS"), "no automatic potion cleanup");
 
-        assertFalse(read("src/main/java/dev/sypherxn/customenchantments/paper/api/CrazyManager.java")
+        assertFalse(read("src/main/java/dev/sypherxn/customenchantments/paper/api/CustomManager.java")
                 .contains("CEnchantments.INSOMNIA"), "no worn potion map entry");
 
         final String yml = read(ENCHANTMENTS_YML);

@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AntiGravityTest {
 
-    private static final String MANAGER = "src/main/java/dev/sypherxn/customenchantments/paper/api/CrazyManager.java";
+    private static final String MANAGER = "src/main/java/dev/sypherxn/customenchantments/paper/api/CustomManager.java";
 
     private static final String ARMOR = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorEnchantments.java";
 
@@ -61,7 +61,7 @@ class AntiGravityTest {
         final Matcher matcher = Pattern.compile("enchants\\.get\\(CEnchantments\\." + enchant
                 + "\\)\\.put\\(PotionEffectType\\.JUMP_BOOST, (-?\\d+)\\);").matcher(source);
 
-        assertTrue(matcher.find(), "CrazyManager must map " + enchant + " to Jump Boost");
+        assertTrue(matcher.find(), "CustomManager must map " + enchant + " to Jump Boost");
 
         return Integer.parseInt(matcher.group(1));
     }

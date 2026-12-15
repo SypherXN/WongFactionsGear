@@ -4,7 +4,7 @@ Reference for every damage- and defense-affecting enchantment, vanilla enchantme
 
 ## 1. Calculation Pipeline Overview
 
-Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulator.java`, `DamageModifierListener.java`, `StrengthDamageListener.java`, `CrazyEnchantments.java`, `GearSetsListeners.java`, `DamageFinalizerListener.java`, `config.yml`, `strength.yml`
+Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulator.java`, `DamageModifierListener.java`, `StrengthDamageListener.java`, `CustomEnchantments.java`, `GearSetsListeners.java`, `DamageFinalizerListener.java`, `config.yml`, `strength.yml`
 
 1. **Vanilla Base Damage**: Weapon base damage, Sharpness/Smite/Bane/Power, critical hit (1.5x), and vanilla Strength (+3 HP/level in vanilla) enter the Bukkit `EntityDamageByEntityEvent`.
 2. **Pre-`HIGHEST` Stages**:
@@ -41,7 +41,7 @@ Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulat
 
 ### StrengthModifier Config (`strength.yml`)
 
-The `StrengthModifier` module (`dev.strengthmodifier`) owns Strength normalization, independent of CrazyEnchantments. The server jar applies Strength as a multiplier (`1 + 0.65 * level`, crit `1.5x`, flat Sharpness after) before the plugin sees damage; `StrengthDamageListener` runs at `NORMAL` after that and before `HIGHEST` multipliers:
+The `StrengthModifier` module (`dev.strengthmodifier`) owns Strength normalization, independent of CustomEnchantments. The server jar applies Strength as a multiplier (`1 + 0.65 * level`, crit `1.5x`, flat Sharpness after) before the plugin sees damage; `StrengthDamageListener` runs at `NORMAL` after that and before `HIGHEST` multipliers:
 
 | Key | Default | Behavior |
 | --- | --- | --- |
@@ -67,10 +67,10 @@ On first enable without `strength.yml`, the legacy `CosmicEnchants.DamageModifie
 
 ## 2. Assumptions & Enchant Limits
 
-Sources: `config.yml`, `Enchantment-Types.yml`, `CrazyManager.java`, `EnchantmentBookSettings.java`
+Sources: `config.yml`, `Enchantment-Types.yml`, `CustomManager.java`, `EnchantmentBookSettings.java`
 
 - **CE Slot & Level Limits**: `Settings.EnchantmentOptions.Limit.Default-Limit: 12` and `Default-Base-Limit: 9` (an item starts at 9 CE enchant slots; Slot Crystals raise it by 1 each up to the max of 12; `Check-Perms: false` uses permission nodes if granted; `IncludeVanillaEnchantments: false` means vanilla enchants do **not** consume CE's slot cap, though `TransmogScroll.Count-Vanilla-Enchantments: true` counts them for lore). `UnSafe-Enchantments: true` allows CE books/enchants above `MaxPower`.
-- **Vanilla +2 Over Max Assumption**: CrazyEnchantments has no anvil/enchant-table override raising vanilla caps. Vanilla enchants listed at `+2` over vanilla max (e.g., Sharpness VII, Power VII, Protection VI) assume server-provided kits/anvils/items.
+- **Vanilla +2 Over Max Assumption**: CustomEnchantments has no anvil/enchant-table override raising vanilla caps. Vanilla enchants listed at `+2` over vanilla max (e.g., Sharpness VII, Power VII, Protection VI) assume server-provided kits/anvils/items.
 - **Proc Chance Formula** (`CEnchantment.chanceSuccessful`): `chance% = Base + Increase * (level - 1)`. Standard enchants pass when `roll(0..100) <= scaledChance`; `Deathbringer` uses exact `roll < scaledChance`.
 - **Melee activation vs. application**: In the Rage, Sword, Axe and cross-delivery Bow combat stages, `WeaponHit.fromDamage` resolves the attacker's main-hand enchant map; the Sword, Axe and Bow headings below are not runtime material restrictions. For example, command-applied Execute on an axe, Rekt on a sword, or a melee swing with a bow carrying `Pull`/`Piercing`/`Longbow` can proc (with `Sniper`/`Eagle Eye`/`Overdraw` remaining projectile-data only). This does not supply projectile data such as draw force or shot origin, or remove an effect's requirements for its victim, damage cause or landed damage.
 - **Projectile activation vs. application**: For projectile hits, `WeaponHit.fromDamage` resolves the projectile's player shooter and recorded firing weapon (`AbstractArrow#getWeapon`, `Trident#getItemStack`, else the defensive `BowUtils` shot snapshot) and reads stored enchants with `EnchantmentBookSettings`; there is no carrier-material gate. Generic cross-delivery bow effects (`Longbow`, `Pull`, `Piercing`, `Snare`, `Poison Shot`, `Venom`, `Virus`, `Tether`, `Unfocus` application, `Pacify`, `Arrow Lifesteal`, entity-hit `Infernal`/`Explosive`/`Hellfire`) work on melee and projectile hits whenever the held/fired weapon carries them, including a crossbow, trident, or command-enchanted item. `Unfocus`'s damage reduction still scales only the unfocused entity's projectile/arrow hits, never their melee hit, and preserves mob-shooter arrows; `Longbow`'s victim condition (target holding `BOW` or `CROSSBOW`) still applies. Mechanic-locked bow enchants keep their own events and never activate from the wrong delivery: draw/shot (`Quickdraw`, `Overdraw`, `Multi Arrow`, `Straight Shot`), projectile shot-data (`Sniper` needs captured shot force plus impact; `Eagle Eye` needs a real arrow shot origin in the impact world), projectile-impact (`Sticky Shot`, `Boom`, `Lightning`, `Healing`, `Teleportation`) and defensive (`Farcast`, `Arrow Break`, `Arrow Deflect`). `onLand`/`onBowBlockImpact` remain projectile-impact handlers on `WeaponHit.arrow`. The two `HIGHEST` bow damage lanes are explicitly ordered (`onArrowDamage` then `onBowDamageModifiers`, with a cancellation guard between them).
@@ -178,7 +178,7 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Bow`, `Weapons`, `Sword-A
 
 ## 4. Defense Chart (Per Armor Piece)
 
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Armor`, `Helmet`, `Chestplate`, `Leggings`, `Boots`, `Helmet-and-Boots`), `DamageModifierListener.java`, `ArmorEnchantments.java`, `DefensiveArmorListener.java`, `CrazyManager.java`
+Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Armor`, `Helmet`, `Chestplate`, `Leggings`, `Boots`, `Helmet-and-Boots`), `DamageModifierListener.java`, `ArmorEnchantments.java`, `DefensiveArmorListener.java`, `CustomManager.java`
 
 ### 4.1 Shared `Armor` Enchants (Helmet, Chestplate, Leggings, Boots)
 
@@ -203,7 +203,7 @@ All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-
 | Deathbringer | III | Outgoing multiplier | Fixed `1.5x` (`+50%`) on any hit dealt (never compounds across pieces) | `DamageModifierListener` (`HIGHEST`, `addBonus`). Exact-percent roll per piece. | `3% + 2%*(L-1)` (`3%`/`5%`/`7%`) |
 | Leadership | V | Outgoing flat HP | `+0.5` HP per friendly player within `4 + L` blocks (`5`..`9` blocks) | `ArmorEnchantments` (`HIGHEST`, `addFlat`), per proccing piece. | `10% + 5%*(L-1)` (`10%`..`30%`) |
 | Drunk | III | Passive Strength | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP) + Mining Fatigue/Slowness `I`–`III` | Worn potion effect; highest copy counts. | Always-on |
-| Cyborg | I | Passive Strength II | Grants Strength `II` (`+2` melee HP) + Speed `I` + Jump Boost `I` | Worn potion effect (`CrazyManager`: Strength offset `0` -> amplifier `1`). | Always-on |
+| Cyborg | I | Passive Strength II | Grants Strength `II` (`+2` melee HP) + Speed `I` + Jump Boost `I` | Worn potion effect (`CustomManager`: Strength offset `0` -> amplifier `1`). | Always-on |
 | Cactus / Stormcaller | III / V | Retaliation HP | Cactus: `1.0 * L` HP (`1`..`3` HP); Stormcaller: `5.0` HP + lightning | `ArmorEnchantments` (`HIGHEST`), per proccing piece vs `LivingEntity`. | Cactus `25%+25%*(L-1)`; Stormcaller `10%+5%*(L-1)` |
 | Molten / Poisoned / Wither / Voodoo / Self Destruct / Radiant / Intimidate / Acid Rain | V/IV/V/III/V/III/II/III | Retaliation / Aura | Molten: `2*L`s fire; Poisoned: Poison `I`–`IV` (3s); Wither: Wither `III` (2s); Voodoo: Weakness `I`–`III` (5s); Self Destruct: death blast; Radiant: 5s fire aura; Intimidate: Weakness `I`–`II` (3s) aura; Acid Rain: Poison `II` (4s) aura | `ArmorEnchantments` / `AuraListener`. | Molten `10+1*(L-1)`; Poisoned/Intimidate/etc. (see `Enchantments.yml`) |
 

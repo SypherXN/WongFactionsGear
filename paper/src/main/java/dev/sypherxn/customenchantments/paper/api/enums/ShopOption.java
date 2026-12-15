@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.enums;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -45,7 +45,7 @@ public enum ShopOption {
     }
 
     @NotNull
-    private final static CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final static CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
     
     public static void loadShopOptions() {
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();

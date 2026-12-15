@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.listeners;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.ShopMenu;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
@@ -39,13 +39,13 @@ import java.util.logging.Level;
 public class ShopListener implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
 
     @NotNull
-    private final CrazyManager crazyManager = starter.getCrazyManager();
+    private final CustomManager customManager = starter.getCustomManager();
 
     @NotNull
     private final Methods methods = starter.getMethods();
@@ -93,7 +93,7 @@ public class ShopListener implements Listener {
 
                 // FORK The shop sells the category's lost book, not a pre-rolled enchantment:
                 // the player applies it to gear themselves, so the price buys the tier, not a random roll.
-                this.crazyManager.getCEPlayer(player).ifPresent(cePlayer ->
+                this.customManager.getCEPlayer(player).ifPresent(cePlayer ->
                         buyBook(player, category.getCurrency(), category.getCost(),
                                 category.getLostBook().getLostBook(category).build()));
 
@@ -115,7 +115,7 @@ public class ShopListener implements Listener {
                 case GKITZ -> {
                     if (!this.methods.hasPermission(player, "gkitz", true)) return;
 
-                    if (!this.crazyManager.isGkitzEnabled()) return;
+                    if (!this.customManager.isGkitzEnabled()) return;
                 }
 
                 case BLACKSMITH -> {

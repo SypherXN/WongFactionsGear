@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
@@ -16,9 +16,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public class BlackSmithManager {
 
-    private static final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private static final CrazyPlatform platform = plugin.getPlatform();
+    private static final CustomPlatform platform = plugin.getPlatform();
 
     private static final FusionPaper fusion = platform.getFusion();
 

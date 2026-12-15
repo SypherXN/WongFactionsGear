@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.api.utils;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.managers.WingsManager;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -27,11 +27,11 @@ import java.util.concurrent.TimeUnit;
 
 public class WingsUtils {
 
-    private static final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     private static final Server server = plugin.getServer();
 
-    private static final CrazyPlatform platform = plugin.getPlatform();
+    private static final CustomPlatform platform = plugin.getPlatform();
 
     private static final SupportUtils support = platform.getSupport();
 

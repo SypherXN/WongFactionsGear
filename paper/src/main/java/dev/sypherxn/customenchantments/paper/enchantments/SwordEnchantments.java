@@ -1,11 +1,11 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
 import dev.durabilitymodifier.DurabilityModule;
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.economy.CurrencyAPI;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
@@ -74,9 +74,9 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class SwordEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final FusionPaper fusion = this.platform.getFusion();
 
@@ -86,7 +86,7 @@ public class SwordEnchantments implements Listener {
     private final Starter starter = this.plugin.getStarter();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -122,9 +122,9 @@ public class SwordEnchantments implements Listener {
         if (EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
 
         // Incoming damage can break Rage even without a resolvable outgoing weapon.
-        if (this.crazyManager.isBreakRageOnDamageOn() && event.getEntity() instanceof Player player
+        if (this.customManager.isBreakRageOnDamageOn() && event.getEntity() instanceof Player player
                 && !this.support.isFriendly(event.getDamager(), player)) {
-            this.crazyManager.getCEPlayer(player).ifPresent(cePlayer -> {
+            this.customManager.getCEPlayer(player).ifPresent(cePlayer -> {
                 RageBreakEvent rageBreakEvent = new RageBreakEvent(player, event.getDamager(), this.methods.getItemInHand(player));
                 this.plugin.getServer().getPluginManager().callEvent(rageBreakEvent);
 
@@ -623,7 +623,7 @@ public class SwordEnchantments implements Listener {
 
             Material headMat = EntityUtils.getHeadMaterial(event.getEntity());
             if (headMat != null && !EventUtils.containsDrop(event, headMat)) {
-                double multiplier = this.crazyManager.getDecapitationHeadMap().getOrDefault(headMat, 0.0);
+                double multiplier = this.customManager.getDecapitationHeadMap().getOrDefault(headMat, 0.0);
                 if (multiplier != 0.0 && EnchantUtils.isEventActive(CEnchantments.HEADLESS, damager, item, enchantments, multiplier)) {
                     final ItemBuilder headBuilder = new ItemBuilder().setMaterial(headMat);
 
@@ -657,7 +657,7 @@ public class SwordEnchantments implements Listener {
     private void rageInformPlayer(Player player, Messages message, Map<String, String> placeholders, float progress) {
         if (message.getMessageNoPrefix().isBlank()) return;
 
-        if (this.crazyManager.useRageBossBar()) {
+        if (this.customManager.useRageBossBar()) {
             this.bossBarController.updateBossBar(player, message.getMessageNoPrefix(placeholders), progress);
         } else {
             // Action bar instead of chat: rage fires on every hit, so chat would flood.

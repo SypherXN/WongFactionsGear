@@ -150,7 +150,7 @@ class BowEnchantLogicTest {
     void venomPoisonWaitsForTheUncancelledHitAndNothingChangesDamageAtMonitor() throws IOException {
         final String source = read(JAVA + "enchantments/BowEnchantments.java");
         final String resolved = method(source, "public void onVenomResolved(");
-        final String plugin = read(JAVA + "CrazyEnchantments.java");
+        final String plugin = read(JAVA + "CustomEnchantments.java");
 
         assertTrue(resolved.contains("this.pendingVenom.remove(event)"));
         assertTrue(resolved.contains("event.isCancelled()"));
@@ -474,7 +474,7 @@ class BowEnchantLogicTest {
         assertTrue(body.contains("if (rageHit == PacifySettings.RageHit.GAIN)"));
         assertTrue(body.contains("}\n\n                    HitAccumulator.captureDoubleStrikeBase(event);\n"
                 + "                    HitAccumulator.multiply(event, cePlayer.getRageMultiplier());"));
-        assertTrue(body.contains("final double rageMax = this.crazyManager.getRageMaxLevel();"));
+        assertTrue(body.contains("final double rageMax = this.customManager.getRageMaxLevel();"));
         assertTrue(body.contains("gainedRageMultiplier(cePlayer.getRageMultiplier(),"),
                 "Rage gain is hard-capped at MaxRageLevel");
         assertTrue(body.contains("cePlayer.setRageMultiplier(gained);"));
@@ -500,7 +500,7 @@ class BowEnchantLogicTest {
     @Test
     void landedEffectsUseMonitorAndLifestealUsesFinalDamageAfterArmorAndFeign() throws IOException {
         final String source = read(JAVA + "enchantments/BowEnchantments.java");
-        final String plugin = read(JAVA + "CrazyEnchantments.java");
+        final String plugin = read(JAVA + "CustomEnchantments.java");
         final int defensive = plugin.indexOf("new DefensiveArmorListener()");
         final int feign = plugin.indexOf("feignDeath.onDamageResolved(hit)");
         final int lifesteal = plugin.indexOf("registerEvent(EntityDamageByEntityEvent.class, bow, EventPriority.MONITOR");

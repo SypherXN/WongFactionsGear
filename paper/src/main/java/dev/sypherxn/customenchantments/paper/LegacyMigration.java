@@ -19,6 +19,8 @@ import java.util.stream.Stream;
  */
 public final class LegacyMigration {
 
+    private static final String LEGACY_ENCHANTMENTS_FOLDER = "CrazyEnchantments";
+
     private LegacyMigration() {
     }
 
@@ -51,11 +53,11 @@ public final class LegacyMigration {
             }
         }
 
-        Path legacyCe = pluginsDir.resolve("CrazyEnchantments");
+        Path legacyCe = pluginsDir.resolve(LEGACY_ENCHANTMENTS_FOLDER);
         if (Files.isDirectory(legacyCe)) {
             copyDirectory(legacyCe, dataDir);
             if (logger != null) {
-                logger.info("Migrated legacy CrazyEnchantments data folder to " + dataDir.getFileName());
+                logger.info("Migrated legacy enchantment data folder to " + dataDir.getFileName());
             }
         }
 

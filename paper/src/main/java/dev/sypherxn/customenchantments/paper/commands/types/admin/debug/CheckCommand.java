@@ -4,15 +4,10 @@ import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Suggestion;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.persistence.PersistentDataType;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,10 +18,7 @@ import java.util.Objects;
 
 public class CheckCommand extends EnchantCommand {
 
-    @Command(value = "check", alias = "checkenchants")
-    @Permission(value = "customenchantments.check", def = PermissionDefault.OP)
-    @Syntax("/customenchantments check [player]")
-    public void execute(final CommandSender sender, @Suggestion("players") final Player player) {
+    public void execute(final CommandSender sender, final Player player) {
         // The held item matters as much as the armour: a weapon can look enchanted
         // through its lore while its stored enchantment data is what the handlers read.
         final List<ItemStack> items = new ArrayList<>(Arrays.asList(player.getEquipment().getArmorContents()));

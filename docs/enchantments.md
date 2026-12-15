@@ -1,4 +1,4 @@
-# CrazyEnchantments — Complete Enchantment Reference
+# CustomEnchantments — Complete Enchantment Reference
 
 All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` are enabled by default (`Enabled: true`). Base/default enchant limit per item is `9` (`config.yml`).
 

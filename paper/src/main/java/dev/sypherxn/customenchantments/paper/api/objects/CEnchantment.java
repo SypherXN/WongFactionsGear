@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.events.RegisteredCEnchantmentEvent;
 import dev.sypherxn.customenchantments.paper.api.events.UnregisterCEnchantmentEvent;
@@ -22,7 +22,7 @@ import java.util.List;
 public class CEnchantment {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -31,7 +31,7 @@ public class CEnchantment {
     private final Methods methods = this.starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -289,7 +289,7 @@ public class CEnchantment {
     public void registerEnchantment() {
         RegisteredCEnchantmentEvent event = new RegisteredCEnchantmentEvent(this.instance);
         this.plugin.getServer().getPluginManager().callEvent(event);
-        this.crazyManager.registerEnchantment(this.instance);
+        this.customManager.registerEnchantment(this.instance);
 
         if (this.enchantmentType != null) this.enchantmentType.addEnchantment(this.instance);
 
@@ -299,7 +299,7 @@ public class CEnchantment {
     public void unregisterEnchantment() {
         UnregisterCEnchantmentEvent event = new UnregisterCEnchantmentEvent(this.instance);
         this.plugin.getServer().getPluginManager().callEvent(event);
-        this.crazyManager.unregisterEnchantment(this.instance);
+        this.customManager.unregisterEnchantment(this.instance);
 
         if (this.enchantmentType != null) this.enchantmentType.removeEnchantment(this.instance);
 

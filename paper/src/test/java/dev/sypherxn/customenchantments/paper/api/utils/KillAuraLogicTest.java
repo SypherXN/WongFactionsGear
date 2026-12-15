@@ -35,7 +35,7 @@ class KillAuraLogicTest {
 
     @Test
     void listenerIsOnlyRegisteredWhenWildStackerIsEnabled() throws IOException {
-        final String plugin = read("CrazyEnchantments.java");
+        final String plugin = read("CustomEnchantments.java");
         final String registration = "this.pluginManager.registerEvents(new KillAuraListener(this), this);";
         final String check = "if (Bukkit.getPluginManager().isPluginEnabled(\"WildStacker\")) {";
 

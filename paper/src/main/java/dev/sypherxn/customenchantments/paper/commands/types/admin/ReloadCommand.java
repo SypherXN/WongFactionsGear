@@ -7,30 +7,21 @@ import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcNotify;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Syntax;
-import org.bukkit.Server;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Player;
-import org.bukkit.permissions.PermissionDefault;
 
 public class ReloadCommand extends EnchantCommand {
 
-    @Command("reload")
-    @Permission(value = "customenchantments.reload", def = PermissionDefault.OP)
-    @Syntax("/customenchantments reload")
     public void execute(final CommandSender sender) {
         // One write of every loaded player and one file save, not one per player.
-        this.crazyManager.backupOnlinePlayers();
+        this.customManager.backupOnlinePlayers();
 
         this.platform.reload();
 
         if (this.starter.getNameTagListener() != null) this.starter.getNameTagListener().clearAll();
 
-        MenuManager.load(); // Load crazyManager after as it will set the enchants in each category.
+        MenuManager.load(); // Load customManager after as it will set the enchants in each category.
 
-        this.crazyManager.load();
+        this.customManager.load();
 
         BlackSmithManager.load();
 

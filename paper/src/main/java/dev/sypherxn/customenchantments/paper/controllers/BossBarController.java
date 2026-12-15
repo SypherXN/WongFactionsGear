@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.controllers;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import net.kyori.adventure.bossbar.BossBar;
@@ -14,9 +14,9 @@ import java.util.UUID;
 public class BossBarController {
 
     private final HashMap<UUID, BossBar> bossBars;
-    private final CrazyEnchantments plugin;
+    private final CustomEnchantments plugin;
 
-    public BossBarController(CrazyEnchantments plugin) {
+    public BossBarController(CustomEnchantments plugin) {
         this.bossBars = new HashMap<>();
         this.plugin = plugin;
     }

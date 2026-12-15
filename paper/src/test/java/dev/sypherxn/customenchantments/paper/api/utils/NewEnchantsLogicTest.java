@@ -181,7 +181,7 @@ class NewEnchantsLogicTest {
 
     @Test
     void wiringPinsTheOrderAndThePaperEventGuards() throws IOException {
-        final String plugin = read("src/main/java/dev/sypherxn/customenchantments/paper/CrazyEnchantments.java");
+        final String plugin = read("src/main/java/dev/sypherxn/customenchantments/paper/CustomEnchantments.java");
         final int feign = plugin.indexOf("feignDeath.clearDamage");
         final int bulwark = plugin.indexOf("onBulwarkResolved(hit)");
         final int undying = plugin.indexOf("onUndying(hit)");

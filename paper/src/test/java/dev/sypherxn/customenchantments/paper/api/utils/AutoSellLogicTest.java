@@ -237,7 +237,7 @@ class AutoSellLogicTest {
 
     @Test
     void registrationSitsInsideBothPluginEnabledChecks() throws IOException {
-        final String plugin = source("CrazyEnchantments.java");
+        final String plugin = source("CustomEnchantments.java");
         final String check = "if (Bukkit.getPluginManager().isPluginEnabled(\"EconomyShopGUI\") || Bukkit.getPluginManager().isPluginEnabled(\"EconomyShopGUI-Premium\")) {";
         final String registration = "pickaxeEnchantments.setAutoSeller(new AutoSellSupport(this));";
 
@@ -260,7 +260,7 @@ class AutoSellLogicTest {
         assertEquals(1L, Pattern.compile(Pattern.quote("seller.sell(event)")).matcher(drops).results().count());
         assertTrue(sell < drops.indexOf("private void transformDrops("));
         final String tools = source("enchantments/ToolEnchantments.java");
-        final String plugin = source("CrazyEnchantments.java");
+        final String plugin = source("CustomEnchantments.java");
         assertTrue(Pattern.compile("EventPriority\\.MONITOR, ignoreCancelled = true\\)\\s+public void onTelepathy").matcher(tools).find());
         final int pickaxeRegistration = plugin.indexOf("registerEvents(pickaxeEnchantments, this)");
         assertTrue(pickaxeRegistration >= 0 && pickaxeRegistration < plugin.indexOf("registerEvents(new ToolEnchantments(), this)"));

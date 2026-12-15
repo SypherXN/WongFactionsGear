@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.builders.InventoryBuilder;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.economy.CurrencyAPI;
@@ -61,7 +61,7 @@ public class TinkererMenu extends InventoryBuilder {
         private final FileConfiguration configuration = FileKeys.TINKER.getConfiguration();
 
         @NotNull
-        private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+        private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
         private final CurrencyAPI api = this.plugin.getStarter().getCurrencyAPI();
 

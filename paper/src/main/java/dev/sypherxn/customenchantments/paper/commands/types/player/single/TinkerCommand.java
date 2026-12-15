@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.commands.types.player.single;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.triumphteam.cmd.bukkit.annotation.Permission;
@@ -19,9 +19,9 @@ import org.jetbrains.annotations.NotNull;
 @Syntax("/tinkerer -p [player]")
 public class TinkerCommand {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     @Command
     @Permission(value = "customenchantments.tinker", def = PermissionDefault.TRUE)

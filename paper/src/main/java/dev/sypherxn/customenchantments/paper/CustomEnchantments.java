@@ -1,6 +1,6 @@
 package dev.sypherxn.customenchantments.paper;
 
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.builders.types.BaseMenu;
 import dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith.BlackSmithMenu;
 import dev.sypherxn.customenchantments.paper.api.builders.types.gkitz.KitsMenu;
@@ -59,7 +59,7 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
-public class CrazyEnchantments extends JavaPlugin {
+public class CustomEnchantments extends JavaPlugin {
 
     private Starter starter;
 
@@ -72,7 +72,7 @@ public class CrazyEnchantments extends JavaPlugin {
 
     private final BossBarController bossBarController = new BossBarController(this);
 
-    private CrazyPlatform platform;
+    private CustomPlatform platform;
     private volatile DurabilityModule durabilityModule;
     private GearSetsModule gearSetsModule;
     private StrengthModule strengthModule;
@@ -81,7 +81,7 @@ public class CrazyEnchantments extends JavaPlugin {
     public void onEnable() {
         LegacyMigration.run(this);
 
-        this.platform = new CrazyPlatform();
+        this.platform = new CustomPlatform();
         this.platform.init();
 
         this.starter = new Starter();
@@ -134,7 +134,7 @@ public class CrazyEnchantments extends JavaPlugin {
         this.pluginManager.registerEvents(new ShopListener(), this);
 
         // Load what we need to properly enable the plugin.
-        this.starter.getCrazyManager().load();
+        this.starter.getCustomManager().load();
 
         this.pluginManager.registerEvents(new MiscListener(), this);
         this.pluginManager.registerEvents(new DustControlListener(), this);
@@ -253,7 +253,7 @@ public class CrazyEnchantments extends JavaPlugin {
         this.pluginManager.registerEvents(new WorldSwitchListener(), this);
         this.pluginManager.registerEvents(new BleedSystem(), this);
 
-        if (this.starter.getCrazyManager().isGkitzEnabled()) {
+        if (this.starter.getCustomManager().isGkitzEnabled()) {
             this.platform.getFusion().log(Level.WARNING, "G-Kitz Support is now enabled!");
 
             this.pluginManager.registerEvents(new KitsMenu.KitsListener(), this);
@@ -292,7 +292,7 @@ public class CrazyEnchantments extends JavaPlugin {
                 try {
                     if (this.durabilityModule != null) this.durabilityModule.disable();
                 } finally {
-                    disableCrazyEnchantments();
+                    disableCustomEnchantments();
                 }
             }
         }
@@ -306,14 +306,14 @@ public class CrazyEnchantments extends JavaPlugin {
         return this.strengthModule;
     }
 
-    private void disableCrazyEnchantments() {
+    private void disableCustomEnchantments() {
         final Server server = getServer();
 
         server.getGlobalRegionScheduler().cancelTasks(this);
         server.getAsyncScheduler().cancelTasks(this);
 
         if (this.starter != null) {
-            final var manager = this.starter.getCrazyManager();
+            final var manager = this.starter.getCustomManager();
             if (manager != null) {
                 manager.cancelBackupTask();
                 server.getOnlinePlayers().forEach(manager::unloadCEPlayer);
@@ -362,7 +362,7 @@ public class CrazyEnchantments extends JavaPlugin {
         return bossBarController;
     }
 
-    public @NotNull final CrazyPlatform getPlatform() {
+    public @NotNull final CustomPlatform getPlatform() {
         return this.platform;
     }
 }

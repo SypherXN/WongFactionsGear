@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class HealthBoostWornTest {
 
-    private static final String MANAGER = "src/main/java/dev/sypherxn/customenchantments/paper/api/CrazyManager.java";
+    private static final String MANAGER = "src/main/java/dev/sypherxn/customenchantments/paper/api/CustomManager.java";
 
     private static final String ARMOR = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorEnchantments.java";
 
@@ -171,7 +171,7 @@ class HealthBoostWornTest {
         final Matcher matcher = Pattern.compile("enchants\\.get\\(CEnchantments\\." + enchant
                 + "\\)\\.put\\(PotionEffectType\\.HEALTH_BOOST, (-?\\d+)\\);").matcher(source);
 
-        assertTrue(matcher.find(), "CrazyManager must map " + enchant + " to Health Boost");
+        assertTrue(matcher.find(), "CustomManager must map " + enchant + " to Health Boost");
 
         return Integer.parseInt(matcher.group(1));
     }

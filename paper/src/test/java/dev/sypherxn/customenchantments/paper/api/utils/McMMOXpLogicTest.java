@@ -258,7 +258,7 @@ class McMMOXpLogicTest {
 
     @Test
     void registersOnlyWhenMcMMOIsEnabled() throws IOException {
-        final String plugin = Files.readString(JAVA.resolve(PACKAGE + "CrazyEnchantments.java"));
+        final String plugin = Files.readString(JAVA.resolve(PACKAGE + "CustomEnchantments.java"));
         final String gate = "if (Bukkit.getPluginManager().isPluginEnabled(\"mcMMO\")) {";
         final String registration = "this.pluginManager.registerEvents(new McMMOExperienceListener(this), this);";
 

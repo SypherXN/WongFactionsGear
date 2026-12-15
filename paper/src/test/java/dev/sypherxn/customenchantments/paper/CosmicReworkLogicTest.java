@@ -309,7 +309,7 @@ class CosmicReworkLogicTest {
         assertTrue(String.valueOf(info("Rocket Escape").get("Name")).contains("Rocket Escape"));
         assertTrue(String.valueOf(info("Ender Shift").get("Name")).contains("Ender Shift"));
 
-        final Map<?, ?> tinker = section(section(yaml("Tinker.yml"), "Tinker"), "Crazy-Enchantments");
+        final Map<?, ?> tinker = section(section(yaml("Tinker.yml"), "Tinker"), "Custom-Enchantments");
 
         assertTrue(tinker.containsKey("Rocket Escape") && tinker.containsKey("Ender Shift"));
         assertFalse(tinker.containsKey("Rocket") || tinker.containsKey("Adrenaline"));
@@ -517,7 +517,7 @@ class CosmicReworkLogicTest {
     void theOldBehavioursAreGone() throws IOException {
         final String sword = Files.readString(JAVA.resolve("enchantments/SwordEnchantments.java"));
         final String processor = Files.readString(JAVA.resolve("tasks/processors/ArmorProcessor.java"));
-        final String manager = Files.readString(JAVA.resolve("api/CrazyManager.java"));
+        final String manager = Files.readString(JAVA.resolve("api/CustomManager.java"));
         final String armor = Files.readString(JAVA.resolve("enchantments/ArmorEnchantments.java"));
 
         assertFalse(sword.contains("CEnchantments.WITHER"), "Wither is no longer a sword hit effect");

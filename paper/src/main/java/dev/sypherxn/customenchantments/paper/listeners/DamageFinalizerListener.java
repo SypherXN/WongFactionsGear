@@ -9,7 +9,7 @@ import org.bukkit.event.entity.EntityDamageEvent;
 /**
  * Writes the one accumulated damage value at the end of the HIGHEST cluster.
  * Registered after the GearSets listener so set bonuses are the last lane and
- * still scale every CrazyEnchantments flat bonus. Without {@code ignoreCancelled},
+ * still scale every CustomEnchantments flat bonus. Without {@code ignoreCancelled},
  * the finalizer also clears the accumulator for a hit somebody cancelled.
  */
 public class DamageFinalizerListener implements Listener {

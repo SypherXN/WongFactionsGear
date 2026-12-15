@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.enums.keys;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import com.ryderbelserion.fusion.core.api.exceptions.FusionException;
 import com.ryderbelserion.fusion.files.enums.FileType;
 import com.ryderbelserion.fusion.files.types.configurate.YamlCustomFile;
@@ -28,8 +28,8 @@ public enum FileKeys {
 
     SUPPORT(FileType.YAML, "support.yml");
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
+    private final CustomPlatform platform = this.plugin.getPlatform();
     private final PaperFileManager fileManager = this.platform.getFileManager();
     private final Path path = this.plugin.getDataPath();
 

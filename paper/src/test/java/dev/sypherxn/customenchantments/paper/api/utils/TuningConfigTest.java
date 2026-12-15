@@ -289,7 +289,7 @@ class TuningConfigTest {
 
     @Test
     void rarityLadderStaysAscendingBecauseLoreOrderDependsOnIt() {
-        // CrazyManager sorts gear lore by indexOf in this list, so the order is
+        // CustomManager sorts gear lore by indexOf in this list, so the order is
         // a behaviour, not a cosmetic detail: Legendary must stay last here to
         // render first on the item.
         assertEquals(List.of("Simple", "Unique", "Elite", "Ultimate", "Legendary"), TuningConfig.RARITIES);
@@ -481,7 +481,7 @@ class TuningConfigTest {
 
     @Test
     void bothLoadersResolveThroughOneIdentitySet() throws IOException {
-        final String manager = read("src/main/java/dev/sypherxn/customenchantments/paper/api/CrazyManager.java");
+        final String manager = read("src/main/java/dev/sypherxn/customenchantments/paper/api/CustomManager.java");
         final String books = read("src/main/java/dev/sypherxn/customenchantments/paper/controllers/settings/EnchantmentBookSettings.java");
 
         assertTrue(books.contains("TuningConfig.RARITY_FORMAT"), "the category loader must read the discriminator");

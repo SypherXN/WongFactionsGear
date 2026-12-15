@@ -1,6 +1,6 @@
 Settings:
   Tinker-Version: 1.1
-  GUIName: '&7&lThe &4&lCrazy &c&lTinkerer' #Name of the Tinker GUI
+  GUIName: '&7&lThe &4&lCustom &c&lTinkerer' #Name of the Tinker GUI
   Currency: XP_Total #The currency you wish to use.
   TradeButton: '&eClick to accept the trade' #The Red Buttons in the Tinkerer
   TradeButton-Type: "RED_STAINED_GLASS_PANE"
@@ -31,7 +31,7 @@ Settings:
   # tier price). Malformed, fractional or out-of-range entries are ignored and
   # also scale by price. Only XP_Total shop prices set the scale; XP levels and
   # Vault money never do. If a rarity has no positive XP_Total price either,
-  # the old Tinker.Crazy-Enchantments.<name>.Book value is used, clamped to 50.
+  # the Tinker.Custom-Enchantments.<name>.Book value is used, clamped to 50.
   # The shipped defaults match the shipped 400/800/2500/5000/25000 prices.
   Tier-Potency-Cap:
     Simple: 1
@@ -91,7 +91,7 @@ Tinker:
     IMPALING: '10, 1'
     LOYALTY: '10, 1'
     CHANNELING: '10, 1'
-  Crazy-Enchantments:
+  Custom-Enchantments:
     Glowing: #Enchantment name (Not custom name)
       Items: '20, 1' #Amount of Xp(Lvl/Total) or Money
       Book: '5, 1' #Max percent on Success/Destroy Dust

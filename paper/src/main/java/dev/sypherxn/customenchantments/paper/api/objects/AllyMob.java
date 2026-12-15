@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.objects;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.managers.AllyManager;
 import dev.sypherxn.customenchantments.paper.api.utils.AttributeUtils;
@@ -24,9 +24,9 @@ import java.util.HashMap;
 
 public class AllyMob {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final FusionPaper fusion = this.platform.getFusion();
 
@@ -157,7 +157,7 @@ public class AllyMob {
         private final int maxHealth;  // TODO Make this into a config option.
 
         @NotNull
-        private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+        private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
         @NotNull
         private final AllyManager allyManager = this.plugin.getStarter().getAllyManager();

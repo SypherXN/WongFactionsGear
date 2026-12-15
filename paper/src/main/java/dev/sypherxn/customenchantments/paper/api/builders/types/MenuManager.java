@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.builders.types;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith.BlackSmithManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.blacksmith.BlackSmithMenu;
 import dev.sypherxn.customenchantments.paper.api.builders.types.gkitz.KitsManager;
@@ -24,9 +24,9 @@ import java.util.List;
 
 public class MenuManager {
 
-    private static final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private static final CrazyPlatform platform = plugin.getPlatform();
+    private static final CustomPlatform platform = plugin.getPlatform();
 
     private static final FusionPaper fusion = platform.getFusion();
 
@@ -89,7 +89,7 @@ public class MenuManager {
     }
 
     public static void openTinkererMenu(Player player) {
-        player.openInventory(new TinkererMenu(player, 54, FileKeys.TINKER.getConfiguration().getString("Settings.GUIName", "&7&lThe &4&lCrazy &c&lTinkerer")).build().getInventory());
+        player.openInventory(new TinkererMenu(player, 54, FileKeys.TINKER.getConfiguration().getString("Settings.GUIName", "&7&lThe &4&lCustom &c&lTinkerer")).build().getInventory());
     }
 
     public static int getInventorySize(FileConfiguration configuration) {

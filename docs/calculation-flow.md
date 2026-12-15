@@ -1,8 +1,8 @@
 # Overall Calculation Flow
 
-End-to-end order of damage, durability, healing, and re-entry calculations across `CrazyEnchantments`, `GearSets`, `DurabilityModifier`, and `StrengthModifier`.
+End-to-end order of damage, durability, healing, and re-entry calculations across `CustomEnchantments`, `GearSets`, `DurabilityModifier`, and `StrengthModifier`.
 
-> **Ordering note:** Bukkit/Paper dispatches priority buckets `LOWEST → LOW → NORMAL → HIGH → HIGHEST → MONITOR`, running listeners within each bucket in registration order (`CrazyEnchantments.java:133-281`). At `NORMAL`, `StrengthModule.enable()` is called before `ArmorEnchantments` is registered so Strength trimming runs before Bulwark. `GearSetsListeners` is the last `HIGHEST` damage lane only because `GearSetsModule.enable()` runs immediately before `DamageFinalizerListener` is registered (`CrazyEnchantments.java:272-281`).
+> **Ordering note:** Bukkit/Paper dispatches priority buckets `LOWEST → LOW → NORMAL → HIGH → HIGHEST → MONITOR`, running listeners within each bucket in registration order (`CustomEnchantments.java:133-281`). At `NORMAL`, `StrengthModule.enable()` is called before `ArmorEnchantments` is registered so Strength trimming runs before Bulwark. `GearSetsListeners` is the last `HIGHEST` damage lane only because `GearSetsModule.enable()` runs immediately before `DamageFinalizerListener` is registered (`CustomEnchantments.java:272-281`).
 
 ---
 
@@ -79,7 +79,7 @@ Rage, Sword and Axe remain separate listeners: Block resolution, Feign Death and
 
 ### `MONITOR` (Post-Hit Observers & Explicit Callbacks)
 21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` timed durability vulnerability), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `AxeEnchantments` (`Demon Forged` timed durability vulnerability, `Blacksmith` repair, `Bleed`/`Pummel`/`Cleave`), `BowEnchantments` (`Farcast`, cross-delivery blast fold + `Unfocus`/`Pacify` application + `Arrow Lifesteal` staging; projectile-only `Eagle Eye`), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
-22. Explicit `MONITOR` callbacks registered in `CrazyEnchantments.java:216-246`:
+22. Explicit `MONITOR` callbacks registered in `CustomEnchantments.java:216-246`:
     - `feignDeath.onDamageResolved` (retries only if `HIGHEST` was "eligible, not yet lethal") → `feignDeath.clearDamage`
     - `armorEnchantments.onBulwarkResolved` (commits cooldown only if uncancelled and `finalDamage > 0`)
     - `armorEnchantments.onUndying` (last-chance save: retargets final damage, restores `leaveHealthHp` floor, claims cooldown)

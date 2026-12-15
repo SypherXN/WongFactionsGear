@@ -4,21 +4,14 @@ import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
-import org.bukkit.permissions.PermissionDefault;
 
 /**
  * Toggles the session-only 100% activation-chance test switch for one online player.
  */
 public class ProcTestCommand extends EnchantCommand {
 
-    @Command("proctest")
-    @Permission(value = "customenchantments.proctest", def = PermissionDefault.OP)
-    @Syntax("/customenchantments proctest <player>")
     public void execute(final CommandSender sender, final Player target) {
         // Run on the target's own region so a toggle and its quit cleanup are ordered;
         // a target that quits first reports instead of toggling a stale id.

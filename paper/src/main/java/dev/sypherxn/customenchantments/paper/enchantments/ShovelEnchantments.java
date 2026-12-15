@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.events.MassBlockBreakEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ShovelEnchantments implements Listener {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -53,7 +53,7 @@ public class ShovelEnchantments implements Listener {
     private final Methods methods = this.starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
@@ -115,7 +115,7 @@ public class ShovelEnchantments implements Listener {
         for (final Block block : blockList) {
             if (!Bukkit.isOwnedByCurrentRegion(block.getLocation())) continue;
             if (block.isEmpty() || !isShovelBlock(block.getType())) continue;
-            if (this.methods.playerBreakBlock(player, block, item, this.crazyManager.isDropBlocksBlast())) continue;
+            if (this.methods.playerBreakBlock(player, block, item, this.customManager.isDropBlocksBlast())) continue;
 
             this.methods.removeDurability(item, player, enchantments);
         }

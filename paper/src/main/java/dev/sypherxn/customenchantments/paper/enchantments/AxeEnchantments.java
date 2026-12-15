@@ -1,11 +1,11 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
 import dev.durabilitymodifier.DurabilityModule;
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.events.MassBlockBreakEvent;
@@ -88,9 +88,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class AxeEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final SupportUtils support = this.platform.getSupport();
 
@@ -106,7 +106,7 @@ public class AxeEnchantments implements Listener {
     private final BowUtils bowUtils = this.starter.getBowUtils();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     private volatile CombatState combatState = new CombatState();
 
@@ -823,7 +823,7 @@ public class AxeEnchantments implements Listener {
         Material headMat = EntityUtils.getHeadMaterial(event.getEntity());
 
         if (headMat != null && !EventUtils.containsDrop(event, headMat)) {
-            double multiplier = this.crazyManager.getDecapitationHeadMap().getOrDefault(headMat, 0.0);
+            double multiplier = this.customManager.getDecapitationHeadMap().getOrDefault(headMat, 0.0);
 
             if (multiplier != 0.0 && EnchantUtils.isEventActive(CEnchantments.DECAPITATION, killer, item, enchantments, multiplier)) {
                 final ItemBuilder headBuilder = new ItemBuilder().setMaterial(headMat);

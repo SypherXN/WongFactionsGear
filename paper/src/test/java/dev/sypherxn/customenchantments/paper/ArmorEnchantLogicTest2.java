@@ -392,7 +392,7 @@ class ArmorEnchantLogicTest2 {
 
     @Test
     void theFoldedBlastHandlerRunsAfterTheBowFoldAtMonitor() throws IOException {
-        final String plugin = read("src/main/java/dev/sypherxn/customenchantments/paper/CrazyEnchantments.java");
+        final String plugin = read("src/main/java/dev/sypherxn/customenchantments/paper/CustomEnchantments.java");
         final String listener = read("src/main/java/dev/sypherxn/customenchantments/paper/listeners/DefensiveArmorListener.java");
 
         final int bow = plugin.indexOf("registerEvents(bow, this)");

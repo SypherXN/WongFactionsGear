@@ -2,24 +2,16 @@ package dev.sypherxn.customenchantments.paper.commands.types.admin.crystal;
 
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.commands.EnchantCommand;
-import dev.triumphteam.cmd.bukkit.annotation.Permission;
-import dev.triumphteam.cmd.core.annotations.Command;
-import dev.triumphteam.cmd.core.annotations.Suggestion;
-import dev.triumphteam.cmd.core.annotations.Syntax;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.permissions.PermissionDefault;
 import java.util.HashMap;
 import java.util.Map;
 
 public class SlotCrystalCommand extends EnchantCommand {
 
-    @Command("slotcrystal")
-    @Permission(value = "customenchantments.slotcrystal", def = PermissionDefault.OP)
-    @Syntax("/customenchantments slotcrystal [amount] [player]")
-    public void execute(final CommandSender sender, @Suggestion("numbers") final int amount, final Player player) {
+    public void execute(final CommandSender sender, final int amount, final Player player) {
         final ItemStack itemStack = this.slotCrystal.getSlotCrystal(amount);
 
         if (itemStack.isEmpty()) {

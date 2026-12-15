@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.paper.api.economy;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.economy.vault.VaultSupport;
 import dev.sypherxn.customenchantments.paper.api.enums.ShopOption;
 import dev.sypherxn.customenchantments.paper.api.objects.Category;
@@ -16,9 +16,9 @@ import org.jetbrains.annotations.NotNull;
 public class CurrencyAPI {
 
     @NotNull
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final FusionPaper fusion = this.platform.getFusion();
 

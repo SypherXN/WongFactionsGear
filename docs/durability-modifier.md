@@ -1,10 +1,10 @@
 # DurabilityModifier
 
-Embedded armor-durability scaling module wired into `CrazyEnchantments` (`DurabilityModule`). Uses `durability.yml` and preserves the legacy `durabilitymodifier` PDC namespace.
+Embedded armor-durability scaling module wired into `CustomEnchantments` (`DurabilityModule`). Uses `durability.yml` and preserves the legacy `durabilitymodifier` PDC namespace.
 
 ## Wiring & Legacy Migration
 
-- Enabled in `CrazyEnchantments.java` (`onEnable`) independently of GearSets; failures are caught and logged.
+- Enabled in `CustomEnchantments.java` (`onEnable`) independently of GearSets; failures are caught and logged.
 - `LegacyMigration` runs only when the plugin data directory is absent or empty, copying `DurabilityModifier/config.yml` → `durability.yml` if the destination does not exist (legacy files are kept).
 
 ## Configuration (`durability.yml`)
@@ -66,8 +66,8 @@ Listens on `PlayerItemDamageEvent` at priority **`NORMAL`** (`ignoreCancelled = 
 
 ## Interactions with Vanilla, CE & GearSets
 
-- **Vanilla / Unbreaking / Mending:** Transforms the wear already supplied by `PlayerItemDamageEvent`; has no separate Unbreaking, anvil, repair, or Mending handler. CrazyEnchantments' `Methods.wearArmor` delegates to `player.damageItemStack`, which invokes vanilla Unbreaking and this event.
-- **CrazyEnchantments (`Hardened`):** Runs later at **`HIGH`** on eligible worn armor and rolls each remaining wear point after DurabilityModifier's `NORMAL` pass, further reducing or cancelling the event.
+- **Vanilla / Unbreaking / Mending:** Transforms the wear already supplied by `PlayerItemDamageEvent`; has no separate Unbreaking, anvil, repair, or Mending handler. CustomEnchantments' `Methods.wearArmor` delegates to `player.damageItemStack`, which invokes vanilla Unbreaking and this event.
+- **CustomEnchantments (`Hardened`):** Runs later at **`HIGH`** on eligible worn armor and rolls each remaining wear point after DurabilityModifier's `NORMAL` pass, further reducing or cancelling the event.
 - **GearSets:** No special-case coupling. Rules can match GearSets items by material/lore, and `durabilitymodifier:*` PDC tags coexist with `gearsets:*` tags.
 - **Extension events:** None currently exist (a proposed cancellable event in `ArmorDamageListener` is only a comment).
 

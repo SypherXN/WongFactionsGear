@@ -51,7 +51,7 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/syphe
 - **DurabilityModifier:** `dev/durabilitymodifier/DurabilityModule`, `ArmorDamageListener` (`NORMAL`), `DurabilityMath` (`scale`, `smallestCap`, `probabilisticRound`), `Rule`, `ItemTags`.
   - *Note:* `ArmorDamageListener` has a commented extension point for a future `ArmorDurabilityCalcEvent`, not yet implemented.
 - **StrengthModifier:** `dev/strengthmodifier/StrengthModule`, `StrengthDamageListener` (`NORMAL`), `StrengthDamage.strengthDamage(damage, level, perLevel)` = `max(0, damage - (3.0 - configured) * level)` (returns damage unchanged for non-positive damage/level; `configured` outside `0.0..3.0` falls back to `1.0`), `Settings` (`strength-damage-per-level`, default `1.0`, clamped range `0.0..3.0`, invalid fallback `1.0`).
-  - Owns the post-server-jar Strength trim at `NORMAL` (the jar applies Strength as a `1 + 0.65 * level` multiplier, crit `1.5x`, flat Sharpness after). The module is independent of `dev.sypherxn`; `CrazyEnchantments` injects the skip predicate `event -> SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)`.
+  - Owns the post-server-jar Strength trim at `NORMAL` (the jar applies Strength as a `1 + 0.65 * level` multiplier, crit `1.5x`, flat Sharpness after). The module is independent of `dev.sypherxn`; `CustomEnchantments` injects the skip predicate `event -> SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)`.
   - Config `strength.yml` is written to the plugin data folder and reloaded with `/strengthmodifier reload` (permission `strengthmodifier.admin`, default OP).
 - **CE durability utilities:** `ToolEnchantments.preventsWear` (`Reforged`), `ArmorEnchantments.onArmorWear` (`Hardened` at `HIGH`), `Methods.wearArmor` (region-guarded vanilla `damageItemStack`), `Methods.removeDurability`.
 - **Wiring into GearSets:** GearSets pieces can already be tagged with `durabilitymodifier:multiplier` / `durabilitymodifier:max_loss` PDC keys or matched via `durability.yml` rules without code changes.
@@ -62,7 +62,7 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/syphe
 
 | Namespace | Keys & Types | Owner |
 | --- | --- | --- |
-| `customenchantments` | `DataKeys` enum (e.g., `customenchantments:crazyenchants` JSON string, `customenchantments:stored_enchantments` for books) | `api/enums/pdc/DataKeys.java`, `EnchantmentBookSettings.java` |
+| `customenchantments` | `DataKeys` enum (e.g., `customenchantments:customenchants` JSON string, `customenchantments:stored_enchantments` for books) | `api/enums/pdc/DataKeys.java`, `EnchantmentBookSettings.java` |
 | `gearsets` | `gearsets:set` (`STRING`), `gearsets:piece` (`STRING`) | `GearSetsService` (`tagsOf`, `setFor`), `SetDetector.resolve`, `ItemFactory.create` |
 | `durabilitymodifier` | `durabilitymodifier:multiplier` (`DOUBLE`), `durabilitymodifier:max_loss` (`INTEGER`) | `dev/durabilitymodifier/ItemTags.java` |
 

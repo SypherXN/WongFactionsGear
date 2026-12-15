@@ -1,10 +1,10 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
-import dev.sypherxn.customenchantments.paper.api.CrazyPlatform;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
+import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.bleed.BleedTickLandedEvent;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
@@ -113,9 +113,9 @@ import java.util.stream.Collectors;
 
 public class ArmorEnchantments implements Listener {
 
-    private final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final CrazyPlatform platform = this.plugin.getPlatform();
+    private final CustomPlatform platform = this.plugin.getPlatform();
 
     private final FusionPaper fusion = this.platform.getFusion();
 
@@ -130,7 +130,7 @@ public class ArmorEnchantments implements Listener {
     private final Methods methods = this.starter.getMethods();
 
     @NotNull
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     // Settings.
     @NotNull
@@ -188,7 +188,7 @@ public class ArmorEnchantments implements Listener {
     private final ConcurrentHashMap<UUID, Long> spiritLinkCooldowns = new ConcurrentHashMap<>();
     private volatile boolean supportStopped;
 
-    // True from the moment CrazyManager#load starts replacing the tuning records and
+    // True from the moment CustomManager#load starts replacing the tuning records and
     // clearing the registry until it has republished both. A proc admitted in that
     // window could match the old enabled entry, read the new settings and survive
     // reconciliation because its stamp already holds the new record, so every entry
@@ -202,7 +202,7 @@ public class ArmorEnchantments implements Listener {
     private final AtomicLong reloadEpoch = new AtomicLong();
 
     /**
-     * Closes proc admission for a reload. Called by CrazyManager#load before the first
+     * Closes proc admission for a reload. Called by CustomManager#load before the first
      * tuning record is replaced or the registry is cleared; must be paired with
      * {@link #endReload()} in a finally.
      */
@@ -212,7 +212,7 @@ public class ArmorEnchantments implements Listener {
 
     /**
      * Opens proc admission again, after the registry and every manager are published.
-     * Called from a finally at the end of CrazyManager#load. Each completed reload also
+     * Called from a finally at the end of CustomManager#load. Each completed reload also
      * starts a new state epoch, so listeners outside this class discard state built on the
      * tuning records the reload replaced.
      */
@@ -394,7 +394,7 @@ public class ArmorEnchantments implements Listener {
     };
 
     public ArmorEnchantments() {
-        // Reload reconciliation is triggered by CrazyManager#load after it publishes the new
+        // Reload reconciliation is triggered by CustomManager#load after it publishes the new
         // registry and managers, so it can never run against a half-rebuilt registry.
 
         // A plugin enabled while players are already connected never sees their join, so the
@@ -501,7 +501,7 @@ public class ArmorEnchantments implements Listener {
     }
 
     /**
-     * Checks the players current armor and updates any needed effects that are created by CrazyEnchantments.
+     * Checks the players current armor and updates any needed effects that are created by CustomEnchantments.
      * Removes all effects that should no longer be on the player and adds the highest level for the others
      * based on their armor.
      * @param player The player for whom to update effects.
@@ -680,7 +680,7 @@ public class ArmorEnchantments implements Listener {
      */
     @NotNull
     private Map<PotionEffectType, WornPotion> getTopPotionEffects(@NotNull Map<CEnchantment, Integer> topEnchants) {
-        Map<CEnchantments, HashMap<PotionEffectType, Integer>> enchantmentPotions = this.crazyManager.getEnchantmentPotions();
+        Map<CEnchantments, HashMap<PotionEffectType, Integer>> enchantmentPotions = this.customManager.getEnchantmentPotions();
         HashMap<PotionEffectType, WornPotion> topPotions = new HashMap<>();
 
         topEnchants.forEach((key, level) -> enchantmentPotions.forEach((enchant, potions) -> {
@@ -726,7 +726,7 @@ public class ArmorEnchantments implements Listener {
 
     /**
      * The amplifier a worn level grants, using the offset in
-     * {@link CrazyManager#getEnchantmentPotions()}: Jump Boost I is amplifier 0, and a
+     * {@link CustomManager#getEnchantmentPotions()}: Jump Boost I is amplifier 0, and a
      * Health Boost level maps the same way. Anti Gravity's offset is what makes it start
      * two Jump Boost levels higher than a Springs of its own level.
      */
@@ -2274,7 +2274,7 @@ public class ArmorEnchantments implements Listener {
     /**
      * Reconciles the always-on runs after a reload.
      *
-     * <p>{@link dev.sypherxn.customenchantments.paper.api.CrazyManager#load()} calls this
+     * <p>{@link dev.sypherxn.customenchantments.paper.api.CustomManager#load()} calls this
      * only after it republished the registry and every manager, so reconciliation can never
      * run against a half-rebuilt registry. Each run carries the settings snapshot it was
      * built with, so only the runs a reload actually replaced are retired; a run started
@@ -2420,7 +2420,7 @@ public class ArmorEnchantments implements Listener {
     }
 
     /**
-     * Whether the slot carries any CrazyEnchantments payload at all. Same cheap
+     * Whether the slot carries any CustomEnchantments payload at all. Same cheap
      * check the ticking runs use, so nothing is inferred from the item type.
      */
     private static boolean hasEnchantData(final ItemStack item) {

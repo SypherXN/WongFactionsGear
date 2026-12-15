@@ -1,7 +1,7 @@
 package dev.sypherxn.customenchantments.paper.api.utils;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.events.EnchantmentUseEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEPlayer;
@@ -19,9 +19,9 @@ import java.util.Optional;
 public class EnchantUtils {
 
     @NotNull
-    private final static CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private final static CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
-    private final static CrazyManager crazyManager = plugin.getStarter().getCrazyManager();
+    private final static CustomManager customManager = plugin.getStarter().getCustomManager();
 
     /**
      * Get the highest category rarity the enchantment is in.
@@ -89,7 +89,7 @@ public class EnchantUtils {
      * @return True if the enchant is active and can be used if the event is passed.
      */
     private static boolean isActive(Player player, CEnchantments enchant, Map<CEnchantment, Integer> enchants, double multiplier) {
-        //if (CrazyEnchantments.getPlugin().getStarter().getCrazyManager().getCEPlayer(player.getUniqueId()).onEnchantCooldown(enchant)) return false;
+        //if (CustomEnchantments.getPlugin().getStarter().getCustomManager().getCEPlayer(player.getUniqueId()).onEnchantCooldown(enchant)) return false;
         return enchants.containsKey(enchant.getEnchantment())
                 && (player.isOp() || !player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName())))
                 && (!enchant.hasChanceSystem() || ProcTest.isEnabled(player.getUniqueId())
@@ -106,7 +106,7 @@ public class EnchantUtils {
     }
 
     public static boolean isAuraActive(Player player, CEnchantments enchant, Map<CEnchantment, Integer> enchants) {
-        final Optional<CEPlayer> cePlayer = crazyManager.getCEPlayer(player.getUniqueId());
+        final Optional<CEPlayer> cePlayer = customManager.getCEPlayer(player.getUniqueId());
 
         if (cePlayer.isPresent() && cePlayer.get().onEnchantCooldown(enchant, 20*3)) {
             return false;
@@ -130,7 +130,7 @@ public class EnchantUtils {
     public static boolean isMoveEventActive(CEnchantments enchant, Player player, Map<CEnchantment, Integer> enchants, int intervalTicks) {
         if (!isActive(player, enchant, enchants)) return false;
 
-        final Optional<CEPlayer> cePlayer = crazyManager.getCEPlayer(player.getUniqueId());
+        final Optional<CEPlayer> cePlayer = customManager.getCEPlayer(player.getUniqueId());
 
         return cePlayer.filter(value -> !value.onEnchantCooldown(enchant, intervalTicks)).isPresent();
     }

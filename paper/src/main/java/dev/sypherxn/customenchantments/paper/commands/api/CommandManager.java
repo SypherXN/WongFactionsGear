@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.commands.api;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.builders.types.MenuManager;
 import dev.sypherxn.customenchantments.paper.api.enums.Dust;
 import dev.sypherxn.customenchantments.paper.api.enums.Scrolls;
@@ -12,26 +12,7 @@ import dev.sypherxn.customenchantments.paper.api.objects.Category;
 import dev.sypherxn.customenchantments.paper.api.objects.enchants.EnchantmentType;
 import dev.sypherxn.customenchantments.paper.commands.api.relations.ArgumentRelations;
 import dev.sypherxn.customenchantments.paper.commands.types.KitCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.BookCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.BottleCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.DustCommand;
 import dev.sypherxn.customenchantments.paper.commands.types.admin.EnchantCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.LostBookCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.NameTagCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.ProcTestCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.RandomGearCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.ReloadCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.ScrollCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.crystal.CrystalCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.crystal.ScramblerCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.crystal.SlotCrystalCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.debug.CheckCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.debug.ConvertCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.debug.DebugCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.admin.debug.FixCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.player.HelpCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.player.LimitCommand;
-import dev.sypherxn.customenchantments.paper.commands.types.player.ProcNotifyCommand;
 import dev.sypherxn.customenchantments.paper.commands.types.player.single.BlackSmithCommand;
 import dev.sypherxn.customenchantments.paper.commands.types.player.single.TinkerCommand;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -56,10 +37,10 @@ import java.util.Optional;
 
 public class CommandManager {
 
-    private static final CrazyEnchantments plugin = CrazyEnchantments.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = CustomEnchantments.getPlugin(CustomEnchantments.class);
     private static final Starter starter = plugin.getStarter();
     private static final Methods methods = starter.getMethods();
-    private static final CrazyManager crazyManager = starter.getCrazyManager();
+    private static final CustomManager customManager = starter.getCustomManager();
     private static final Server server = plugin.getServer();
     private static final EnchantmentBookSettings book = starter.getEnchantmentBookSettings();
 
@@ -95,7 +76,7 @@ public class CommandManager {
             if (arguments.containsKey("custom_enchantment")) {
                 final String argument = arguments.get("custom_enchantment");
 
-                Optional.ofNullable(crazyManager.getEnchantmentFromName(argument)).ifPresent(enchantment -> {
+                Optional.ofNullable(customManager.getEnchantmentFromName(argument)).ifPresent(enchantment -> {
                     for (int amount = 1; amount <= enchantment.getMaxLevel(); amount++) {
                         completions.add(String.valueOf(amount));
                     }
@@ -115,7 +96,7 @@ public class CommandManager {
             if (arguments.containsKey("custom_enchantment")) {
                 final String argument = arguments.get("custom_enchantment");
 
-                Optional.ofNullable(crazyManager.getEnchantmentFromName(argument)).ifPresent(enchantment -> {
+                Optional.ofNullable(customManager.getEnchantmentFromName(argument)).ifPresent(enchantment -> {
                     for (int amount = 1; amount <= enchantment.getMaxLevel(); amount++) {
                         completions.add(String.valueOf(amount));
                     }
@@ -136,7 +117,7 @@ public class CommandManager {
         commandManager.registerSuggestion(SuggestionKey.of("kits"), (context) -> {
             final List<String> completions = new ArrayList<>();
 
-            crazyManager.getGKitz().forEach(kit -> completions.add(kit.getName()));
+            customManager.getGKitz().forEach(kit -> completions.add(kit.getName()));
 
             return completions;
         });
@@ -207,7 +188,7 @@ public class CommandManager {
         commandManager.registerSuggestion(SuggestionKey.of("enchantments"), (context) -> {
             final List<String> completions = new ArrayList<>();
 
-            for (final CEnchantment enchantment : crazyManager.getRegisteredEnchantments()) {
+            for (final CEnchantment enchantment : customManager.getRegisteredEnchantments()) {
                 completions.add(enchantment.getName().replace(" ", "_"));
             }
 
@@ -221,7 +202,7 @@ public class CommandManager {
         commandManager.registerSuggestion(SuggestionKey.of("custom_enchantments"), (context) -> {
             final List<String> completions = new ArrayList<>();
 
-            for (final CEnchantment enchantment : crazyManager.getRegisteredEnchantments()) {
+            for (final CEnchantment enchantment : customManager.getRegisteredEnchantments()) {
                 completions.add(enchantment.getName().replace(" ", "_"));
             }
 
@@ -231,7 +212,7 @@ public class CommandManager {
         commandManager.registerSuggestion(SuggestionKey.of("enchantments_info"), (context) -> {
             final List<String> completions = new ArrayList<>();
 
-            for (final CEnchantment enchantment : crazyManager.getRegisteredEnchantments()) {
+            for (final CEnchantment enchantment : customManager.getRegisteredEnchantments()) {
                 completions.add(enchantment.getName().replace(" ", "_"));
             }
 
@@ -264,32 +245,7 @@ public class CommandManager {
                 new BlackSmithCommand(),
                 new TinkerCommand(),
 
-                new ConvertCommand(),
-                new ReloadCommand(),
-                new CheckCommand(),
-                new DebugCommand(),
-                new FixCommand(),
-
-                new SlotCrystalCommand(),
-                new ScramblerCommand(),
-                new CrystalCommand(),
-
-                new BottleCommand(),
-                new DustCommand(),
-
-                new LostBookCommand(),
-                new ScrollCommand(),
-                new NameTagCommand(),
-                new RandomGearCommand(),
-                new ProcTestCommand(),
-
-                new BookCommand(),
-
                 new EnchantCommand(),
-
-                new LimitCommand(),
-                new ProcNotifyCommand(),
-                new HelpCommand(),
 
                 new KitCommand()
         ).forEach(commandManager::registerCommand);

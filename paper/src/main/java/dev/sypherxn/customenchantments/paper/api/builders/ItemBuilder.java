@@ -1,9 +1,9 @@
 package dev.sypherxn.customenchantments.paper.api.builders;
 
-import dev.sypherxn.customenchantments.paper.CrazyEnchantments;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CrazyManager;
+import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.Enchant;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
@@ -99,7 +99,7 @@ public class ItemBuilder {
     // Enchantments
     private Map<Enchantment, Integer> enchantments;
 
-    private final Map<CEnchantment, Integer> crazyEnchantments;
+    private final Map<CEnchantment, Integer> customEnchantments;
 
     // Shields
     private boolean isShield;
@@ -158,7 +158,7 @@ public class ItemBuilder {
 
         this.enchantments = new HashMap<>();
 
-        this.crazyEnchantments = new HashMap<>();
+        this.customEnchantments = new HashMap<>();
 
         this.isShield = false;
 
@@ -176,7 +176,7 @@ public class ItemBuilder {
         this.namespaces = new HashMap<>();
     }
 
-    private static final CrazyEnchantments plugin = JavaPlugin.getPlugin(CrazyEnchantments.class);
+    private static final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
     private final Starter starter = plugin.getStarter();
 
@@ -201,7 +201,7 @@ public class ItemBuilder {
 
         this.enchantments = new HashMap<>(itemBuilder.enchantments);
 
-        this.crazyEnchantments = new HashMap<>(itemBuilder.crazyEnchantments);
+        this.customEnchantments = new HashMap<>(itemBuilder.customEnchantments);
 
         this.isHash = itemBuilder.isHash;
         this.isURL = itemBuilder.isURL;
@@ -299,10 +299,10 @@ public class ItemBuilder {
     }
 
     /**
-     * Returns the crazyEnchantments on the item.
+     * Returns the customEnchantments on the item.
      */
-    public Map<CEnchantment, Integer> getCrazyEnchantments() {
-        return this.crazyEnchantments;
+    public Map<CEnchantment, Integer> getCustomEnchantments() {
+        return this.customEnchantments;
     }
 
     /**
@@ -451,8 +451,8 @@ public class ItemBuilder {
             });
         }
 
-        if (!this.crazyEnchantments.isEmpty())  {
-            addEnchantments(item, this.crazyEnchantments);
+        if (!this.customEnchantments.isEmpty())  {
+            addEnchantments(item, this.customEnchantments);
         }
 
         ItemMeta itemMeta = item.getItemMeta();
@@ -520,13 +520,13 @@ public class ItemBuilder {
         return item;
     }
 
-    private final CrazyManager crazyManager = this.starter.getCrazyManager();
+    private final CustomManager customManager = this.starter.getCustomManager();
 
     private final EnchantmentBookSettings settings = this.starter.getEnchantmentBookSettings();
 
     public void addEnchantments(final ItemStack itemStack, final Map<CEnchantment, Integer> enchantments) {
-        if (this.crazyManager != null) {
-            this.crazyManager.addEnchantments(itemStack, enchantments);
+        if (this.customManager != null) {
+            this.customManager.addEnchantments(itemStack, enchantments);
 
             return;
         }
@@ -961,7 +961,7 @@ public class ItemBuilder {
      * @return The ItemBuilder with updated enchantments.
      */
     public ItemBuilder addCEEnchantments(final CEnchantment enchantment, final int level) {
-        this.crazyEnchantments.put(enchantment, level);
+        this.customEnchantments.put(enchantment, level);
 
         return this;
     }
@@ -1131,7 +1131,7 @@ public class ItemBuilder {
                             continue;
                         }
 
-                        CEnchantment ceEnchant = plugin.getStarter().getCrazyManager().getEnchantmentFromName(option);
+                        CEnchantment ceEnchant = plugin.getStarter().getCustomManager().getEnchantmentFromName(option);
 
                         if (ceEnchant != null) {
                             if (number != 0) itemBuilder.addCEEnchantments(ceEnchant, number);
