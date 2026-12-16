@@ -138,7 +138,7 @@ class ArmorEnchantLogicTest4 {
 
     @Test
     void destructionChanceMatchesTheEnumAndTheYaml() throws IOException {
-        checkChanceEnchant("DESTRUCTION", "Destruction", "Helmet", "Elite", 5, 10, 5);
+        checkChanceEnchant("DESTRUCTION", "Destruction", "Helmet", "Legendary", 5, 10, 5);
     }
 
     // ---------------------------------------------------------------------------------------------

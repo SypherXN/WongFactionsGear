@@ -1,0 +1,73 @@
+name: Sword Yijki
+weapon:
+  type: NETHERITE_SWORD
+  sharpness: 7
+  enchants:
+    Rage: 6
+    Fast Turn: 2
+    Assassin: 5
+    Enrage: 3
+    Execute: 7
+    Thundering Blow: 3
+    Double Strike: 3
+    Block: 3
+    Inversion: 4
+    Poison: 3
+    Paralyze: 3
+    Vampire: 3
+armor:
+  set: yijki
+  head:
+    protection: 4
+    enchants:
+      Armored: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Cyborg: 1
+      Cactus: 3
+      Stormcaller: 5
+      Enlightened: 5
+  chest:
+    protection: 4
+    enchants:
+      Armored: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Bulwark: 3
+      Last Stand: 1
+      Undying: 1
+      Tenacity: 3
+      Curse: 5
+      Enlightened: 5
+  legs:
+    protection: 4
+    enchants:
+      Armored: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Cyborg: 1
+      Cactus: 3
+      Stormcaller: 5
+      Enlightened: 5
+  feet:
+    protection: 4
+    enchants:
+      Armored: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Cyborg: 1
+      Cactus: 3
+      Stormcaller: 5
+      Ender Walker: 5

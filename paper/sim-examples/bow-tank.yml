@@ -1,0 +1,41 @@
+name: Bow Tank
+weapon:
+  type: BOW
+  power: 3
+  enchants:
+    Quickdraw: 3
+    Multi Arrow: 5
+    Piercing: 1
+    Arrow Lifesteal: 3
+armor:
+  head:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Creeper Armor: 3
+  chest:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Creeper Armor: 3
+      Bulwark: 3
+      Last Stand: 1
+      Undying: 1
+  legs:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Creeper Armor: 3
+  feet:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Creeper Armor: 3

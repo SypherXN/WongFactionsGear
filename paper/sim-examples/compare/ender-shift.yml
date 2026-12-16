@@ -1,0 +1,47 @@
+# Ender Shift (helmet + boots) against a few single-enchant opponents.
+# Quick smoke example: 1,200-tick cap keeps it fast; the 720 s studies use time-limit: 14400.
+name: Ender Shift vs plain, Cactus and Poisoned
+trials: 64
+seed: 20261217
+policy:
+  time-limit: 1200
+baseline: plain
+templates:
+  netherite-sword:
+    weapon:
+      type: NETHERITE_SWORD
+      sharpness: 7
+      fire-aspect: 4
+    armor:
+      head: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      chest: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      legs: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      feet: { material: NETHERITE, protection: 6, unbreaking: 5 }
+builds:
+  plain:
+    template: netherite-sword
+  ender-shift:
+    template: netherite-sword
+    add:
+      head: { Ender Shift: 3 }
+      feet: { Ender Shift: 3 }
+  cactus:
+    template: netherite-sword
+    add:
+      head: { Cactus: 3 }
+      chest: { Cactus: 3 }
+      legs: { Cactus: 3 }
+      feet: { Cactus: 3 }
+  poisoned:
+    template: netherite-sword
+    add:
+      head: { Poisoned: 4 }
+      chest: { Poisoned: 4 }
+      legs: { Poisoned: 4 }
+      feet: { Poisoned: 4 }
+candidates:
+  - ender-shift
+opponents:
+  - plain
+  - cactus
+  - poisoned

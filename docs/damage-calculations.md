@@ -17,18 +17,18 @@ Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulat
    - **Shared CE layer (`DamageModifierListener`)**:
      - *Incoming reduction lane* (first lane): `sumPP(80.0, classPP, valorPP)` where `classPP` is exclusive (`Armored` for `*_SWORD`, `Tank` for `*_AXE`, `Heavy` for non-trident `AbstractArrow`) and `valorPP` applies if victim holds a sword. Multiplies `total` by `1 - reductionPP / 100`.
      - *Outgoing shared lane*: `Marksman` (arrow only, cap `25.0 pp`) * `Deathbringer` (`1.5x` fixed if >=1 piece procs), applied via `HitAccumulator.addBonus`.
-   - **Shared `Rage` (`RageEnchantments`)**: `Rage` (`multiply`; runtime weapon-agnostic: any held item on a direct melee hit, and any bow/crossbow carrying Rage on an arrow hit). Registered right after `DamageModifierListener` and before the weapon lanes, so melee keeps its old position before `SwordEnchantments` / `AxeEnchantments`, and arrows run at the start of the bow lane before `Overdraw`. Stacks live on `CEPlayer` (shared per player).
+   - **Shared `Rage` (`RageEnchantments`)**: `Rage` (`multiply`; application is `Sword` only). The runtime listener remains weapon-agnostic for existing or force-applied items. Registered right after `DamageModifierListener` and before the weapon lanes. Stacks live on `CEPlayer` (shared per player).
     - **Weapon stages** (kept separate to preserve the lane order; melee stages and the cross-delivery bow stages use the shared `WeaponHit.fromDamage` resolver):
      - `SwordEnchantments`: `Fast Turn` (`multiply`), then `Assassin * Enrage * Greatsword` (`addBonus`, or `multiply` if Assassin far penalty `0.9x`), `Execute` (`addBonus`), `Thundering Blow` (`addBonus` flat HP). (`Double Strike` defers to `MONITOR`).
      - `ArmorEnchantments`: `Diminish` (`multiply` 0.5x per proc), `Crouch` (`multiply` per proc), `Leadership` (`addFlat` +0.5 HP/ally).
-     - `AxeEnchantments`: `Rekt` (`multiply` 2.0x), `Blacksmith` (`multiply` 0.5x) * `Anti Gank` (`multiply`) * `Rogue` (`multiply`), then `Barbarian` / `Insanity` (`addBonus`), then `Devour` (`addBonus`).
+     - `AxeEnchantments`: `Rekt` (`multiply` 2.0x), `Anti Gank` (`multiply`) * `Rogue` (`multiply`) (`Blacksmith` only rolls here; it never changes damage), then `Barbarian` / `Insanity` (`addBonus`), then `Devour` (`addBonus`).
      - `BowEnchantments`: projectile-only `Overdraw` (`multiply`), cross-delivery generic lanes `Piercing` (`multiply` 2.0x) / potion lanes, projectile-only `Sniper` (`addBonus`, needs arrow shot force + impact), projectile-only `Unfocus` (`multiply` for the unfocused shooter's arrows only), cross-delivery `Longbow` (`addBonus`, target holds `BOW`/`CROSSBOW`). Cross-delivery `Pull` moves the victim; `Virus`/`Tether` stage or apply on both hit kinds.
    - **GearSets (`GearSetsListeners`)**: `dealt` (+ `bowDamageDealt` for plain `BOW`) applied via `HitAccumulator.multiply`, then `taken` applied via `HitAccumulator.multiply`, then `HitAccumulator.clampNonNegative`.
    - **`DamageFinalizerListener`**: Last `HIGHEST` handler; writes `HitAccumulator.finish(event)` once, rounded to `0.01`.
 4. **Vanilla Armor, Toughness, Resistance & EPF Mitigation**: Paper's `setDamage` recomputes vanilla armor/toughness, Resistance, blocking, and Protection EPF against the finalized base damage.
 5. **`MONITOR` / Final-Damage Handlers**:
     - `SwordEnchantments.onDoubleStrikeResolved` adds the post-shared-layer, pre-Rage and pre-sword-bonus `baseDamage` to `event.setDamage` (passes through armor/protection).
-    - `Disintegrate` and `Demon Forged` use the landed hit's pre-armor damage for timed armor durability vulnerability. Blacksmith repair and Bleed/Pummel/Cleave require a landed hit with a player damager.
+    - `Disintegrate` and `Demon Forged` use the landed hit's pre-armor damage for timed armor durability vulnerability. Bleed/Pummel/Cleave require a landed hit with a player damager. Blacksmith's wear and repair commit last at `MONITOR`, after Feign Death and Undying, and need a non-cancelled hit with positive finite final damage between two local players.
    - `BowEnchantments.onLandedBowDamage` runs for melee and projectile hits: it folds `Infernal` / `Explosive` / `Hellfire` blast HP (`BowBlastContext.fold`, impact at the arrow for projectiles or the target for melee), applies `Unfocus`/`Pacify`, stages `Arrow Lifesteal`, and runs `Eagle Eye` only for a projectile with a real shot origin; `DefensiveArmorListener.onFoldedBlastDamage` subtracts Creeper Armor's share of that folded blast. `BowEnchantments.onBowBlockImpact` folds block-impact blasts for projectiles.
    - `ArmorEnchantments.onUndying` retargets **final** damage to leave `1.0` HP on lethal hits.
 
@@ -53,15 +53,15 @@ On first enable without `strength.yml`, the legacy `CosmicEnchants.DamageModifie
 
 ### Worked Example (Sword vs. Armored Player)
 
-- **Attacker**: Netherite Sword (`8` base) + Sharpness VII (`+4.0` flat) + Strength II (`+2.0` after `StrengthDamageListener` trim) + crit (`1.5x`), no Rage stacks yet, `Assassin V` (`<=2` blocks, `1.25x`), wearing `Deathbringer III` (procs, `1.5x`), full `Phantom` GearSet (`+25%` dealt).
+- **Attacker**: Netherite Sword (`8` base) + Sharpness VII (`+4.0` flat) + Strength II (`+2.0` after `StrengthDamageListener` trim) + crit (`1.5x`), no Rage stacks yet, `Assassin V` (`<=2` blocks, `1.25x`), wearing `Deathbringer III` (procs, `1.5x`), full `Phantom` GearSet (`+15%` dealt).
 - **Victim**: Full `Yijki` GearSet (`-20%` taken, `24` armor, `16` toughness), Protection VI on all 4 pieces (`24` EPF -> `80%` EPF cap), `Armored IV` x4 (`29.6 pp`) + `Valor V` x4 while holding a sword (`22.5 pp`).
 - **Step-by-step**:
   1. Vanilla pre-CE base (crit): `(8 + 4) * 1.5 + 2 = 20.0`? *(Note: in Java Edition, Strength adds before crit, or in Paper `(8 + 2) * 1.5 + 4 = 19.0`; `StrengthDamageListener` trims `4.0` excess Strength II at `NORMAL` -> `15.0` or `16.0`; assume `raw = 16.0` entering `HIGHEST`.)*
   2. Incoming CE reduction: `29.6 + 22.5 = 52.1 pp` (under `80.0` cap) -> `16.0 * (1 - 0.521) = 7.664`.
   3. Deathbringer (`1.5x`): `7.664 * 1.5 = 11.496`.
   4. Assassin V (`1.25x`): `11.496 * 1.25 = 14.37`.
-  5. GearSets: Phantom (`1.25x`) * Yijki (`0.80x`): `14.37 * 1.25 * 0.80 = 14.37`.
-  6. Finalizer rounds to `14.37` base damage, then vanilla armor (`24` armor, `16` toughness) and `80%` EPF cap reduce `14.37` to final HP lost.
+  5. GearSets: Phantom (`1.15x`) * Yijki (`0.80x`): `14.37 * 1.15 * 0.80 = 13.2204`.
+  6. Finalizer rounds to `13.22` base damage, then vanilla armor (`24` armor, `16` toughness) and `80%` EPF cap reduce `13.22` to final HP lost.
 
 ---
 
@@ -83,13 +83,13 @@ Sources: `config.yml`, `Enchantment-Types.yml`, `CustomManager.java`, `Enchantme
 
 ### 3.1 Sword
 
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Sword`, `Sword-with-Copper`, `Weapons`, `Sword-Axe-and-Bow`, `Sword-and-Axe`, `Weapons-and-Tools`, `Damaged-Items`), `SwordEnchantments.java`, `BlockListener.java`, `InversionListener.java`
+Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Sword`, `Sword-with-Copper`, `Weapons`, `Sword-Axe-and-Bow`, `Weapons-and-Tools`, `Damaged-Items`), `SwordEnchantments.java`, `BlockListener.java`, `InversionListener.java`
 
 #### Custom Enchants (Sword)
 
 | Enchant | Max | Kind | Exact Modifier (per level / at max) | Lane / Conditions | Proc Chance (`Base + Inc*(L-1)`) |
 | --- | --- | --- | --- | --- | --- |
-| Rage | VI | Multiplier (stacking) | Hit 1: `1.0x`; follow-ups add `+0.1 * L` per hit, hard-capped at `MaxRageLevel: 4` (max `4.0x`) | `RageEnchantments` (`HIGHEST`, `multiply`, after shared layer and before weapon lanes; `Sword-and-Axe` type, runtime accepts any held item or a bow/crossbow arrow). Resets after 2s without hit; `Break-Rage-On-Damage: false`. | Always-on |
+| Rage | VI | Multiplier (stacking) | Hit 1: `1.0x`; follow-ups add `+0.1 * L` per hit, hard-capped at `MaxRageLevel: 4` (max `4.0x`) | `RageEnchantments` (`HIGHEST`, `multiply`, after shared layer and before weapon lanes; `Sword` application type). Resets after 2s without hit; `Break-Rage-On-Damage: false`. | Always-on |
 | Fast Turn | II | Multiplier | `1.3333x` (`+1/3`, `1 + 1/3.0`) | `SwordEnchantments` (`HIGHEST`, `multiply`) | `5%` / `10%` (`5 + 5*(L-1)`) |
 | Assassin | V | Budgeted bonus / Penalty | `<= 2.0` blocks: `1 + 0.05*L` (`1.05x`..`1.25x`); `> 2.0` blocks: `0.90x` | Direct melee. Close bonus via `addBonus` (multiplies with Enrage & Greatsword); far penalty via `multiply`. | Always-on |
 | Enrage | III | Budgeted bonus | `1 + 0.10 * L * (1 - HP/MaxHP)` (up to `+30%` at III at 0 HP; `+15%` at 50% HP) | Direct melee. Combined with Assassin & Greatsword via `addBonus`. | Always-on |
@@ -117,16 +117,15 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Sword`, `Sword-with-Coppe
 
 ### 3.2 Axe
 
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Axe`, `Weapons`, `Tool`, `Sword-Axe-and-Bow`, `Sword-and-Axe`, `Weapons-and-Tools`, `Damaged-Items`), `RageEnchantments.java` (`Rage`), `AxeEnchantments.java`, `BleedSystem`
+Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Axe`, `Weapons`, `Tool`, `Sword-Axe-and-Bow`, `Weapons-and-Tools`, `Damaged-Items`), `AxeEnchantments.java`, `BleedSystem`
 
 #### Custom Enchants (Axe)
 
 | Enchant | Max | Kind | Exact Modifier (per level / at max) | Lane / Conditions | Proc Chance (`Base + Inc*(L-1)`) |
 | --- | --- | --- | --- | --- | --- |
-| Rage | VI | Multiplier (stacking) | Hit 1: `1.0x`; follow-ups add `+0.1 * L` per hit, hard-capped at `MaxRageLevel: 4` (max `4.0x`) | `RageEnchantments` (`HIGHEST`, `multiply`, after shared layer and before `SwordEnchantments` / `AxeEnchantments`; `Sword-and-Axe` type, runtime accepts any held item or a bow/crossbow arrow). Resets after 2s without hit; `Break-Rage-On-Damage: false`. | Always-on |
 | Rekt | III | Multiplier | `2.0x` | `AxeEnchantments` (`HIGHEST`, `multiply`) | `5% + 1%*(L-1)` (`5%`/`6%`/`7%`) |
 | Berserk | III | Potion buff | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP on subsequent hits) + Mining Fatigue `I`–`III` for `5 + L` seconds | `AxeEnchantments` (`HIGHEST`). Strength trimmed by `StrengthDamageListener` (`StrengthModifier`). | `10% + 1%*(L-1)` (`10%`..`12%`) |
-| Blacksmith | V | Multiplier (cut) + Repair | `0.5x` hit damage; repairs most-damaged worn armor piece by `1/1/1/2/2` durability | Direct melee vs player. `multiply` at `HIGHEST`; repair at `MONITOR`. | `6% + 3%*(L-1)` (`6%`..`18%`) |
+| Blacksmith | V | Armor wear + Repair | No damage change; asks `1/1/1/2/2` extra wear on each worn enemy armor piece and repairs the wearer's damaged armor with the wear that actually landed (at most that many per piece) | Direct melee vs player. Rolled at `HIGHEST`; wear and repair at the final `MONITOR` commit. | `6% + 3%*(L-1)` (`6%`..`18%`) |
 | Anti Gank | IV | Multiplier | `+10%` per distinct attacker over `6 - L` in last `5.0s`, capped at `1.5x` (`+50%`) | Direct melee (`HIGHEST`, `multiply`). At IV (`>2` attackers): 3 attackers = `1.1x`, 7+ = `1.5x`. | Always-on |
 | Barbarian | IV | Budgeted bonus | `1 + 0.05*L` (`1.05x`..`1.20x`) | Direct melee vs target holding an axe (`addBonus`). | Always-on |
 | Insanity | VIII | Budgeted bonus | `1 + 0.025*L` (`1.025x`..`1.20x`) | Direct melee vs target holding a sword (`addBonus`). | Always-on |
@@ -198,13 +197,11 @@ All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-
 | Death God | III | Lethal save | If `HP <= finalDamage`, restores full HP and cancels hit | `ArmorEnchantments` (`HIGHEST`). Each piece rolls. | `10% + 5%*(L-1)` (`10%`/`15%`/`20%`) |
 | Feign Death | IV | Hit negation + vanish | Cancels direct hit leaving wearer `<= 25%` max HP (`setDamage(0)`), hides for `6.0s` (`120s` CD) | `FeignDeathListener` (`HIGHEST` & `MONITOR`). Pieces combine odds into 1 roll. | `5% + 5%*(L-1)` (`5%`..`20%`) |
 | Arrow Deflect | IV | Arrow immunity window | After taking `>0` enemy arrow damage, blocks enemy arrows for `0.75s * L` (`0.75s`..`3.0s`) | `DefensiveArmorListener` (`HIGHEST`). Highest worn level counts. | Always-on |
-| Hulk | II | Passive Resistance | Grants Resistance `I`–`II` (`-20%`/`-40%` damage) + Strength `I`–`II` + Slowness `I`–`II` | Worn potion effect; highest copy counts. | Always-on |
 | Marksman | IV | Outgoing arrow bonus | `+1.5 pp/level` (`+6 pp` at IV; `+24 pp` for 4x IV; cap `25.0 pp`) | `DamageModifierListener` (`HIGHEST`, `addBonus`) on wearer's own arrows. | Always-on |
 | Deathbringer | III | Outgoing multiplier | Fixed `1.5x` (`+50%`) on any hit dealt (never compounds across pieces) | `DamageModifierListener` (`HIGHEST`, `addBonus`). Exact-percent roll per piece. | `3% + 2%*(L-1)` (`3%`/`5%`/`7%`) |
 | Leadership | V | Outgoing flat HP | `+0.5` HP per friendly player within `4 + L` blocks (`5`..`9` blocks) | `ArmorEnchantments` (`HIGHEST`, `addFlat`), per proccing piece. | `10% + 5%*(L-1)` (`10%`..`30%`) |
-| Drunk | III | Passive Strength | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP) + Mining Fatigue/Slowness `I`–`III` | Worn potion effect; highest copy counts. | Always-on |
 | Cyborg | I | Passive Strength II | Grants Strength `II` (`+2` melee HP) + Speed `I` + Jump Boost `I` | Worn potion effect (`CustomManager`: Strength offset `0` -> amplifier `1`). | Always-on |
-| Cactus / Stormcaller | III / V | Retaliation HP | Cactus: `1.0 * L` HP (`1`..`3` HP); Stormcaller: `5.0` HP + lightning | `ArmorEnchantments` (`HIGHEST`), per proccing piece vs `LivingEntity`. | Cactus `25%+25%*(L-1)`; Stormcaller `10%+5%*(L-1)` |
+| Cactus / Stormcaller | III / V | Retaliation HP | Cactus: `1.0 * L` HP (`1`..`3` HP), Protection/Resistance apply and armor points/toughness do not; Stormcaller: `5.0` HP + lightning | `ArmorEnchantments` (`HIGHEST`), per proccing piece vs `LivingEntity`. | Cactus `6% / 13% / 20%` (legacy thresholds `5/12/19`, inclusive); Stormcaller `10%+5%*(L-1)` |
 | Molten / Poisoned / Wither / Voodoo / Self Destruct / Radiant / Intimidate / Acid Rain | V/IV/V/III/V/III/II/III | Retaliation / Aura | Molten: `2*L`s fire; Poisoned: Poison `I`–`IV` (3s); Wither: Wither `III` (2s); Voodoo: Weakness `I`–`III` (5s); Self Destruct: death blast; Radiant: 5s fire aura; Intimidate: Weakness `I`–`II` (3s) aura; Acid Rain: Poison `II` (4s) aura | `ArmorEnchantments` / `AuraListener`. | Molten `10+1*(L-1)`; Poisoned/Intimidate/etc. (see `Enchantments.yml`) |
 
 ### 4.2 Slot-Specific Armor Enchants
@@ -212,6 +209,8 @@ All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-
 | Slot | Enchant | Max | Kind | Exact Modifier | Lane / Notes | Proc Chance |
 | --- | --- | --- | --- | --- | --- | --- |
 | Helmet | Destruction | V | Periodic AoE HP | `1.5` HP every `3.0s` to 1 random enemy within `4.0` blocks | Task-based; never hits wearer/allies. | `10% + 5%*(L-1)` (`10%`..`30%`) |
+| Helmet | Drunk | III | Passive Strength | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP) + Mining Fatigue/Slowness `I`–`III` | Worn potion effect; highest copy counts. | Always-on |
+| Chestplate | Hulk | II | Passive Resistance | Grants Resistance `I`–`II` (`-20%`/`-40%` damage) + Strength `I`–`II` + Slowness `I`–`II` | Worn potion effect; highest copy counts. | Always-on |
 | Chestplate | Tenacity | III | Final damage cut | Up to `10% * L` (cap `35%`) when HP `< 60%`, scaled by `(60% - HP%) / 60%` | `LOW` (`targetFinalDamage`). | Always-on |
 | Chestplate | Bulwark | III | Final damage cut | `30% + 10%*(L-1)` (`30%`/`40%`/`50%`, cap `75%`) on first hit after `9s` CD | `NORMAL` (`targetFinalDamage`); CD spent at `MONITOR`. | Always-on |
 | Chestplate | Last Stand | I | Low-HP buff | At `<= 20%` post-hit HP: flushes `HitAccumulator`, grants Absorption II (5s, +4 HP) & Resistance I (4s, -20%) | `HIGHEST` (`75s` CD). | Always-on |
@@ -219,7 +218,7 @@ All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-
 | Chestplate | Curse | V | Low-HP buff | At `<= 20/25/30/35/40%` HP: fills Strength I, Slowness I, Resistance I (`II` at V) | Task-based; does not overwrite stronger effects. | Always-on |
 | Leggings | Plague Carrier | VIII | Low-HP poison + creepers | At `<= 30%` HP (`60s` CD): Poison I (4s) in `4.0` blocks + passive creepers (`4.0` HP in `3.0` blocks) | Task-based. | Always-on |
 | Boots | Ender Walker | V | DoT immunity | Cancels `POISON` and `WITHER` damage ticks; IV–V heal `0.5` HP (`1s` CD) | `DefensiveArmorListener` (`HIGHEST`). | Always-on |
-| Boots | Rocket Escape | III | Escape + fall immunity | Direct hit at `<= 30%` HP launches up (`4.5/5.0/5.5` vel, `30/25/20s` CD) & grants fall immunity (`LOWEST`) | `ArmorEnchantments`. | Always-on |
+| Boots | Rocket Escape | III | Escape + heal + fall immunity | Direct hit at `<= 30%` HP launches up (`4.5/5.0/5.5` vel, `30/25/20s` CD), heals 10 HP (`0.2 HP/tick` for 50 ticks, capped at max) & grants fall immunity (`LOWEST`) | `ArmorEnchantments`. | Always-on |
 
 ### 4.3 Vanilla Defense Enchants & Armor/Toughness Notes
 
@@ -246,12 +245,12 @@ Requires all 4 matching pieces equipped. Applied in `GearSetsListeners` at the e
 
 | Set | PvP `damage-dealt` | `damage-taken` | `mob-damage-dealt` | `bow-damage-dealt` | Other Combat Effects |
 | --- | --- | --- | --- | --- | --- |
-| Yeti | `+10%` (`1.10x`) | `-10%` (`0.90x`) | `0%` | `0%` | None |
-| Phantom | `+25%` (`1.25x`) | `0%` | `0%` | `0%` | `SPEED:4` |
+| Yeti | `+10%` (`1.10x`) | `-7.5%` (`0.925x`) | `0%` | `0%` | None |
+| Phantom | `+15%` (`1.15x`) | `0%` | `0%` | `0%` | `SPEED:4` |
 | Yijki | `0%` | `-20%` (`0.80x`) | `0%` | `0%` | None |
-| Traveller | `+35%` (`1.35x`) | `0%` | `0%` | `0%` | None |
+| Traveller | `+20%` (`1.20x`) | `0%` | `0%` | `0%` | None |
 | Grinder | `0%` | `0%` | `+25%` (`1.25x`) | `0%` | `2.0x` mob XP & eligible drops |
-| Ranger | `0%` | `-5%` (`0.95x`) | `0%` | `+40%` (`1.40x`, plain `BOW` only) | `SPEED:4` |
+| Ranger | `0%` | `-5%` (`0.95x`) | `0%` | `+30%` (`1.30x`, plain `BOW` only) | `SPEED:4` |
 
 ---
 
@@ -272,7 +271,7 @@ See [durability-modifier.md](file:///C:/Users/mattg/projects/WongFactionsGear/do
 - **Sword**: `Vampire` (delayed heal), `Lifesteal` (heal), `Ice Aspect` (Slowness), `Blind` (Blindness), `Featherweight` (Haste), `Nutrition` (saturation), `Obliterate` (launch KB), `Skill Swipe` (XP steal), `Trap` (Slowness), `Insomnia` (Slowness/Mining Fatigue/Nausea), `Headless` (head drop), `Inquisitive` (XP mult), `Charge` (kill Speed), `Revenge` (ally-death buffs), `Shackle` (suppresses spawner-mob KB), `Blight` (healing reduction), `Bounty` (Vault payout), `Kill Aura` (WildStacker), `Reforged` (durability), `Training` (mcMMO combat XP), `Hell Forged` (repair).
 - **Axe**: `Blessed` (clears debuffs), `Deep Wounds` (scales `Bleed` proc chance `1.25x/1.50x/1.75x`, no direct damage), `Pummel` (AoE Slowness), `Ravenous` (hunger), `Confusion` (Nausea), `Cursed` (Mining Fatigue), `Tree Feller`, `Decapitation`, `Battle Cry` (AoE KB), `Stripper`, `Telepathy`, `Haste`, `Oxygenate`, `Magnet`, `Skilling`, `Reforged`, `Training`, `Hell Forged`.
 - **Bow**: `Healing` (ally heal), `Snare` (Slowness), `Pull` (velocity), `Sticky Shot` (cobwebs), `Arrow Lifesteal` (heal), `Pacify` (freezes target Rage gain), `Virus` (extends Poison/Wither & strips Regen), `Teleportation` (ally TP), `Farcast` (melee-defense KB), `Straight Shot` (no gravity), `Tether` (sprint lock / mob Slowness), `Quickdraw` (early full-power release), `Reforged`, `Training`, `Hell Forged`.
-- **Armor / Helmet / Chestplate / Leggings / Boots**: `Glowing`, `Aquatic`, `Obsidianshield` (Fire Resistance), `Overload` (+2 max hearts/lvl), `Springs` (Jump Boost), `Gears` (Speed), `Ninja` (Speed + Health Boost), `Anti Gravity` (Jump Boost III–V), `Wings` (flight), `Enlightened` (heal), `Frozen` (Slowness), `Nursery` (move heal), `Ender Shift` (low-HP Speed + Health Boost), `Protection` (ally Regen aura), `Hell Forged` (repair), `Commander` (Haste aura), `Implants` (passive heal/hunger), `Blizzard` (Slowness aura), `Sand Storm` (Blindness aura), `Tamer` / `Guardians` / `Infestation` / `Undead Ruse` / `Bee Keeper` (ally mob summons), `Shockwave` (attacker KB), `Blood Lust` (heal), `Recover` (killer buff on death), `Clarity` (blocks Blindness), `Hardened` (durability skip), `Ragdoll` (self KB), `Metaphysical` (Slowness resist), `Angelic` (HoT), `Spirits` (healing blazes), `Spirit Link` (ally heal), `Lifebloom` (death ally heal), `Wade` (water/land movement efficiency).
+- **Armor / Helmet / Chestplate / Leggings / Boots**: `Glowing`, `Aquatic`, `Obsidianshield` (Fire Resistance), `Overload` (+2 max hearts/lvl), `Springs` (Jump Boost), `Gears` (Speed), `Ninja` (Speed + Health Boost), `Anti Gravity` (Jump Boost III–V), `Wings` (flight), `Enlightened` (heal), `Frozen` (Slowness), `Nursery` (move heal), `Ender Shift` (low-HP Speed + Health Boost + Regeneration), `Protection` (ally Regen aura), `Hell Forged` (repair), `Commander` (Haste aura), `Implants` (passive heal/hunger), `Blizzard` (Slowness aura), `Sand Storm` (Blindness aura), `Tamer` / `Guardians` / `Infestation` / `Undead Ruse` / `Bee Keeper` (ally mob summons), `Shockwave` (attacker KB), `Blood Lust` (heal), `Recover` (killer buff on death), `Clarity` (blocks Blindness), `Hardened` (durability skip), `Ragdoll` (self KB), `Metaphysical` (Slowness resist), `Angelic` (HoT), `Spirits` (healing blazes), `Spirit Link` (ally heal), `Lifebloom` (death ally heal), `Wade` (water/land movement efficiency).
 - **Tools / Hoes (non-combat)**: `Auto Smelt`, `Experience`, `Vein Miner`, `Detonate`, `Fuse`, `Auto Sell`, `Prospector`, `Obsidian Destroyer`, `Excavator`, `Green Thumb`, `Harvester`, `Tiller`, `Planter`.
 
 ---

@@ -4,6 +4,22 @@ plugins {
 
 project.group = "${rootProject.group}.paper"
 
+val sim = sourceSets.create("sim") {
+    // Standard src/sim/java layout and the project Java 25 toolchain.
+    // Share main classes/resources in one direction only: jar and shadowJar still use main.
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+
+tasks.register<JavaExec>("simulate") {
+    group = "application"
+    description = "Run the standalone combat simulator."
+    classpath = sim.runtimeClasspath
+    mainClass.set("dev.sypherxn.customenchantments.sim.SimMain")
+    // Repository examples are passed as paper/sim-examples/... from the root.
+    workingDir = rootProject.projectDir
+}
+
 repositories {
     exclusiveContent {
         forRepository {
@@ -59,6 +75,9 @@ dependencies {
     // FORK: EconomyShopGUI pricing for Auto Sell; jitpack.io/Gypopo/EconomyShopGUI-API.
     compileOnly(libs.economyshopgui)
 
+    // Paper API supplies headless YamlConfiguration and SnakeYAML; no server runtime.
+    add(sim.implementationConfigurationName, "io.papermc.paper:paper-api:${libs.versions.paper.get()}")
+    testImplementation(sim.output)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

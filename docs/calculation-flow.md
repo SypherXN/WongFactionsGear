@@ -16,7 +16,7 @@ flowchart TD
     D --> E["HIGHEST: Block / Inversion (early cancel)"]
     E --> F["HIGHEST Lanes (HitAccumulator):<br/>DamageModifier -> Rage -> Sword -> FeignDeath -> Armor -> Axe -> Bow -> Deflect -> GearSets"]
     F --> G["HIGHEST Final: DamageFinalizerListener<br/>(HitAccumulator.finish: single 2dp round + setDamage)"]
-    G --> H["MONITOR: Double Strike, Disintegrate, Demon Forged, Blacksmith repair,<br/>Bleed/Pummel/Cleave, Blast Fold, FeignDeath retry, Bulwark commit,<br/>Undying, Tether, Venom, Arrow Lifesteal"]
+    G --> H["MONITOR: Double Strike, Disintegrate, Demon Forged, Bleed/Pummel/Cleave,<br/>Blast Fold, FeignDeath retry, Bulwark commit,<br/>Undying, Blacksmith wear and repair commit, Tether, Venom, Arrow Lifesteal"]
 ```
 
 ---
@@ -70,7 +70,7 @@ Rage, Sword and Axe remain separate listeners: Block resolution, Feign Death and
 12. `BlockListener.onHitResolved` — fires `SyntheticHit.damage` reflection only if the hit is still cancelled.
 13. `FeignDeathListener.onDamage` — probes `finalDamage`; cancels + zeroes if lethal and caches a tri-state decision.
 14. `ArmorEnchantments.onPlayerDamage` — armor potion/damage enchants (`multiply`), `Dodge` cancel, **`Crouch`** base-space `multiply`, `Shockwave`, `Death God` (`health <= finalDamage`), `Rocket Escape`, `Wither`, `Enlightened`, `Molten`, `Diminish` (`multiply 0.5`), `Cactus`, `Stormcaller`, attacker `Leadership` (`addFlat`), and **`Last Stand`** (probe + `HitAccumulator.flush` + Absorption/Resistance).
-15. `AllyEnchantments`, `ToolEnchantments`, `BootEnchantments`, then `AxeEnchantments.onPlayerDamage` — `Rekt` (`multiply`), `Blacksmith×Anti Gank×Rogue` (`multiply`), `Barbarian`/`Insanity` matchup bonus (`addBonus`), then `Devour` (`addBonus`). Blacksmith repair and Bleed/Pummel/Cleave defer to `MONITOR`.
+15. `AllyEnchantments`, `ToolEnchantments`, `BootEnchantments`, then `AxeEnchantments.onPlayerDamage` — `Rekt` (`multiply`), `Anti Gank×Rogue` (`multiply`), `Barbarian`/`Insanity` matchup bonus (`addBonus`), then `Devour` (`addBonus`). `Blacksmith` only rolls here and never changes damage; its enemy armor wear and repair commit after Undying at `MONITOR`, and Bleed/Pummel/Cleave defer to `MONITOR`.
 16. `BowEnchantments`: one explicit `HIGHEST` dispatcher `onArrowHit` runs `onArrowDamage` first (projectile-only overdraw `multiply` and `Sniper` headshot; cross-delivery `Pull`, generic bow potion/damage lanes, `Virus` deferral, `Tether` staging) and then `onBowDamageModifiers` (projectile-only `Unfocus` `multiply` for any living shooter, independent of player weapon resolution; cross-delivery `Longbow` `addBonus`). Both stages resolve melee and projectile hits via `WeaponHit.fromDamage` so the weapon's material does not gate them; a cancelled hit skips `onBowDamageModifiers`. `onVenomHit` (`LOWEST`) and `onLandedBowDamage` (`MONITOR`) use the same resolver; `onLand` and `onBowBlockImpact` stay projectile-impact handlers on `WeaponHit.arrow`.
 17. `HoeEnchantments`, `ShovelEnchantments`, `ShackleListener.onKnockback`, `KillAuraListener.onDamage`.
 18. `DefensiveArmorListener.onArrowDamage` — `Arrow Deflect` (cancels if `finalDamage > 0`, else stages `pendingArrowHits`); `onDamageTick` (poison/wither cancel + `Ender Walker`).
@@ -78,7 +78,7 @@ Rage, Sword and Axe remain separate listeners: Block resolution, Feign Death and
 20. **`DamageFinalizerListener.onDamage`** — `HitAccumulator.finish(event)` (single 2dp round, single `setDamage`).
 
 ### `MONITOR` (Post-Hit Observers & Explicit Callbacks)
-21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` timed durability vulnerability), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `AxeEnchantments` (`Demon Forged` timed durability vulnerability, `Blacksmith` repair, `Bleed`/`Pummel`/`Cleave`), `BowEnchantments` (`Farcast`, cross-delivery blast fold + `Unfocus`/`Pacify` application + `Arrow Lifesteal` staging; projectile-only `Eagle Eye`), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
+21. Listener-owned `MONITOR` observers: `SwordEnchantments` (`Double Strike` fold into the same event, `Disintegrate` timed durability vulnerability), `ArmorEnchantments` (`Blood Lust`, `Aegis` record, `Ragdoll`), `AxeEnchantments` (`Demon Forged` timed durability vulnerability, `Bleed`/`Pummel`/`Cleave`; the `Blacksmith` wear and repair commit is registered explicitly after Undying, not annotated), `BowEnchantments` (`Farcast`, cross-delivery blast fold + `Unfocus`/`Pacify` application + `Arrow Lifesteal` staging; projectile-only `Eagle Eye`), `ShackleListener`, `KillAuraListener`, `DefensiveArmorListener` (`Arrow Deflect` window arming, `Creeper Armor` folded blast reduction via `BowBlastContext`).
 22. Explicit `MONITOR` callbacks registered in `CustomEnchantments.java:216-246`:
     - `feignDeath.onDamageResolved` (retries only if `HIGHEST` was "eligible, not yet lethal") → `feignDeath.clearDamage`
     - `armorEnchantments.onBulwarkResolved` (commits cooldown only if uncancelled and `finalDamage > 0`)

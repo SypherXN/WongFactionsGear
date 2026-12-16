@@ -421,8 +421,8 @@ public class AxeEnchantments implements Listener {
 
     /**
      * Blacksmith, Anti Gank, Barbarian, Insanity and Rogue on a weapon hit.
-     * The weapon-matchup bonuses use the shared budget. Blacksmith's repair waits
-     * for {@link #onBlacksmithRepair}.
+     * The weapon-matchup bonuses use the shared budget. Blacksmith only rolls here and does
+     * not touch damage; its armor wear and repair wait for {@link #onBlacksmithRepair}.
      */
     private void applyAxeBonuses(
             final EntityDamageByEntityEvent event,
@@ -444,8 +444,7 @@ public class AxeEnchantments implements Listener {
         double matchup = 1.0;
 
         if (blacksmithLevel > 0 && victim instanceof Player && EnchantUtils.isEventActive(CEnchantments.BLACKSMITH, damager, item, enchantments)) {
-            multiplier = DamageModifiers.multiply(multiplier, TuningConfig.blacksmith().damageMultiplier());
-
+            // The hit keeps its damage; the wear and repair wait for the committed result.
             state.pendingBlacksmith.put(event, new PendingRepair(damager, blacksmithLevel));
         }
 
@@ -537,52 +536,113 @@ public class AxeEnchantments implements Listener {
     }
 
     /**
-     * Blacksmith's armor repair, once the hit really landed. A hit another plugin cancelled,
-     * or one that did no damage, repairs nothing (the damage cut is moot then anyway).
+     * Blacksmith's commit, once per rolled hit. It is NOT annotated: CustomEnchantments registers it
+     * explicitly at MONITOR after Feign Death's retry and Undying, so the final damage it checks is
+     * the one the victim really takes. The registration delivers cancelled events too, so the pending
+     * roll is always removed; a cancelled or zero-damage hit does nothing.
+     *
+     * <p>The hit's damage is never changed. Each of the victim's worn armor pieces takes the requested
+     * extra wear through {@link Methods#wearArmor} (durability scaling, Unbreaking and Hardened all
+     * apply), and only the wear that really landed is moved to the attacker's own armor as repair.
+     * Ordinary hit wear and mcMMO Armor Impact happen elsewhere and never count.</p>
      */
-    @EventHandler(priority = EventPriority.MONITOR)
     public void onBlacksmithRepair(final EntityDamageByEntityEvent event) {
         final PendingRepair repair = this.combatState.pendingBlacksmith.remove(event);
 
-        if (repair == null || event.isCancelled() || !(event.getFinalDamage() > 0.0)) return;
-        final Player damager = repair.attacker();
-        if (!Bukkit.isOwnedByCurrentRegion(damager)) return;
+        if (repair == null || event.isCancelled()) return;
 
-        repairMostDamagedArmor(damager, TuningConfig.blacksmith().repairPoints(repair.level()));
+        final double finalDamage = event.getFinalDamage();
+
+        if (!(finalDamage > 0.0) || !Double.isFinite(finalDamage)) return;
+        if (!(event.getEntity() instanceof Player victim) || victim.isDead()) return;
+
+        final Player damager = repair.attacker();
+
+        if (damager.getUniqueId().equals(victim.getUniqueId()) || !damager.isOnline()) return;
+        // Both players' gear is read and written here, so both must belong to this region.
+        if (!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
+
+        final int requested = TuningConfig.blacksmith().repairPoints(repair.level());
+
+        if (requested <= 0) return;
+
+        // The enemy wear stands even when the attacker has nothing left to repair.
+        repairArmor(damager, wearEnemyArmor(victim, requested), requested);
     }
 
-    private void repairMostDamagedArmor(final Player player, final int points) {
-        if (points <= 0) return;
+    private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
+    private static int maxDurabilityOf(final ItemStack piece, final Damageable meta) {
+        return meta.hasMaxDamage() ? meta.getMaxDamage() : piece.getType().getMaxDurability();
+    }
+
+    /**
+     * Wears every damageable armor piece the victim has on by {@code requested} points and returns the
+     * total that really landed. A broken piece is removed from its slot; a changed stack is written back.
+     * Pieces are worked on a copy, so the slot still holds the pre-wear stack while the wear listeners run.
+     */
+    private static int wearEnemyArmor(final Player victim, final int requested) {
+        final EntityEquipment equipment = victim.getEquipment();
+        int landed = 0;
+
+        for (final EquipmentSlot slot : ARMOR_SLOTS) {
+            final ItemStack worn = equipment.getItem(slot);
+
+            if (worn.isEmpty() || !(worn.getItemMeta() instanceof Damageable meta)) continue;
+
+            final int maxDurability = maxDurabilityOf(worn, meta);
+
+            if (maxDurability <= 0) continue;
+
+            final int before = meta.getDamage();
+            final ItemStack result = Methods.wearArmor(victim, worn.clone(), requested);
+            final boolean broken = result == null || result.isEmpty();
+            final int after = !broken && result.getItemMeta() instanceof Damageable resultMeta ? resultMeta.getDamage() : before;
+
+            if (broken) equipment.setItem(slot, ItemStack.empty(), true);
+            else if (!result.equals(worn)) equipment.setItem(slot, result, true);
+
+            landed += BlacksmithSettings.appliedWear(before, maxDurability, broken, after, requested);
+        }
+
+        return landed;
+    }
+
+    /**
+     * Spends the stolen wear pool on the player's own worn armor: round-robin over the damaged pieces in
+     * helmet-to-boots order, at most {@code perPiece} on each and never past a piece's damage. Held items
+     * are never touched and nothing is generated; pool left over once every piece is full is dropped.
+     */
+    private static void repairArmor(final Player player, final int pool, final int perPiece) {
+        if (pool <= 0 || perPiece <= 0) return;
 
         final EntityEquipment equipment = player.getEquipment();
+        final int[] maxDurability = new int[ARMOR_SLOTS.length];
+        final int[] damageTaken = new int[ARMOR_SLOTS.length];
 
-        final EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        final int[] maxDurability = new int[slots.length];
-        final int[] damageTaken = new int[slots.length];
+        for (int i = 0; i < ARMOR_SLOTS.length; i++) {
+            final ItemStack piece = equipment.getItem(ARMOR_SLOTS[i]);
 
-        for (int i = 0; i < slots.length; i++) {
-            final ItemStack piece = equipment.getItem(slots[i]);
+            if (piece.isEmpty() || !(piece.getItemMeta() instanceof Damageable meta)) continue;
 
-            if (piece.getType().isAir() || !(piece.getItemMeta() instanceof Damageable meta)) continue;
-
-            maxDurability[i] = meta.hasMaxDamage() ? meta.getMaxDamage() : piece.getType().getMaxDurability();
+            maxDurability[i] = maxDurabilityOf(piece, meta);
             damageTaken[i] = meta.getDamage();
         }
 
-        final int index = BlacksmithSettings.mostDamaged(maxDurability, damageTaken);
+        final int[] repair = BlacksmithSettings.distributeRepair(pool, perPiece, maxDurability, damageTaken);
 
-        // No damaged piece: nothing to repair, the damage cut still stands.
-        if (index < 0) return;
+        for (int i = 0; i < ARMOR_SLOTS.length; i++) {
+            if (repair[i] <= 0) continue;
 
-        final ItemStack piece = equipment.getItem(slots[index]).clone();
-        final ItemMeta meta = piece.getItemMeta();
+            final ItemStack piece = equipment.getItem(ARMOR_SLOTS[i]).clone();
 
-        if (!(meta instanceof Damageable damageable)) return;
+            if (!(piece.getItemMeta() instanceof Damageable meta)) continue;
 
-        damageable.setDamage(BlacksmithSettings.repairedDamage(damageTaken[index], points));
-        piece.setItemMeta(damageable);
+            meta.setDamage(BlacksmithSettings.repairedDamage(damageTaken[i], repair[i]));
+            piece.setItemMeta(meta);
 
-        equipment.setItem(slots[index], piece);
+            equipment.setItem(ARMOR_SLOTS[i], piece, true);
+        }
     }
 
     /**

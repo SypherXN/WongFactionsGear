@@ -231,6 +231,11 @@ public class CustomEnchantments extends JavaPlugin {
         this.pluginManager.registerEvent(EntityDamageEvent.class, this.armorEnchantments, EventPriority.MONITOR, (listener, event) -> {
             if (event instanceof EntityDamageEvent hit) this.armorEnchantments.onUndying(hit);
         }, this, true);
+        // Blacksmith's wear and repair read the final damage Feign Death and Undying left, so its commit
+        // is registered here (not annotated). Cancelled hits are delivered so the pending roll is cleaned.
+        this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, this.axeEnchantments, EventPriority.MONITOR, (listener, event) -> {
+            if (event instanceof EntityDamageByEntityEvent hit) this.axeEnchantments.onBlacksmithRepair(hit);
+        }, this, false);
         // Tether must not proc on a hit Arrow Deflect or Feign Death cancelled.
         this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, bow, EventPriority.MONITOR, (listener, event) -> {
             if (event instanceof EntityDamageByEntityEvent hit) bow.onTetherResolved(hit);

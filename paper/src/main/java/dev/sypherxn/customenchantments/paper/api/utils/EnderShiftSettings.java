@@ -4,21 +4,22 @@ import java.util.List;
 
 /**
  * Ender Shift: always-on helmet/boots enchant, no chance system. While the
- * wearer is at or below {@code triggerPp} percent of max health they keep Speed
- * and Health Boost. The effects end once health is above {@code clearPp}, the
- * gap between the two cuts being the hysteresis that stops a wearer hovering on
- * the line from flickering.
+ * wearer is at or below {@code triggerPp} percent of max health they keep Speed,
+ * Health Boost and Regeneration. The effects end once health is above
+ * {@code clearPp}, the gap between the two cuts being the hysteresis that stops
+ * a wearer hovering on the line from flickering.
  *
  * <p>DOC: Cosmic's Ender Shift gives speed and a health boost at low HP.
  * FORK: trigger at 35% of max health, clear above 40%; Speed I at I-II and Speed
- * II at III; Health Boost I (+4 max HP); effects last 5 s and are refreshed
- * while the wearer stays low.</p>
+ * II at III; Health Boost I (+4 max HP); Regeneration I at I and II, II at III;
+ * effects last 5 s and are refreshed while the wearer stays low.</p>
  */
 public record EnderShiftSettings(
         double triggerPp,
         double clearPp,
         List<Double> speedAmplifier,
         int healthBoostAmplifier,
+        List<Double> regenerationAmplifier,
         double effectSeconds
 ) {
 
@@ -28,13 +29,14 @@ public record EnderShiftSettings(
     public static final int REFRESH_TICKS = 20;
 
     public static final EnderShiftSettings DEFAULTS = new EnderShiftSettings(
-            35.0, 40.0, List.of(0.0, 0.0, 1.0), 0, 5.0);
+            35.0, 40.0, List.of(0.0, 0.0, 1.0), 0, List.of(0.0, 1.0, 1.0), 5.0);
 
     public EnderShiftSettings {
         triggerPp = TuningConfig.BowValues.checkedNumber(triggerPp, 0.0, 100.0);
         clearPp = TuningConfig.BowValues.checkedNumber(clearPp, 0.0, 100.0);
         speedAmplifier = TuningConfig.BowValues.checkedTable(speedAmplifier, MAX_LEVEL, 0.0, 10.0);
         healthBoostAmplifier = (int) TuningConfig.BowValues.checkedNumber(healthBoostAmplifier, 0.0, 10.0);
+        regenerationAmplifier = TuningConfig.BowValues.checkedTable(regenerationAmplifier, MAX_LEVEL, 0.0, 10.0);
         effectSeconds = TuningConfig.BowValues.checkedNumber(effectSeconds, 1.0, 600.0);
 
         if (clearPp < triggerPp) {
@@ -68,6 +70,10 @@ public record EnderShiftSettings(
 
     public int speedAmplifier(final int level) {
         return (int) Math.round(this.speedAmplifier.get(Math.clamp(level, 1, MAX_LEVEL) - 1));
+    }
+
+    public int regenerationAmplifier(final int level) {
+        return (int) Math.round(this.regenerationAmplifier.get(Math.clamp(level, 1, MAX_LEVEL) - 1));
     }
 
     public int effectTicks() {

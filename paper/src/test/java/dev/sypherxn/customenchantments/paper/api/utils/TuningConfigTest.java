@@ -413,6 +413,9 @@ class TuningConfigTest {
                         entry.getKey() + " lists an unknown category: " + category);
             }
 
+            assertEquals(List.of(rarity), block.get("Categories"),
+                    entry.getKey() + " Categories must declare exactly its pinned Rarity");
+
             pinned.merge((String) rarity, 1, Integer::sum);
         }
 
@@ -446,8 +449,15 @@ class TuningConfigTest {
         assertEquals(List.of("Ultimate"), venom.get("Categories"));
 
         final Map<?, ?> bleed = assertInstanceOf(Map.class, enchantments().get("Bleed"), "Bleed");
-        assertEquals(List.of("Elite", "Legendary"), bleed.get("Categories"));
         assertEquals("Ultimate", bleed.get("Rarity"));
+        assertEquals(List.of("Ultimate"), bleed.get("Categories"));
+
+        // Contradictory legacy lists are gone from the shipped file; the loader still
+        // lets Rarity override stale Categories in external configs (see the source
+        // guard in bothLoadersResolveThroughOneIdentitySet).
+        final Map<?, ?> blacksmith = assertInstanceOf(Map.class, enchantments().get("Blacksmith"), "Blacksmith");
+        assertEquals("Legendary", blacksmith.get("Rarity"));
+        assertEquals(List.of("Legendary"), blacksmith.get("Categories"));
     }
 
     @Test

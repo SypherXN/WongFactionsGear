@@ -222,7 +222,7 @@ class BowEnchantLogicTest2 {
 
     private static List<Registry> registry() {
         return List.of(
-                new Registry("Sniper", "Sniper", "&7Sniper", 5, "Ultimate", null, null,
+                new Registry("Sniper", "Sniper", "&7Sniper", 5, "Legendary", null, null,
                         "SNIPER(\"Sniper\", \"Bow\"),"),
                 new Registry("Virus", "Virus", "&7Virus", 4, "Unique", 8, 4,
                         "VIRUS(\"Virus\", \"Bow\", 8, 4),"),

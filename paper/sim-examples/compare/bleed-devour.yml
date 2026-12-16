@@ -1,0 +1,39 @@
+# Pair on one weapon: Bleed and Devour on a netherite axe, each alone and together.
+# Quick smoke example: 1,200-tick cap keeps it fast; the 720 s studies use time-limit: 14400.
+name: Bleed + Devour on an axe
+trials: 64
+seed: 20261217
+policy:
+  time-limit: 1200
+baseline: plain
+templates:
+  netherite-axe:
+    weapon:
+      type: NETHERITE_AXE
+      sharpness: 7
+    armor:
+      head: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      chest: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      legs: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      feet: { material: NETHERITE, protection: 6, unbreaking: 5 }
+builds:
+  plain:
+    template: netherite-axe
+  bleed:
+    template: netherite-axe
+    add:
+      weapon: { Bleed: 6 }
+  devour:
+    template: netherite-axe
+    add:
+      weapon: { Devour: 4 }
+  bleed-devour:
+    template: netherite-axe
+    add:
+      weapon: { Bleed: 6, Devour: 4 }
+candidates:
+  - bleed
+  - devour
+  - bleed-devour
+opponents:
+  - plain

@@ -271,6 +271,8 @@ public class ArmorEnchantments implements Listener {
 
     // Rocket Escape: wearer -> nanoTime of the last accepted launch. Cleared by the combat-state lifecycle.
     private final ConcurrentHashMap<UUID, Long> rocketCooldowns = new ConcurrentHashMap<>();
+    // Rocket Escape: wearer -> the 50-tick heal run an accepted launch starts. Cleared by the combat-state lifecycle.
+    private final ConcurrentHashMap<UUID, SupportRun> rocketHealRuns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, PlagueRun> plagueRuns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, FeignRun> feignRuns = new ConcurrentHashMap<>();
 
@@ -327,8 +329,10 @@ public class ArmorEnchantments implements Listener {
         private boolean shifted;
         private boolean speedOwned;
         private boolean boostOwned;
+        private boolean regenOwned;
         private int speedAmplifier;
         private int boostAmplifier;
+        private int regenAmplifier;
         private int effectTicks;
 
         private TickingRun(final Player wearer) {
@@ -437,6 +441,7 @@ public class ArmorEnchantments implements Listener {
         this.implantsRuns.forEach((id, run) -> finishRun(this.implantsRuns, id, run));
         this.enderShiftRuns.forEach((id, run) -> finishRun(this.enderShiftRuns, id, run));
         this.rocketCooldowns.clear();
+        this.rocketHealRuns.forEach((id, run) -> finishSupportRun(this.rocketHealRuns, id, run, true));
         this.fallImmunityUntil.clear();
         this.plagueRuns.keySet().forEach(id -> stopPlague(id, false));
         this.feignRuns.forEach((id, run) -> endFeign(id, run));
@@ -1845,6 +1850,7 @@ public class ArmorEnchantments implements Listener {
 
         this.pendingBulwarkIds.remove(id);
         this.rocketCooldowns.remove(id);
+        stopRocketEscapeHeal(id);
         this.fallImmunityUntil.remove(id);
     }
 
@@ -2662,6 +2668,7 @@ public class ArmorEnchantments implements Listener {
         final double power = settings.velocity(level);
 
         this.rocketCooldowns.put(id, System.nanoTime());
+        startRocketEscapeHeal(wearer);
 
         // The hit's own knockback lands after this event, so the launch waits one tick to win.
         // Only the wearer is touched, on the wearer's own region; the attacker is never read.
@@ -2680,6 +2687,33 @@ public class ArmorEnchantments implements Listener {
         this.fallImmunityUntil.put(id, System.nanoTime() + RocketEscapeSettings.FALL_IMMUNITY_NANOS);
 
         wearer.getWorld().spawnParticle(Particle.EXPLOSION, wearer.getLocation(), 1);
+    }
+
+    /**
+     * Heals the wearer {@link RocketEscapeSettings#HEAL_PER_TICK} HP on each of the next
+     * {@link RocketEscapeSettings#HEAL_TICKS} ticks after an accepted launch (10 HP, capped at
+     * current max health), using the normal healing helper on the wearer's own scheduler.
+     * A second launch replaces the run, extending the heal to the later end. Death, quit,
+     * world change, reload and disable cancel it through the combat-state lifecycle.
+     */
+    private void startRocketEscapeHeal(final Player wearer) {
+        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
+
+        final UUID id = wearer.getUniqueId();
+        final long epoch = this.reloadEpoch.get();
+        final SupportRun run = new SupportRun();
+        final SupportRun previous = this.rocketHealRuns.put(id, run);
+
+        if (previous != null && previous.task != null) previous.task.cancel();
+
+        scheduleSupportRun(wearer, id, this.rocketHealRuns, run, RocketEscapeSettings.HEAL_TICKS,
+                () -> this.reloadEpoch.get() == epoch, age -> heal(wearer, RocketEscapeSettings.HEAL_PER_TICK));
+    }
+
+    private void stopRocketEscapeHeal(final UUID id) {
+        final SupportRun run = this.rocketHealRuns.get(id);
+
+        if (run != null) finishSupportRun(this.rocketHealRuns, id, run, true);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -2754,7 +2788,7 @@ public class ArmorEnchantments implements Listener {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Ender Shift: always-on helmet/boots. Speed and Health Boost at low health, removed above the
+    // Ender Shift: always-on helmet/boots. Speed, Health Boost and Regeneration at low health, removed above the
     // clear cut. Only effects this run added are ever removed.
     // ---------------------------------------------------------------------------------------------
 
@@ -2822,6 +2856,9 @@ public class ArmorEnchantments implements Listener {
         run.boostOwned = shiftEffect(wearer, PotionEffectType.HEALTH_BOOST, settings.healthBoostAmplifier(), run.effectTicks,
                 run.boostOwned, run.boostAmplifier);
         run.boostAmplifier = settings.healthBoostAmplifier();
+        run.regenOwned = shiftEffect(wearer, PotionEffectType.REGENERATION, settings.regenerationAmplifier(level), run.effectTicks,
+                run.regenOwned, run.regenAmplifier);
+        run.regenAmplifier = settings.regenerationAmplifier(level);
     }
 
     /**
@@ -2848,21 +2885,30 @@ public class ArmorEnchantments implements Listener {
     private void endEnderShift(final Player wearer, final TickingRun run) {
         final boolean speed = run.speedOwned;
         final boolean boost = run.boostOwned;
+        final boolean regen = run.regenOwned;
         final int speedAmplifier = run.speedAmplifier;
         final int boostAmplifier = run.boostAmplifier;
+        final int regenAmplifier = run.regenAmplifier;
         final int ticks = run.effectTicks;
 
         run.shifted = false;
         run.speedOwned = false;
         run.boostOwned = false;
+        run.regenOwned = false;
 
-        if (!speed && !boost) return;
+        if (!speed && !boost && !regen) return;
 
         runOnOwner(wearer, () -> {
             final PotionEffect currentSpeed = wearer.getPotionEffect(PotionEffectType.SPEED);
 
             if (speed && currentSpeed != null && ownsEffect(currentSpeed, speedAmplifier, ticks)) {
                 wearer.removePotionEffect(PotionEffectType.SPEED);
+            }
+
+            final PotionEffect currentRegen = wearer.getPotionEffect(PotionEffectType.REGENERATION);
+
+            if (regen && currentRegen != null && ownsEffect(currentRegen, regenAmplifier, ticks)) {
+                wearer.removePotionEffect(PotionEffectType.REGENERATION);
             }
 
             final PotionEffect currentBoost = wearer.getPotionEffect(PotionEffectType.HEALTH_BOOST);

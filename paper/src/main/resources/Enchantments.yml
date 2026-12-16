@@ -65,8 +65,6 @@ Enchantments:
     #All the categories the Enchantment can be found in
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
     # List of cEnchants that can't be added to the item if this one is on it.
     Conflicts: []
   #Do not change this line.
@@ -125,9 +123,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Self Destruct:
     Enabled: true
@@ -166,8 +162,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBoots'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Gears:
@@ -186,9 +180,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBoots'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Hulk:
     Tuning:
@@ -198,7 +190,7 @@ Enchantments:
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Hulk'
     MaxPower: 2
-    Enchantment-Type: 'Armor'
+    Enchantment-Type: 'Chestplate'
     Info:
       Name: '&e&lHulk &7(&bI-&bII&7)'
       Description:
@@ -207,11 +199,9 @@ Enchantments:
         - '&7level while worn.'
         - '&7Stacking: Highest worn copy counts; levels do not add.'
         - ''
-        - '&6Enchantable Items: &aArmor'
+        - '&6Enchantable Items: &aChestplates'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Aquatic:
     Enabled: true
@@ -230,8 +220,6 @@ Enchantments:
         - '&6Enchantable Items: &aHelmets'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Ninja:
     Enabled: true
@@ -299,9 +287,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Healing:
     Enabled: true
@@ -321,8 +307,6 @@ Enchantments:
         - '&6Enchantable Items: &aBows'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Boom:
     Tuning:
@@ -348,9 +332,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   Venom:
     Enabled: true
@@ -399,9 +381,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   Blind:
     Enabled: true
@@ -422,8 +402,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Poison:
@@ -445,8 +423,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Anti Gravity:
@@ -465,8 +441,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBoots'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Fast Turn:
@@ -513,9 +487,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Blessed:
     Enabled: true
@@ -537,9 +509,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   # Template for a new enchantment block: Enabled, Sound, Name, MaxPower,
   # Enchantment-Type, Chance-System (Base/Increase), Info (Name/Description),
@@ -578,8 +548,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Elite'
-      - 'Legendary'
+      - 'Ultimate'
   #Do not change this line.
   Deep Wounds:
     Enabled: true
@@ -629,7 +598,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Pummel:
     Enabled: true
@@ -722,11 +691,13 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # DOC Chance-based (Enchantments.yml). Only against a player victim. A proc cuts the hit and repairs the attacker's
-      # DOC most damaged worn armor piece (largest missing durability; nothing is repaired when no piece is damaged).
-      # FORK Multiplier on the hit's damage (0.5 = half damage).
-      Damage-Multiplier: 0.5
-      # FORK Durability points repaired (points, not pieces) at levels I-V.
+      # DOC Chance-based (Enchantments.yml). Only against a player victim. A proc never changes the hit's damage. It asks
+      # DOC extra durability wear on each of the victim's worn armor pieces, then steals the wear that really landed (after
+      # DOC durability scaling, Unbreaking and Hardened; ordinary hit wear and Armor Impact never count) and repairs the
+      # DOC attacker's damaged worn armor evenly with it, one point at a time, helmet to boots. Nothing is repaired past a piece's
+      # DOC damage or past this per-piece amount, and the victim's wear applies even when the attacker has nothing to repair.
+      # FORK Durability points of extra wear asked on each enemy armor piece at levels I-V. This is also the most a single
+      # FORK piece of the attacker's armor can be repaired by one proc.
       Repair-Points: [1, 1, 1, 2, 2]
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Blacksmith'
@@ -738,15 +709,16 @@ Enchantments:
     Info:
       Name: '&e&lBlacksmith &7(&bI-&bV&7)'
       Description:
-        - '&7On a proc against a player, the hit'
-        - '&7deals &c50%&7 damage by default and repairs'
-        - '&7your most damaged worn armor piece by'
-        - '&c1&7 (&c2&7 at IV and V) durability.'
+        - '&7On a proc against a player, the hit keeps'
+        - '&7its full damage and wears each enemy armor'
+        - '&7piece by &c1&7 (&c2&7 at IV and V) extra durability.'
+        - '&7The wear that lands repairs your own'
+        - '&7damaged armor, up to that much per piece.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Anti Gank:
     Enabled: true
@@ -775,7 +747,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Barbarian:
     Enabled: true
@@ -821,7 +793,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Ultimate'
+      - 'Legendary'
   #Do not change this line.
   Rogue:
     Enabled: true
@@ -882,7 +854,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aChestplate'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Ravenous:
     Enabled: true
@@ -904,9 +876,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Confusion:
     Enabled: true
@@ -929,8 +899,6 @@ Enchantments:
         - '&6Enchantable Items: &aAxes'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Berserk:
     Enabled: true
@@ -953,9 +921,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Cursed:
     Tuning:
@@ -980,8 +946,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Rekt:
@@ -1052,9 +1016,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Frozen:
     Enabled: true
@@ -1145,9 +1107,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Nursery:
     Tuning:
@@ -1196,8 +1156,6 @@ Enchantments:
         - '&6Enchantable Items: &aPickaxes'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Experience:
     Enabled: true
@@ -1219,8 +1177,6 @@ Enchantments:
         - '&6Enchantable Items: &aPickaxes'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Telepathy:
     Enabled: true
@@ -1238,9 +1194,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Haste:
     Enabled: true
@@ -1260,8 +1214,6 @@ Enchantments:
         - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Oxygenate:
     Enabled: true
@@ -1280,8 +1232,6 @@ Enchantments:
         - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Magnet:
     Enabled: true
@@ -1357,8 +1307,6 @@ Enchantments:
         - '&6Enchantable Items: &aBows'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Decapitation:
     Enabled: true
@@ -1381,8 +1329,6 @@ Enchantments:
         - '&6Enchantable Items: &aAxes'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Execute:
     Enabled: true
@@ -1407,8 +1353,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Headless:
@@ -1432,8 +1376,6 @@ Enchantments:
         - '&6Enchantable Items: &aSwords'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Inquisitive:
     Enabled: true
@@ -1455,9 +1397,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Insomnia:
     Enabled: true
@@ -1482,8 +1422,6 @@ Enchantments:
         - '&6Enchantable Items: &aSword'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Nutrition:
     Enabled: true
@@ -1527,8 +1465,6 @@ Enchantments:
         - '&6Enchantable Items: &aSwords'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Paralyze:
     Enabled: true
@@ -1552,8 +1488,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Skill Swipe:
@@ -1576,9 +1510,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Trap:
     Enabled: true
@@ -1600,8 +1532,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Wither:
@@ -1631,8 +1561,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Rage:
@@ -1641,7 +1569,7 @@ Enchantments:
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Rage'
     MaxPower: 6
-    Enchantment-Type: 'Sword-and-Axe'
+    Enchantment-Type: 'Sword'
     Info:
       Name: '&e&lRage &7(&bI-&bVI&7)'
       Description:
@@ -1651,11 +1579,9 @@ Enchantments:
         - '&7without a hit.'
         - '&7Stacking: Main hand only; builds across hits, not from extra weapons.'
         - ''
-        - '&6Enchantable Items: &aSwords and Axes'
+        - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Valor:
     Enabled: true
@@ -1682,9 +1608,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   Smoke Bomb:
     Enabled: true
@@ -1716,7 +1640,7 @@ Enchantments:
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Drunk'
     MaxPower: 3
-    Enchantment-Type: 'Armor'
+    Enchantment-Type: 'Helmet'
     Info:
       Name: '&e&lDrunk &7(&bI-&bIII&7)'
       Description:
@@ -1725,11 +1649,9 @@ Enchantments:
         - '&7level while worn.'
         - '&7Stacking: Highest worn copy counts; levels do not add.'
         - ''
-        - '&6Enchantable Items: &aArmor'
+        - '&6Enchantable Items: &aHelmets'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Voodoo:
     Enabled: true
@@ -1776,9 +1698,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Recover:
     Enabled: true
@@ -1799,8 +1719,6 @@ Enchantments:
         - '&6Enchantable Items: &aArmor'
     Categories:
       - 'Simple'
-      - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Cactus:
     Enabled: true
@@ -1810,14 +1728,16 @@ Enchantments:
     MaxPower: 3
     Enchantment-Type: 'Armor'
     Chance-System:
-      Base: 25
-      Increase: 25
+      Base: 5
+      Increase: 7
     Info:
       Name: '&e&lCactus &7(&bI-&bIII&7)'
       Description:
         - '&7A direct enemy hit can'
         - '&7deal 1 HP per level back'
-        - '&7to the attacker.'
+        - '&7to the attacker (6%, 13% or'
+        - '&720% per piece). Your Protection'
+        - '&7and Resistance reduce it.'
         - '&7Stacking: Each piece can trigger its own retaliation.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -1844,15 +1764,14 @@ Enchantments:
       Description:
         - '&7A direct hit at low health'
         - '&7launches you up before'
-        - '&7damage. Higher levels'
-        - '&7launch higher, cool down'
-        - '&7faster and resist falls.'
+        - '&7damage, heals you 10 HP over'
+        - '&72.5 seconds and prevents fall'
+        - '&7damage. Higher levels launch'
+        - '&7higher and cool down faster.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBoots'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Ender Shift:
@@ -1869,6 +1788,8 @@ Enchantments:
       Speed-Amplifier: [0, 0, 1]
       # FORK Health Boost amplifier (0 = Health Boost I, +4 max HP).
       Health-Boost-Amplifier: 0
+      # FORK Regeneration amplifier at levels I-III (0 = Regen I, 1 = Regen II).
+      Regeneration-Amplifier: [0, 1, 1]
       # FORK Seconds each effect lasts; refreshed every second while the wearer stays low.
       Effect-Seconds: 5.0
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -1879,15 +1800,15 @@ Enchantments:
       Name: '&e&lEnder Shift &7(&bI-&bIII&7)'
       Description:
         - '&7At low health you gain max'
-        - '&7hearts and Speed. The'
-        - '&7highest worn level counts'
-        - '&7and it ends once you'
-        - '&7recover.'
+        - '&7hearts, Speed and'
+        - '&7Regeneration. The highest'
+        - '&7worn level counts and it'
+        - '&7ends once you recover.'
         - '&7Stacking: Highest level across helmet and boots; no added boost.'
         - ''
         - '&6Enchantable Items: &aHelmets, Boots'
     Categories:
-      - 'Legendary'
+      - 'Unique'
   #Do not change this line.
   Protection:
     Enabled: true
@@ -1931,9 +1852,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor, Swords, Bows, Axes, Pickaxes, and Shovels'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Commander:
     Enabled: true
@@ -1954,9 +1873,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aHelmets'
     Categories:
-      - 'Simple'
       - 'Unique'
-      - 'Elite'
   #Do not change this line.
   Stormcaller:
     Enabled: true
@@ -1979,8 +1896,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Leadership:
@@ -2033,9 +1948,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aHelmets'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   Wings:
     Enabled: true
@@ -2054,9 +1967,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBoots'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Vein Miner:
     Tuning:
@@ -2098,9 +2009,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aPickaxes'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
     Conflicts:
       - "Vein Miner"
   #Do not change this line.
@@ -2122,9 +2031,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aShovels'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   Blizzard:
     Tuning:
@@ -2316,9 +2223,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
-      - 'Elite'
+      - 'Ultimate'
   #Do not change this line.
   Infestation:
     Tuning:
@@ -2362,8 +2267,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Bee Keeper:
@@ -2459,7 +2362,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Legendary'
+      - 'Elite'
   #Do not change this line.
   Death God:
     Enabled: true
@@ -2507,8 +2410,6 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
-      - 'Simple'
-      - 'Unique'
       - 'Elite'
   #Do not change this line.
   Charge:
@@ -2610,7 +2511,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aAxe'
     Categories:
-      - 'Legendary'
+      - 'Elite'
   #Do not change this line.
   Famished:
     Tuning:
@@ -2657,7 +2558,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aHoe'
     Categories:
-      - 'Unique'
+      - 'Elite'
   #Do not change this line.
   Harvester:
     Enabled: true
@@ -2772,7 +2673,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Heavy:
     Enabled: true
@@ -2862,7 +2763,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Clarity:
     Enabled: true
@@ -3075,7 +2976,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSword'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Inversion:
     Enabled: true
@@ -3261,7 +3162,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Reforged:
     Enabled: true
@@ -3659,7 +3560,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
-      - 'Ultimate'
+      - 'Legendary'
   #Do not change this line.
   Virus:
     Enabled: true
@@ -4071,7 +3972,7 @@ Enchantments:
         - ''
         - '&6Enchantable Items: &aHelmet'
     Categories:
-      - 'Elite'
+      - 'Legendary'
   #Do not change this line.
   Plague Carrier:
     Enabled: true

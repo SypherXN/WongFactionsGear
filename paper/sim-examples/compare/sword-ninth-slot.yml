@@ -1,0 +1,54 @@
+# Sword with 8 fixed enchants; the ninth slot varies. Full matrix against one another.
+name: Sword ninth slot
+trials: 256
+seed: 20261217
+policy:
+  time-limit: 14400
+baseline: plain
+templates:
+  netherite-sword:
+    weapon:
+      type: NETHERITE_SWORD
+      sharpness: 7
+      fire-aspect: 4
+    armor:
+      head: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      chest: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      legs: { material: NETHERITE, protection: 6, unbreaking: 5 }
+      feet: { material: NETHERITE, protection: 6, unbreaking: 5 }
+matrix: all
+builds:
+  plain:
+    template: netherite-sword
+  base8:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3 }
+  base8+Poison:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Poison": 3 }
+  base8+Paralyze:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Paralyze": 3 }
+  base8+Enrage:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Enrage": 3 }
+  base8+Execute:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Execute": 7 }
+  base8+Fast-Turn:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Fast Turn": 2 }
+  base8+Thundering-Blow:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Thundering Blow": 3 }
+  base8+Disintegrate:
+    template: netherite-sword
+    add:
+      weapon: { "Rage": 6, "Lifesteal": 5, "Inversion": 4, "Assassin": 5, "Vampire": 3, "Double Strike": 3, "Block": 3, "Blight": 3, "Disintegrate": 4 }

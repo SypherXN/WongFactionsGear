@@ -9,7 +9,7 @@ import dev.sypherxn.customenchantments.paper.api.events.RegisteredCEnchantmentEv
 import dev.sypherxn.customenchantments.paper.api.events.UnregisterCEnchantmentEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.enchants.EnchantmentType;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
-import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
+import dev.sypherxn.customenchantments.paper.api.utils.ProcMath;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import org.bukkit.Sound;
 import org.bukkit.inventory.ItemStack;
@@ -203,15 +203,11 @@ public class CEnchantment {
     }
 
     public boolean chanceSuccessful(int enchantmentLevel, double multiplier) {
-        final int unscaledChance = this.chance + (this.chanceIncrease * (enchantmentLevel - 1));
-        int pickedChance = this.methods.getRandomNumber (0, 100);
+        final int roll = this.methods.getRandomNumber(0, 100);
+        final ProcMath.Rule rule = CEnchantments.DEATHBRINGER.getName().equals(this.name) ? ProcMath.Rule.DEATHBRINGER
+                : CEnchantments.BLOODLUST.getName().equals(this.name) ? ProcMath.Rule.BLOODLUST : ProcMath.Rule.LEGACY;
 
-        final int scaledChance = (int) (unscaledChance * multiplier);
-
-        if (CEnchantments.DEATHBRINGER.getName().equals(this.name)) return DamageModifiers.exactChance(scaledChance, pickedChance);
-        if (unscaledChance > 0 && scaledChance <= 0 && CEnchantments.BLOODLUST.getName().equals(this.name)) return false;
-
-        return scaledChance >= 100 || scaledChance <= 0 || pickedChance <= scaledChance;
+        return ProcMath.succeeds(rule, this.chance, this.chanceIncrease, enchantmentLevel, multiplier, roll);
     }
 
     public List<String> getInfoDescription() {

@@ -498,7 +498,6 @@ public final class TuningConfig {
         final BlacksmithSettings blacksmithDefaults = BlacksmithSettings.DEFAULTS;
 
         blacksmith = BlacksmithSettings.validated(
-                config.getDouble("CosmicEnchants.Blacksmith.Damage-Multiplier", blacksmithDefaults.damageMultiplier()),
                 config.contains("CosmicEnchants.Blacksmith.Repair-Points")
                         ? config.getIntegerList("CosmicEnchants.Blacksmith.Repair-Points")
                         : blacksmithDefaults.repairPoints(),
@@ -718,6 +717,7 @@ public final class TuningConfig {
                 shiftClear,
                 values.table("EnderShift.Speed-Amplifier", shiftDefaults.speedAmplifier(), 0.0, 10.0),
                 (int) values.number("EnderShift.Health-Boost-Amplifier", shiftDefaults.healthBoostAmplifier(), 0.0, 10.0),
+                values.table("EnderShift.Regeneration-Amplifier", shiftDefaults.regenerationAmplifier(), 0.0, 10.0),
                 values.number("EnderShift.Effect-Seconds", shiftDefaults.effectSeconds(), 1.0, 600.0));
 
         final VampireSettings vampireDefaults = VampireSettings.DEFAULTS;

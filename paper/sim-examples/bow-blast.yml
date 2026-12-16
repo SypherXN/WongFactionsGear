@@ -1,0 +1,37 @@
+name: Bow Blast
+weapon:
+  type: BOW
+  power: 6
+  flame: 1
+  enchants:
+    Infernal: 3
+    Explosive: 5
+    Hellfire: 5
+    Boom: 3
+    Piercing: 2
+armor:
+  head:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Creeper Armor: 3
+      Marksman: 4
+  chest:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Creeper Armor: 3
+      Marksman: 4
+      Bulwark: 3
+  legs:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Creeper Armor: 3
+      Marksman: 4
+  feet:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Creeper Armor: 3
+      Marksman: 4

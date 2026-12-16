@@ -296,7 +296,7 @@ class SwordEnchantLogicTest {
 
         final Map<String, String[]> expected = new HashMap<>();
 
-        expected.put("Double Strike", new String[]{"3", "Sword", "Elite"});
+        expected.put("Double Strike", new String[]{"3", "Sword", "Legendary"});
         expected.put("Inversion", new String[]{"4", "Sword", "Ultimate"});
         expected.put("Disintegrate", new String[]{"4", "Sword", "Ultimate"});
         expected.put("Greatsword", new String[]{"5", "Sword", "Unique"});

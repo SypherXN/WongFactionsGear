@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -123,13 +124,13 @@ class AxeEnchantLogicTest {
         assertThrows(IllegalArgumentException.class, () -> new CleaveSettings(1.5, 4, 1.0, 0.5));
     }
 
-    // ---- Blacksmith: 6 / +3, half damage vs players, 1/1/1/2/2 repair points ----
+    // ---- Blacksmith: 6 / +3, no damage change, 1/1/1/2/2 requested wear and per-piece repair cap ----
 
     @Test
-    void blacksmithHalvesTheHitAndRepairsOneOneOneTwoTwoPoints() {
+    void blacksmithRequestsOneOneOneTwoTwoWearPointsPerEnemyPiece() {
         final BlacksmithSettings settings = BlacksmithSettings.DEFAULTS;
 
-        assertEquals(5.0, settings.reduce(10.0), EPS);
+        assertEquals(List.of(1, 1, 1, 2, 2), settings.repairPoints());
         assertEquals(1, settings.repairPoints(1));
         assertEquals(1, settings.repairPoints(2));
         assertEquals(1, settings.repairPoints(3));
@@ -140,23 +141,40 @@ class AxeEnchantLogicTest {
     }
 
     @Test
-    void blacksmithPicksTheLargestMissingDurabilityAndIgnoresAirAndUndamagedPieces() {
-        // Slots: helmet, chestplate, leggings, boots. A 0 maximum is air or a non-damageable item.
-        assertEquals(1, BlacksmithSettings.mostDamaged(new int[]{165, 240, 225, 195}, new int[]{10, 100, 30, 0}));
-        assertEquals(3, BlacksmithSettings.mostDamaged(new int[]{165, 240, 225, 195}, new int[]{10, 20, 30, 190}));
-        // The largest absolute missing wins, not the largest fraction.
-        assertEquals(1, BlacksmithSettings.mostDamaged(new int[]{55, 400, 0, 0}, new int[]{50, 60, 999, 999}));
-        // Ties go to the earliest slot.
-        assertEquals(0, BlacksmithSettings.mostDamaged(new int[]{100, 100, 100, 100}, new int[]{40, 40, 40, 40}));
+    void blacksmithSpreadsTheStolenPoolEvenlyHelmetToBootsAndNeverPastTheCapOrTheDamage() {
+        final int[] max = {165, 240, 225, 195};
+
+        // Even split, remainder to the earliest slots: 5 points over four damaged pieces.
+        assertArrayEquals(new int[]{2, 1, 1, 1}, BlacksmithSettings.distributeRepair(5, 2, max, new int[]{50, 50, 50, 50}));
+        // Each piece is capped at the requested amount: 9 points, 2 per piece, only 8 can land.
+        assertArrayEquals(new int[]{2, 2, 2, 2}, BlacksmithSettings.distributeRepair(9, 2, max, new int[]{50, 50, 50, 50}));
+        // A piece with less damage than its share stops there and the rest moves on.
+        assertArrayEquals(new int[]{2, 1, 0, 2}, BlacksmithSettings.distributeRepair(5, 2, max, new int[]{50, 1, 0, 50}));
+        // Undamaged, air and non-damageable pieces take nothing; no pool, no repair.
+        assertArrayEquals(new int[]{0, 0, 0, 0}, BlacksmithSettings.distributeRepair(4, 2, max, new int[]{0, 0, 0, 0}));
+        assertArrayEquals(new int[]{0, 0, 0, 0}, BlacksmithSettings.distributeRepair(4, 2, new int[]{0, 0, 0, 0}, new int[]{9, 9, 9, 9}));
+        assertArrayEquals(new int[]{0, 0, 0, 0}, BlacksmithSettings.distributeRepair(0, 2, max, new int[]{50, 50, 50, 50}));
+        assertArrayEquals(new int[]{0, 0, 0, 0}, BlacksmithSettings.distributeRepair(4, 0, max, new int[]{50, 50, 50, 50}));
+        // Damage past the maximum (stale data) is clamped to the maximum.
+        assertArrayEquals(new int[]{2, 0, 0, 0}, BlacksmithSettings.distributeRepair(4, 2, new int[]{165, 0, 0, 0}, new int[]{999, 9, 9, 9}));
     }
 
     @Test
-    void blacksmithWithNoDamagedPieceSkipsTheRepairButKeepsTheReduction() {
-        assertEquals(-1, BlacksmithSettings.mostDamaged(new int[]{165, 240, 225, 195}, new int[]{0, 0, 0, 0}));
-        assertEquals(-1, BlacksmithSettings.mostDamaged(new int[]{0, 0, 0, 0}, new int[]{5, 5, 5, 5}));
-        assertEquals(-1, BlacksmithSettings.mostDamaged(new int[0], new int[0]));
-
-        assertEquals(5.0, BlacksmithSettings.DEFAULTS.reduce(10.0), EPS);
+    void blacksmithCreditsOnlyTheWearThatReallyLanded() {
+        // 2 requested, 2 landed.
+        assertEquals(2, BlacksmithSettings.appliedWear(10, 100, false, 12, 2));
+        // 2 requested but durability scaling floored it to 1.
+        assertEquals(1, BlacksmithSettings.appliedWear(10, 100, false, 11, 2));
+        // Unbreaking or Hardened prevented it, or the piece is unbreakable: no credit.
+        assertEquals(0, BlacksmithSettings.appliedWear(10, 100, false, 10, 2));
+        assertEquals(0, BlacksmithSettings.appliedWear(10, 0, false, 10, 2));
+        // More landed than requested (another plugin scaled it): capped at the request.
+        assertEquals(2, BlacksmithSettings.appliedWear(10, 100, false, 15, 2));
+        // The last point breaks the piece: only what it had left counts, never the overshoot.
+        assertEquals(1, BlacksmithSettings.appliedWear(99, 100, true, 0, 2));
+        assertEquals(2, BlacksmithSettings.appliedWear(90, 100, true, 0, 2));
+        assertEquals(0, BlacksmithSettings.appliedWear(100, 100, true, 0, 2));
+        assertEquals(0, BlacksmithSettings.appliedWear(10, 100, false, 12, 0));
     }
 
     @Test
@@ -172,13 +190,13 @@ class AxeEnchantLogicTest {
     void blacksmithValidationFallsBackOnBadValues() {
         final List<String> warnings = new ArrayList<>();
 
-        assertEquals(BlacksmithSettings.DEFAULTS, BlacksmithSettings.validated(0.5, List.of(1, 1, 1, 2, 2), warnings::add));
+        assertEquals(BlacksmithSettings.DEFAULTS, BlacksmithSettings.validated(List.of(1, 1, 1, 2, 2), warnings::add));
         assertTrue(warnings.isEmpty());
 
-        assertEquals(BlacksmithSettings.DEFAULTS, BlacksmithSettings.validated(2.0, List.of(-1), warnings::add));
-        assertEquals(2, warnings.size());
+        assertEquals(BlacksmithSettings.DEFAULTS, BlacksmithSettings.validated(List.of(-1), warnings::add));
+        assertEquals(1, warnings.size());
 
-        assertThrows(IllegalArgumentException.class, () -> new BlacksmithSettings(0.0, List.of(1)));
+        assertThrows(IllegalArgumentException.class, () -> new BlacksmithSettings(List.of()));
     }
 
     // ---- Anti Gank: always-on, window 5.0 s, +10% per attacker over 6 - level, cap 1.5 ----
@@ -517,10 +535,10 @@ class AxeEnchantLogicTest {
         expected.put("Pummel", new String[]{"3", "Elite"});
         expected.put("Cleave", new String[]{"7", "Ultimate"});
         expected.put("Arrow Break", new String[]{"6", "Elite"});
-        expected.put("Blacksmith", new String[]{"5", "Elite"});
-        expected.put("Anti Gank", new String[]{"4", "Elite"});
+        expected.put("Blacksmith", new String[]{"5", "Legendary"});
+        expected.put("Anti Gank", new String[]{"4", "Legendary"});
         expected.put("Barbarian", new String[]{"4", "Ultimate"});
-        expected.put("Insanity", new String[]{"8", "Ultimate"});
+        expected.put("Insanity", new String[]{"8", "Legendary"});
         expected.put("Rogue", new String[]{"3", "Ultimate"});
 
         expected.forEach((name, values) -> {
@@ -548,8 +566,9 @@ class AxeEnchantLogicTest {
         assertEquals("1.0", value(yaml, "Cleave", "Base-Radius"));
         assertEquals("0.5", value(yaml, "Cleave", "Radius-Per-Level"));
 
-        assertEquals("0.5", value(yaml, "Blacksmith", "Damage-Multiplier"));
         assertEquals("[1, 1, 1, 2, 2]", value(yaml, "Blacksmith", "Repair-Points"));
+        assertFalse(entry(yaml, "Blacksmith").contains("Damage-Multiplier"), "Blacksmith no longer changes the hit's damage");
+        assertEquals(BlacksmithSettings.DEFAULTS.repairPoints(), List.of(1, 1, 1, 2, 2));
 
         assertEquals("5.0", value(yaml, "AntiGank", "Window-Seconds"));
         assertEquals("0.10", value(yaml, "AntiGank", "Bonus-Per-Extra-Attacker"));
@@ -576,7 +595,7 @@ class AxeEnchantLogicTest {
         for (final String key : List.of(
                 "CosmicEnchants.Pummel.Radius", "CosmicEnchants.Pummel.Slowness-Amplifier", "CosmicEnchants.Pummel.Duration-Seconds",
                 "CosmicEnchants.Cleave.Splash-Share", "CosmicEnchants.Cleave.Max-Targets", "CosmicEnchants.Cleave.Base-Radius",
-                "CosmicEnchants.Cleave.Radius-Per-Level", "CosmicEnchants.Blacksmith.Damage-Multiplier",
+                "CosmicEnchants.Cleave.Radius-Per-Level",
                 "CosmicEnchants.Blacksmith.Repair-Points", "CosmicEnchants.AntiGank.Window-Seconds",
                 "CosmicEnchants.AntiGank.Bonus-Per-Extra-Attacker", "CosmicEnchants.AntiGank.Cap",
                 "CosmicEnchants.Barbarian.Bonus-Per-Level-PP", "CosmicEnchants.Insanity.Bonus-Per-Level-PP",
@@ -701,45 +720,78 @@ class AxeEnchantLogicTest {
     }
 
     @Test
-    void blacksmithHalvesTheHitOnlyForPlayersAndRepairsOnlyAfterTheHitLands() throws IOException {
+    void blacksmithKeepsTheHitAndWearsAndRepairsOnlyAfterTheFinalResultLands() throws IOException {
         final String axe = read(AXE_SOURCE);
         final String bonuses = method(axe, "applyAxeBonuses");
-        final String repair = method(axe, "onBlacksmithRepair");
+        final String commit = method(axe, "onBlacksmithRepair");
 
+        // The roll stays at HIGHEST, player victims only, and no longer touches the damage.
         assertTrue(bonuses.contains("victim instanceof Player && EnchantUtils.isEventActive(CEnchantments.BLACKSMITH"));
-        assertTrue(bonuses.contains("TuningConfig.blacksmith().damageMultiplier()"));
         assertTrue(bonuses.contains("state.pendingBlacksmith.put(event, new PendingRepair(damager, blacksmithLevel))"));
+        assertFalse(bonuses.contains("damageMultiplier"), "Blacksmith must not change the hit's damage");
+        assertFalse(bonuses.contains("TuningConfig.blacksmith()"));
+        assertFalse(axe.contains("damageMultiplier()") || axe.contains(".reduce("));
 
-        assertTrue(repair.contains("this.combatState.pendingBlacksmith.remove(event)"));
-        assertTrue(repair.contains("event.isCancelled()") && repair.contains("event.getFinalDamage() > 0.0"));
-        assertTrue(repair.contains("Bukkit.isOwnedByCurrentRegion(damager)"));
-        assertTrue(repair.contains("TuningConfig.blacksmith().repairPoints(repair.level())"));
-        assertTrue(axe.contains("@EventHandler(priority = EventPriority.MONITOR)\n    public void onBlacksmithRepair"),
-                "the pending entry is removed even for a cancelled hit");
+        // The commit is not annotated: CustomEnchantments registers it explicitly after Undying.
+        assertFalse(axe.contains("@EventHandler(priority = EventPriority.MONITOR)\n    public void onBlacksmithRepair"));
+        assertFalse(axe.contains("@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)\n    public void onBlacksmithRepair"));
+        assertTrue(commit.contains("public void onBlacksmithRepair(final EntityDamageByEntityEvent event) {"));
 
-        final int attacker = repair.indexOf("final Player damager = repair.attacker()");
-        final int reject = repair.indexOf("if (!Bukkit.isOwnedByCurrentRegion(damager)) return;");
-        assertFalse(repair.contains("event.getDamager()"));
-        assertTrue(attacker >= 0 && reject > attacker && reject < repair.indexOf("repairMostDamagedArmor("));
-        assertTrue(repair.contains("repairMostDamagedArmor(damager, TuningConfig.blacksmith().repairPoints(repair.level()));"));
-        assertFalse(repair.contains("event.getEntity()"), "the repair path must never look at the victim");
-        assertFalse(repair.contains("repairMostDamagedArmor((") || repair.contains("repairMostDamagedArmor(victim"),
-                "the repair is never aimed at the victim");
+        // The pending roll is removed before anything can reject the event, cancelled hits included.
+        final int removed = commit.indexOf("this.combatState.pendingBlacksmith.remove(event)");
+        final int cancelled = commit.indexOf("event.isCancelled()");
+        final int finalDamage = commit.indexOf("final double finalDamage = event.getFinalDamage();");
+        final int positive = commit.indexOf("!(finalDamage > 0.0) || !Double.isFinite(finalDamage)");
+        final int owned = commit.indexOf("!Bukkit.isOwnedByCurrentRegion(damager) || !Bukkit.isOwnedByCurrentRegion(victim)");
+        final int act = commit.indexOf("repairArmor(damager, wearEnemyArmor(victim, requested), requested);");
 
-        final String piece = method(axe, "repairMostDamagedArmor");
+        assertTrue(removed >= 0 && cancelled > removed && finalDamage > cancelled && positive > finalDamage
+                && owned > positive && act > owned, "remove, cancelled, final damage, both regions, then act");
+        assertTrue(commit.contains("event.getEntity() instanceof Player victim"));
+        assertTrue(commit.contains("TuningConfig.blacksmith().repairPoints(repair.level())"));
+        assertFalse(commit.contains("event.setDamage") || commit.contains("event.setCancelled"), "the commit never edits the event");
 
-        assertTrue(piece.contains("private void repairMostDamagedArmor(final Player player, final int points) {"));
-        assertTrue(piece.contains("final EntityEquipment equipment = player.getEquipment();"), "the worn armor of the player passed in");
-        assertTrue(piece.contains("equipment.getItem(slots[i])") && piece.contains("equipment.setItem(slots[index], piece)"),
-                "read and write go through that same worn-armor view");
+        // Enemy wear goes through the shared helper on a copy; the slot is rewritten (and emptied on break).
+        final String wear = method(axe, "wearEnemyArmor");
+
+        assertTrue(wear.contains("Methods.wearArmor(victim, worn.clone(), requested)"));
+        assertTrue(wear.contains("equipment.setItem(slot, ItemStack.empty(), true)"), "a broken piece leaves the slot");
+        assertTrue(wear.contains("equipment.setItem(slot, result, true)"), "a changed stack is written back");
+        assertTrue(wear.contains("BlacksmithSettings.appliedWear(before, maxDurability, broken, after, requested)"),
+                "only the measured wear is credited");
+        assertTrue(wear.contains("if (maxDurability <= 0) continue;"));
+        assertFalse(wear.contains("getItemInMainHand") || wear.contains("getItemInOffHand"), "held items are never worn");
+
+        // The repair only touches the attacker's worn armor and only through the shared planner.
+        final String piece = method(axe, "repairArmor");
+
+        assertTrue(piece.contains("private static void repairArmor(final Player player, final int pool, final int perPiece) {"));
+        assertTrue(piece.contains("final EntityEquipment equipment = player.getEquipment();"));
+        assertTrue(piece.contains("BlacksmithSettings.distributeRepair(pool, perPiece, maxDurability, damageTaken)"));
+        assertTrue(piece.contains("BlacksmithSettings.repairedDamage(damageTaken[i], repair[i])"));
+        assertTrue(piece.contains("if (pool <= 0 || perPiece <= 0) return;"));
         assertFalse(piece.contains("event") || piece.contains("victim") || piece.contains("getEntity()"),
                 "the repair helper has no route to the victim");
         assertEquals(1, count(piece, "getEquipment()"));
+        assertFalse(piece.contains("getItemInMainHand") || piece.contains("getItemInOffHand"), "held items are never repaired");
+        assertTrue(axe.contains("{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}"),
+                "a fixed helmet-to-boots slot order");
+    }
 
-        assertTrue(piece.contains("BlacksmithSettings.mostDamaged("));
-        assertTrue(piece.contains("BlacksmithSettings.repairedDamage("));
-        assertTrue(piece.contains("EquipmentSlot.HEAD") && piece.contains("EquipmentSlot.FEET"));
-        assertTrue(piece.contains("if (index < 0) return;"), "no damaged piece: skip the repair");
+    @Test
+    void blacksmithCommitIsRegisteredAtMonitorAfterUndyingAndSeesCancelledHits() throws IOException {
+        final String plugin = read("src/main/java/dev/sypherxn/customenchantments/paper/CustomEnchantments.java");
+        final int undying = plugin.indexOf("this.armorEnchantments.onUndying(hit)");
+        final int feign = plugin.indexOf("feignDeath.onDamageResolved(hit)");
+        final int commit = plugin.indexOf("this.axeEnchantments.onBlacksmithRepair(hit)");
+
+        assertTrue(feign > 0 && undying > feign && commit > undying, "Blacksmith commits after Feign Death's retry and Undying");
+
+        final int register = plugin.lastIndexOf("registerEvent(", commit);
+        final String registration = plugin.substring(register, plugin.indexOf("}, this, ", commit) + "}, this, false);".length());
+
+        assertTrue(registration.contains("registerEvent(EntityDamageByEntityEvent.class, this.axeEnchantments, EventPriority.MONITOR"));
+        assertTrue(registration.endsWith("}, this, false);"), "ignoreCancelled false delivers cancelled hits so the pending roll is cleaned");
     }
 
     @Test

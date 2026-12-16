@@ -1,0 +1,75 @@
+name: field-bow
+policy:
+  stance: CROUCHING
+  time-limit: 1200
+  bow-range: 10
+  bow-full-draw-ticks: 20
+  bow-hold-ticks: 5
+  bow-aim: UNIFORM
+  bow-main-hit: ALWAYS_HIT
+setups:
+  - name: bow-sniper
+    weapon:
+      type: BOW
+      power: 5
+      enchants:
+        Sniper: 5
+        Overdraw: 3
+        Piercing: 3
+        Longbow: 4
+    armor:
+      head:
+        protection: 4
+        projectile-protection: 4
+        enchants:
+          Marksman: 4
+          Heavy: 3
+      chest:
+        protection: 4
+        projectile-protection: 4
+        enchants:
+          Marksman: 4
+          Heavy: 3
+  - name: bow-poison
+    weapon:
+      type: BOW
+      power: 4
+      enchants:
+        Venom: 5
+        Poison Shot: 3
+        Virus: 4
+        Arrow Lifesteal: 5
+    armor:
+      head:
+        protection: 4
+        projectile-protection: 4
+        enchants:
+          Heavy: 5
+          Arrow Deflect: 4
+      chest:
+        protection: 4
+        projectile-protection: 4
+        enchants:
+          Heavy: 5
+          Arrow Deflect: 4
+  - name: bow-blast
+    weapon:
+      type: BOW
+      power: 6
+      flame: 1
+      enchants:
+        Infernal: 3
+        Explosive: 5
+        Hellfire: 5
+        Boom: 3
+    armor:
+      head:
+        protection: 4
+        projectile-protection: 4
+        enchants:
+          Creeper Armor: 3
+      chest:
+        protection: 4
+        projectile-protection: 4
+        enchants:
+          Creeper Armor: 3

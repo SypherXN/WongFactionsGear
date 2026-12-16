@@ -26,6 +26,12 @@ public record RocketEscapeSettings(double triggerPp, List<Double> velocity, List
     /** How long after a launch the wearer's own landing must not deal fall damage. */
     public static final long FALL_IMMUNITY_NANOS = 10_000_000_000L;
 
+    /** Ticks after an accepted launch over which the wearer is healed. */
+    public static final int HEAL_TICKS = 50;
+
+    /** Health restored each of those ticks: 0.2 HP/tick, 4 HP/s, 10 HP in total. */
+    public static final double HEAL_PER_TICK = 0.2;
+
     public static final RocketEscapeSettings DEFAULTS = new RocketEscapeSettings(
             30.0, List.of(4.5, 5.0, 5.5), List.of(30.0, 25.0, 20.0));
 

@@ -1,0 +1,69 @@
+name: Axe Yeti
+weapon:
+  type: NETHERITE_AXE
+  sharpness: 5
+  enchants:
+    Rekt: 3
+    Berserk: 3
+    Blacksmith: 5
+    Anti Gank: 4
+    Barbarian: 4
+    Insanity: 8
+    Rogue: 3
+    Devour: 4
+    Bleed: 6
+    Deep Wounds: 3
+armor:
+  set: yeti
+  head:
+    protection: 4
+    enchants:
+      Tank: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Drunk: 3
+      Cactus: 3
+      Stormcaller: 5
+      Wither: 5
+  chest:
+    protection: 4
+    enchants:
+      Tank: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Tenacity: 3
+      Bulwark: 3
+      Last Stand: 1
+      Undying: 1
+      Hulk: 2
+      Cactus: 3
+  legs:
+    protection: 4
+    enchants:
+      Tank: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Cactus: 3
+      Stormcaller: 5
+      Molten: 5
+  feet:
+    protection: 4
+    enchants:
+      Tank: 4
+      Diminish: 5
+      Crouch: 3
+      Dodge: 3
+      Death God: 3
+      Feign Death: 4
+      Cactus: 3
+      Stormcaller: 5
+      Ender Walker: 5

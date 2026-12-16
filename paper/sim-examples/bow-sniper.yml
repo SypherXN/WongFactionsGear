@@ -1,0 +1,41 @@
+name: Bow Sniper
+weapon:
+  type: BOW
+  power: 5
+  enchants:
+    Sniper: 5
+    Overdraw: 3
+    Piercing: 3
+    Longbow: 4
+    Unfocus: 3
+armor:
+  head:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Marksman: 4
+      Deathbringer: 3
+      Heavy: 3
+  chest:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Marksman: 4
+      Deathbringer: 3
+      Heavy: 3
+      Bulwark: 3
+      Undying: 1
+  legs:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Marksman: 4
+      Deathbringer: 3
+      Heavy: 3
+  feet:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Marksman: 4
+      Deathbringer: 3
+      Heavy: 3

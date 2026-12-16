@@ -150,7 +150,7 @@ public final class DamageModifiers {
      * and roll 3 fails. {@code roll} is expected in {@code [0, 99]}.
      */
     public static boolean exactChance(final int chance, final int roll) {
-        return roll >= 0 && roll < chance;
+        return ProcMath.exactChance(chance, roll);
     }
 
     /**
@@ -228,8 +228,6 @@ public final class DamageModifiers {
      * Rounds a modified hit to two decimals, leaving untouched hits alone.
      */
     public static double roundDamage(final double original, final double damage) {
-        if (original == damage || !Double.isFinite(damage) || Math.ulp(damage) >= 0.01) return damage;
-
-        return Math.round(damage * 100.0) / 100.0;
+        return HitState.roundDamage(original, damage);
     }
 }

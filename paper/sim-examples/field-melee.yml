@@ -1,0 +1,37 @@
+name: field-melee
+policy:
+  stance: CROUCHING
+  time-limit: 1200
+setups:
+  - name: sword-phantom
+    weapon:
+      type: NETHERITE_SWORD
+      sharpness: 5
+      enchants:
+        Rage: 6
+        Fast Turn: 2
+        Assassin: 5
+        Execute: 7
+        Thundering Blow: 3
+        Double Strike: 3
+    armor:
+      set: phantom
+      head:
+        protection: 4
+      chest:
+        protection: 4
+  - name: axe-yeti
+    weapon:
+      type: NETHERITE_AXE
+      sharpness: 5
+      enchants:
+        Rekt: 3
+        Berserk: 3
+        Blacksmith: 5
+        Barbarian: 4
+    armor:
+      set: yeti
+      head:
+        protection: 4
+      chest:
+        protection: 4

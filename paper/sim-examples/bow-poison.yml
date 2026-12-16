@@ -1,0 +1,41 @@
+name: Bow Poison
+weapon:
+  type: BOW
+  power: 4
+  enchants:
+    Venom: 5
+    Poison Shot: 3
+    Virus: 4
+    Unfocus: 5
+    Arrow Lifesteal: 5
+    Multi Arrow: 3
+armor:
+  head:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Feign Death: 4
+  chest:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Last Stand: 1
+      Feign Death: 4
+  legs:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Feign Death: 4
+  feet:
+    protection: 4
+    projectile-protection: 4
+    enchants:
+      Heavy: 5
+      Arrow Deflect: 4
+      Ender Walker: 5

@@ -1,0 +1,345 @@
+package dev.sypherxn.customenchantments.sim.combat;
+
+import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
+import dev.sypherxn.customenchantments.sim.combat.BowKit.Probe;
+import dev.sypherxn.customenchantments.sim.combat.BowResolver.Lane;
+import dev.sypherxn.customenchantments.sim.combat.DuelPolicy.AimMode;
+import dev.sypherxn.customenchantments.sim.combat.DuelPolicy.MainArrowHit;
+import dev.sypherxn.customenchantments.sim.combat.FighterState.Status;
+import dev.sypherxn.customenchantments.sim.data.Setup;
+import dev.sypherxn.customenchantments.sim.data.Setup.ArmorSlot;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static dev.sypherxn.customenchantments.sim.combat.BowKit.EPS;
+import static dev.sypherxn.customenchantments.sim.combat.BowKit.TUNING;
+import static dev.sypherxn.customenchantments.sim.combat.BowKit.armor;
+import static dev.sypherxn.customenchantments.sim.combat.BowKit.bow;
+import static dev.sypherxn.customenchantments.sim.combat.BowKit.fighter;
+import static dev.sypherxn.customenchantments.sim.combat.BowKit.fullShot;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class BowHitLanesTest {
+
+    private static final DuelPolicy POLICY = BowKit.policy(AimMode.HEAD, MainArrowHit.ALWAYS_HIT);
+    private static final int LAND = 4;
+    private static final double ARROW = VanillaDamage.arrow(6.0, 0);
+
+    private static Setup withMarksman(final Setup setup, final int level) {
+        Setup result = setup;
+        for (final ArmorSlot slot : ArmorSlot.values()) result = result.withPiece(slot, armor(Map.of("Marksman", level)));
+        return result;
+    }
+
+    @Test
+    void lanesRunInTheDocumentedOrderAndEveryOffensiveEffectLands() {
+        final var probe = new Probe();
+        probe.fallbackInt = 0; // every chance roll passes
+        final Setup attackerSetup = withMarksman(BowKit.flameBow(0, 1, Map.of("Venom", 3, "Piercing", 2,
+                "Poison Shot", 2, "Sniper", 5, "Virus", 2, "Unfocus", 3, "Longbow", 2, "Arrow Lifesteal", 3,
+                 "Infernal", 2)), 4);
+        final var attacker = fighter(attackerSetup);
+        Setup tank = bow(0, Map.of());
+        for (final ArmorSlot slot : ArmorSlot.values()) tank = tank.withPiece(slot, armor(Map.of("Heavy", 5)));
+        final var defender = fighter(tank);
+        BowKit.health(attacker, 10.0);
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+
+        final List<Lane> expected = new ArrayList<>(BowResolver.ORDER);
+        expected.remove(Lane.BOOM); // a replacement for the arrow, not part of its damage lanes
+        expected.remove(Lane.ARROW_DEFLECT_ARM); // the victim wears no Arrow Deflect
+        assertEquals(expected, probe.order);
+        assertTrue(probe.at(Lane.HEAVY) < probe.at(Lane.BULWARK));
+        assertTrue(probe.at(Lane.PIERCING) > probe.at(Lane.OVERDRAW));
+        assertTrue(defender.alive());
+        assertTrue(defender.level(Status.POISON) > 0);
+        assertTrue(defender.level(Status.FIRE) > 0);
+        assertTrue(attacker.health() > 10.0);
+        assertTrue(probe.retaliation.isEmpty());
+    }
+
+    @Test
+    void venomBurstIsBaseDamageAndItsPoisonLandsAfterTheHit() {
+        final var probe = new Probe();
+        probe.ints(0);
+        final var attacker = fighter(bow(0, Map.of("Venom", 2)));
+        final var defender = fighter(bow(0, Map.of()));
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        assertEquals(ARROW + 2.5, probe.at(Lane.VENOM), EPS);
+        assertEquals(20.0 - (ARROW + 2.5), defender.health(), EPS);
+        assertEquals(2, defender.level(Status.POISON));
+        defender.advanceTo(LAND + 39);
+        assertEquals(2, defender.level(Status.POISON));
+        defender.advanceTo(LAND + 40);
+        assertEquals(0, defender.level(Status.POISON));
+
+        final var nothing = new Probe(); // a failed roll gives neither burst nor poison
+        final var other = fighter(bow(0, Map.of()));
+        nothing.land(POLICY, attacker, other, LAND, fullShot(false));
+        assertEquals(ARROW, nothing.at(Lane.VENOM), EPS);
+        assertEquals(0, other.level(Status.POISON));
+    }
+
+    @Test
+    void virusWaitsForVenomsPoisonAndNeedsADebuffToExtend() {
+        final var probe = new Probe();
+        probe.ints(0, 0); // Venom, then Virus after the poison landed
+        final var attacker = fighter(bow(0, Map.of("Venom", 2, "Virus", 2)));
+        final var defender = fighter(bow(0, Map.of()));
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        final int extended = BowEffects.virusExtendedTicks(TUNING, 40, 2);
+        assertTrue(extended > 40);
+        defender.advanceTo(LAND + extended - 1);
+        assertEquals(2, defender.level(Status.POISON));
+        defender.advanceTo(LAND + extended);
+        assertEquals(0, defender.level(Status.POISON));
+
+        final var bare = new Probe();
+        bare.ints(99, 0); // Venom fails; Virus passes but finds nothing to extend
+        final var target = fighter(bow(0, Map.of()));
+        bare.land(POLICY, attacker, target, LAND, fullShot(false));
+        assertEquals(0, target.level(Status.POISON));
+        assertEquals(0, target.level(Status.WITHER));
+    }
+
+    @Test
+    void poisonShotAppliesFiveSecondsOfPoison() {
+        final var probe = new Probe();
+        probe.ints(0);
+        final var attacker = fighter(bow(0, Map.of("Poison Shot", 2)));
+        final var defender = fighter(bow(0, Map.of()));
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        defender.advanceTo(LAND + 99);
+        assertEquals(2, defender.level(Status.POISON));
+        defender.advanceTo(LAND + 100);
+        assertEquals(0, defender.level(Status.POISON));
+    }
+
+    @Test
+    void sniperNeedsAFullyDrawnOrQuickdrawnShotAndAHeadshot() {
+        final var attacker = fighter(bow(0, Map.of("Sniper", 3)));
+        final double multiplier = BowEffects.sniperSettings(TUNING).multiplier(3);
+        assertEquals(2.5, multiplier, EPS);
+
+        final var head = new Probe();
+        head.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(true));
+        assertEquals(ARROW * multiplier, head.at(Lane.SNIPER), EPS);
+
+        final var body = new Probe();
+        body.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertEquals(ARROW, body.at(Lane.SNIPER), EPS);
+
+        // A weak release without Quickdraw never reaches the 0.9 minimum draw force: no multiplier.
+        final var partial = new Probe();
+        final BowShot weak = new BowShot(0.52, 0.52, 0.6, false, false, 0, 10.0, 7, 1.0, true, true, false);
+        partial.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, weak);
+        assertEquals(BowBallistics.arrowBaseDamage(0.52, 0), partial.at(Lane.SNIPER), EPS);
+    }
+
+    @Test
+    void aQuickdrawPartialCountsAsFullyDrawnForSniperDamageButGetsNoOverdraw() {
+        final var attacker = fighter(bow(0, Map.of("Sniper", 3, "Overdraw", 3, "Quickdraw", 3)));
+        final double multiplier = BowEffects.sniperSettings(TUNING).multiplier(3);
+        // Quickdraw scaled this 0.52 draw to full velocity; the held clock is far past the full-draw second.
+        final BowShot quick = new BowShot(0.52, 1.0, 5.0, false, true, 0, 10.0, 4, 1.0, true, true, false);
+        final BowShot plain = new BowShot(0.52, 0.52, 5.0, false, false, 0, 10.0, 7, 1.0, true, true, false);
+
+        final var boosted = new Probe();
+        boosted.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, quick);
+        assertEquals(ARROW, boosted.at(Lane.OVERDRAW), EPS); // no Overdraw ramp from a partial release
+        assertEquals(ARROW * multiplier, boosted.at(Lane.SNIPER), EPS);
+
+        final var unboosted = new Probe();
+        unboosted.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, plain);
+        assertEquals(BowBallistics.arrowBaseDamage(0.52, 0), unboosted.at(Lane.SNIPER), EPS);
+        assertTrue(boosted.at(Lane.SNIPER) > unboosted.at(Lane.SNIPER));
+
+        // A real full draw held past the clock does get Overdraw, on top of Sniper.
+        final var real = new Probe();
+        real.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND,
+                new BowShot(1.0, 1.0, 1.25, true, false, 0, 10.0, 4, 1.0, true, true, false));
+        assertTrue(real.at(Lane.OVERDRAW) > ARROW);
+    }
+
+    @Test
+    void everyMultiArrowArrowOfAQuickdrawShotSharesTheFullyDrawnSniperForce() {
+        final BowShot main = new BowShot(0.52, 1.0, 0.6, false, true, 0, 10.0, 4, 1.0, true, true, false);
+        final BowShot extra = main.withHit(true, true);
+        assertEquals(BowEffects.sniperMultiplier(TUNING, 4, main), BowEffects.sniperMultiplier(TUNING, 4, extra), EPS);
+        assertTrue(BowEffects.sniperMultiplier(TUNING, 4, extra) > 1.0);
+    }
+
+    @Test
+    void longbowAndPiercingAndOverdrawMultiplyTheBase() {
+        final var probe = new Probe();
+        probe.ints(0);
+        final var attacker = fighter(bow(0, Map.of("Piercing", 1, "Longbow", 2, "Overdraw", 3)));
+        probe.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(false));
+        final double overdraw = BowBallistics.overdrawMultipliers(TUNING, attacker.setup().weapon(), 1.0, 1.25).damage();
+        assertTrue(overdraw > 1.0);
+        assertEquals(ARROW * overdraw, probe.at(Lane.OVERDRAW), EPS);
+        assertEquals(ARROW * overdraw * 2.0, probe.at(Lane.PIERCING), EPS);
+        assertEquals(ARROW * overdraw * 2.0 * BowEffects.longbowSettings(TUNING).multiplier(2), probe.at(Lane.LONGBOW), 1e-6);
+        assertEquals(1.0, BowEffects.longbowMultiplier(TUNING, 2, false), EPS);
+    }
+
+    @Test
+    void marksmanStaysUnderItsOwnCapAndSharesTheOutgoingLane() throws Exception {
+        final Setup shooter = withMarksman(bow(0, Map.of()), 4);
+        final double pp = BowDefense.marksmanBonusPp(TUNING, shooter);
+        assertTrue(pp > 0.0 && pp <= 25.0);
+        final var probe = new Probe();
+        probe.land(POLICY, fighter(shooter), fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertEquals(ARROW * DamageModifiers.outgoingMultiplier(pp), probe.at(Lane.SHARED_OUTGOING), EPS);
+    }
+
+    @Test
+    void marksmanIsCappedByItsConfiguredBonus(@TempDir final Path dir) throws Exception {
+        final var capped = BowKit.withConfig(dir, "Enchantments.yml", "Bonus-Cap-PP: 25.0", "Bonus-Cap-PP: 10.0");
+        final Setup shooter = withMarksman(bow(0, Map.of()), 4);
+        assertEquals(10.0, BowDefense.marksmanBonusPp(capped, shooter), EPS);
+        final var probe = new Probe();
+        probe.land(capped, POLICY, fighter(shooter), fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertEquals(ARROW * 1.10, probe.at(Lane.SHARED_OUTGOING), EPS);
+    }
+
+    @Test
+    void oneBonusBudgetIsSharedAndANonProcNeverSpendsIt(@TempDir final Path dir) throws Exception {
+        final var capped = BowKit.withConfig(dir, "config.yml", "Bonus-Damage-Cap-HP: 0.0", "Bonus-Damage-Cap-HP: 3.0");
+        final var attacker = fighter(bow(0, Map.of("Venom", 3, "Sniper", 5)));
+
+        final var spent = new Probe();
+        spent.ints(0); // Venom burst 3.75 is accepted up to the 3.0 budget
+        spent.land(capped, POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(true));
+        assertEquals(ARROW + 3.0, spent.at(Lane.VENOM), EPS);
+        assertEquals(ARROW + 3.0, spent.at(Lane.SNIPER), EPS);
+
+        final var unspent = new Probe();
+        unspent.ints(99); // Venom fails, so Sniper may use the whole budget
+        unspent.land(capped, POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(true));
+        assertEquals(ARROW, unspent.at(Lane.VENOM), EPS);
+        assertEquals(ARROW + 3.0, unspent.at(Lane.SNIPER), EPS);
+    }
+
+    @Test
+    void unfocusOnlyWeakensTheVictimsFutureArrows() {
+        final var probe = new Probe();
+        probe.ints(0);
+        final var shooter = fighter(bow(0, Map.of("Unfocus", 3)));
+        final var victim = fighter(bow(0, Map.of()));
+        probe.land(POLICY, shooter, victim, LAND, fullShot(false));
+        assertEquals(probe.at(Lane.VIRUS), probe.at(Lane.UNFOCUS), EPS); // not applied to the same hit
+        assertTrue(probe.resolver.unfocusActive(victim, LAND + 1));
+        assertEquals(30.0, probe.resolver.unfocusReductionPp(victim), EPS);
+        assertFalse(probe.resolver.unfocusActive(shooter, LAND + 1));
+
+        probe.land(POLICY, victim, shooter, LAND + 1, fullShot(false));
+        assertEquals(probe.at(Lane.VIRUS) * 0.7, probe.at(Lane.UNFOCUS), EPS);
+        assertTrue(probe.resolver.unfocusActive(victim, LAND + 119));
+        assertFalse(probe.resolver.unfocusActive(victim, LAND + 120));
+    }
+
+    @Test
+    void arrowLifestealHealsAShareCappedAndUsesTheTargetsRemainingHealth() {
+        final var attacker = fighter(bow(0, Map.of("Arrow Lifesteal", 3)));
+        final var probe = new Probe();
+        probe.ints(0);
+        BowKit.health(attacker, 5.0);
+        probe.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertEquals(5.0 + ARROW * 0.20, attacker.health(), EPS);
+
+        final var strong = fighter(bow(7, Map.of("Arrow Lifesteal", 3)));
+        final var big = new Probe();
+        big.ints(0);
+        BowKit.health(strong, 5.0);
+        big.land(POLICY, strong, fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertEquals(8.0, strong.health(), EPS); // 20% of 18 is 3.6, capped at 3
+
+        final var killer = fighter(bow(7, Map.of("Arrow Lifesteal", 3)));
+        final var kill = new Probe();
+        kill.ints(0);
+        BowKit.health(killer, 5.0);
+        final var dying = fighter(bow(0, Map.of()));
+        BowKit.health(dying, 5.0);
+        kill.land(POLICY, killer, dying, LAND, fullShot(false));
+        assertFalse(dying.alive());
+        assertEquals(6.0, killer.health(), EPS); // a lethal arrow still heals: 20% of the 5 HP it removed
+    }
+
+    @Test
+    void blastsFoldIntoTheArrowHitAndIgniteTheVictim() {
+        final var probe = new Probe();
+        probe.ints(0, 0); // Infernal and Explosive pass; Hellfire is always on
+        final var attacker = fighter(bow(0, Map.of("Infernal", 2, "Explosive", 2, "Hellfire", 1)));
+        final var defender = fighter(bow(0, Map.of()));
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        final double blast = BowEffects.infernalDamage(TUNING) + BowEffects.explosiveDamage(TUNING, 2)
+                + BowEffects.hellfireDamage(TUNING, 1);
+        assertEquals(probe.at(Lane.FINALIZER) + blast, probe.at(Lane.BLAST_FOLD), EPS);
+        assertEquals(20.0 - (ARROW + blast), defender.health(), EPS);
+        final int fire = Math.max(BowEffects.infernalFireTicks(TUNING, 2), BowEffects.hellfireFireTicks(TUNING));
+        defender.advanceTo(LAND + fire - 1);
+        assertTrue(defender.level(Status.FIRE) > 0);
+        defender.advanceTo(LAND + fire);
+        assertEquals(0, defender.level(Status.FIRE));
+        assertTrue(probe.retaliation.isEmpty()); // blasts never resolve as their own hit
+    }
+
+    @Test
+    void hellfireIsCappedAtFiveClaimsPerRollingSecond() {
+        final var shooter = fighter(bow(0, Map.of("Hellfire", 1)));
+        final var probe = new Probe();
+        for (int tick = 0; tick < 5; tick++) assertTrue(probe.resolver.claimHellfire(shooter, tick));
+        assertFalse(probe.resolver.claimHellfire(shooter, 5));
+        assertFalse(probe.resolver.claimHellfire(shooter, 19));
+        assertTrue(probe.resolver.claimHellfire(shooter, 20));
+
+        final var capped = fighter(bow(0, Map.of("Hellfire", 1)));
+        for (int tick = 0; tick < 5; tick++) probe.resolver.claimHellfire(capped, tick);
+        final var defender = fighter(bow(0, Map.of()));
+        probe.land(POLICY, capped, defender, 6, fullShot(false));
+        assertFalse(probe.order.contains(Lane.BLAST_FOLD));
+        assertEquals(20.0 - ARROW, defender.health(), EPS);
+    }
+
+    @Test
+    void boomIsOneDirectNonRecursiveHit() {
+        final var probe = new Probe();
+        probe.ints(0);
+        final var attacker = fighter(bow(0, Map.of("Boom", 3)));
+        final var defender = fighter(bow(0, Map.of()));
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        assertEquals(List.of("Boom"), probe.retaliation);
+        assertEquals(20.0 - BowEffects.boomDamage(TUNING), defender.health(), EPS);
+        assertEquals(1, probe.order.stream().filter(lane -> lane == Lane.BOOM).count());
+    }
+
+    @Test
+    void flameIgnitesForItsFireTicksAndAFireKillBelongsToTheShooter() {
+        final var probe = new Probe();
+        final var shooter = fighter(BowKit.flameBow(0, 1, Map.of()));
+        final var victim = fighter(bow(0, Map.of()));
+        BowKit.health(victim, 9.0); // the arrow leaves 1.5 HP
+        probe.land(POLICY, shooter, victim, LAND, fullShot(false));
+        assertEquals(9.0 - ARROW, victim.health(), EPS);
+        assertTrue(victim.level(Status.FIRE) > 0);
+        probe.order.clear();
+        for (int tick = LAND + 1; tick <= LAND + 60 && victim.alive(); tick++) {
+            shooter.advanceTo(tick);
+            victim.advanceTo(tick);
+            probe.resolver.tick(BowKit.hit(POLICY, shooter, victim, tick));
+        }
+        assertFalse(victim.alive());
+        assertFalse(probe.periodicSources.isEmpty());
+        for (final FighterState source : probe.periodicSources) assertTrue(source == shooter);
+        assertTrue(probe.periodicStatuses.contains(Status.FIRE));
+        assertTrue(probe.order.isEmpty()); // a damage-over-time pulse never re-enters the arrow lanes
+    }
+}

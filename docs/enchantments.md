@@ -4,7 +4,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 ## Global Mechanics
 
-- **Chance formula (`CEnchantment.java`):** `chance + chanceIncrease * (level - 1)`, rolled against `0..100` (`<= scaledChance` passes; `DEATHBRINGER` rolls `0..99 < scaledChance`).
+- **Chance formula (`CEnchantment.java`):** `chance + chanceIncrease * (level - 1)`, rolled against `0..99` (`<= scaledChance` passes; `DEATHBRINGER` rolls `0..99 < scaledChance`).
 - **Shared damage caps (`config.yml`, `DamageModifiers`, `HitAccumulator`):**
   - `Incoming-Reduction-Cap-PP`: `80.0%` additive cap across `Valor`, `Armored`, `Heavy`, and `Tank`.
   - `Bonus-Damage-Cap-HP`: `0.0` (uncapped by default; when positive, caps total outgoing bonus HP across `Venom` + `HIGHEST` bonus lanes).
@@ -21,7 +21,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | --- | --- | --- | --- | --- |
 | **Gears** (`GEARS`) | Legendary | 3 | Equipped | Infinite `SPEED` at `level`. |
 | **Wings** (`WINGS`) | Legendary | 1 | Passive / Move | Grants flight in non-blacklisted worlds; grounds wearer if a visible nearby enemy is present. |
-| **Rocket Escape** (`ROCKET_ESCAPE`) | Elite | 3 | On-damaged | At `<= 30%` max HP, launches wearer up after 1 tick (`Y = [4.5, 5.0, 5.5]`), grants fall immunity, explosion particle. CD: `[30, 25, 20]s`. |
+| **Rocket Escape** (`ROCKET_ESCAPE`) | Elite | 3 | On-damaged | At `<= 30%` max HP, launches wearer up after 1 tick (`Y = [4.5, 5.0, 5.5]`), grants fall immunity, explosion particle, and heals up to 10 HP (`0.2 HP/tick` for 50 ticks, capped at current max). CD: `[30, 25, 20]s`. |
 | **Springs** (`SPRINGS`) | Elite | 5 | Equipped | Infinite `JUMP_BOOST` at `level` (strongest worn Jump Boost wins). |
 | **Anti Gravity** (`ANTIGRAVITY`) | Elite | 3 | Equipped | Infinite `JUMP_BOOST` at `level + 2` (Jump Boost III–V). |
 | **Ender Walker** (`ENDER_WALKER`) | Ultimate | 5 | On-damaged | Cancels `POISON` and `WITHER` damage ticks; levels IV–V heal `0.5 HP` per cancelled tick (1s shared CD). |
@@ -36,7 +36,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Ender Shift** (`ENDER_SHIFT`) | Unique | 3 | Ticking | Uses highest worn level across helmet/boots. At `<= 35%` max HP, grants `SPEED` (I/I/II) and `HEALTH_BOOST I` (+4 max HP) for `5s` (refreshed); clears above `40%` max HP. |
+| **Ender Shift** (`ENDER_SHIFT`) | Unique | 3 | Ticking | Uses highest worn level across helmet/boots. At `<= 35%` max HP, grants `SPEED` (I/I/II), `HEALTH_BOOST I` (+4 max HP) and `REGENERATION` (I/I/II) for `5s` (refreshed); clears above `40%` max HP. |
 
 ---
 
@@ -49,6 +49,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Implants** (`IMPLANTS`) | Ultimate | 3 | Ticking | Every `[6, 5, 4]s`, restores `1.0 HP` and `1` food point if below max. |
 | **Commander** (`COMMANDER`) | Unique | 5 | On-move | Grants wearer and allies within `4 + level` blocks `HASTE II` for `3s`. |
 | **Destruction** (`DESTRUCTION`) | Legendary | 5 | Ticking (`10% + 5%/lvl`) | Every `3s`, rolls to deal `1.5 HP` (`SyntheticHit`) to 1 random enemy within `4` blocks (optional `SLOWNESS I` ships disabled). |
+| **Drunk** (`DRUNK`) | Legendary | 3 | Equipped | Infinite `STRENGTH`, `MINING_FATIGUE`, `SLOWNESS` at `level`. |
 
 ---
 
@@ -63,6 +64,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Bulwark** (`BULWARK`) | Elite | 3 | On-damaged (`NORMAL`) | Reduces final damage on next uncancelled hit by `30% + 10% * (level - 1)` (cap `75%`); `9s` CD spent at `MONITOR`. |
 | **Undying** (`UNDYING`) | Legendary | 1 | On-damaged (`MONITOR`) | Retargets lethal final damage to leave `1.0 HP` (prevents Totem use). CD: `90s`. |
 | **Tenacity** (`TENACITY`) | Ultimate | 3 | On-damaged (`LOW`) | Below `60%` HP, reduces final damage linearly as HP drops, up to `10% * level` (cap `35%`). |
+| **Hulk** (`HULK`) | Legendary | 2 | Equipped | Infinite `STRENGTH`, `RESISTANCE`, `SLOWNESS` at `level`. |
 
 ---
 
@@ -80,8 +82,6 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 ### Passive Stat / Potion / Utility
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Hulk** (`HULK`) | Legendary | 2 | Equipped | Infinite `STRENGTH`, `RESISTANCE`, `SLOWNESS` at `level`. |
-| **Drunk** (`DRUNK`) | Legendary | 3 | Equipped | Infinite `STRENGTH`, `MINING_FATIGUE`, `SLOWNESS` at `level`. |
 | **Ninja** (`NINJA`) | Elite | 2 | Equipped | Infinite `SPEED`, `HEALTH_BOOST` at `level`. |
 | **Overload** (`OVERLOAD`) | Legendary | 5 | Equipped | Infinite `HEALTH_BOOST` at `level` (+2 hearts/lvl; strongest worn wins). |
 | **Obsidianshield** (`OBSIDIANSHIELD`) | Elite | 1 | Equipped | Infinite `FIRE_RESISTANCE`. |
@@ -122,7 +122,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Smoke Bomb** (`SMOKEBOMB`) | Unique | 3 | On-damaged (`5% + 5%/lvl`/pc) | Inflicts `SLOWNESS II` and `BLINDNESS I` (`3s`) on attacker. `6s` cooldown shared by the wearer's pieces. |
 | **Voodoo** (`VOODOO`) | Unique | 3 | On-damaged (`15% + 5%/lvl`/pc) | Inflicts `WEAKNESS` (`level`, `5s`) on attacker. |
 | **Molten** (`MOLTEN`) | Simple | 5 | On-damaged (`10% + 1%/lvl`/pc) | Ignites attacker for `2 * level` seconds. |
-| **Cactus** (`CACTUS`) | Simple | 3 | On-damaged (`25% + 25%/lvl`/pc) | Deals `level` HP back to attacker. |
+| **Cactus** (`CACTUS`) | Simple | 3 | On-damaged (`6% / 13% / 20%`/pc; thresholds `5/12/19`) | Deals `level` HP back to attacker (`3` HP at III); Protection/Resistance apply, armor points/toughness do not. |
 | **Stormcaller** (`STORMCALLER`) | Elite | 5 | On-damaged (`10% + 5%/lvl`/pc) | Lightning at attacker (`5.0` dmg) + `5.0` lightning dmg to entities within `2` blocks of wearer. |
 | **Shockwave** (`SHOCKWAVE`) | Elite | 3 | On-damaged (`10% + 5%/lvl`/pc) | Flings attacker (`wearer.dir * 2`, `Y = 1.25`). |
 | **Ragdoll** (`RAGDOLL`) | Unique | 4 | On-melee (`MONITOR`) | Pushes wearer away 1 tick later (horiz `[1.05, 1.35, 1.65, 1.95]`, `Y = 0.1`, `1s` CD). |
@@ -149,7 +149,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Rage** (`RAGE`) | Legendary | 6 | On-hit | Stacks multiplier by `level * 0.1` per hit, hard-capped at `MaxRageLevel` (`4.0x`); resets after `2s` without a hit (or on taking damage if `Break-Rage-On-Damage: true`). (`Sword-and-Axe`) |
+| **Rage** (`RAGE`) | Legendary | 6 | On-hit | Stacks multiplier by `level * 0.1` per hit, hard-capped at `MaxRageLevel` (`4.0x`); resets after `2s` without a hit (or on taking damage if `Break-Rage-On-Damage: true`). (`Sword`) |
 | **Fast Turn** (`FASTTURN`) | Legendary | 2 | On-hit (`5% + 5%/lvl`) | Multiplies hit by `1 + 1/3` (`1.333×`). |
 | **Execute** (`EXECUTE`) | Elite | 7 | Direct melee | `+3.0% * level` damage to targets at `<= 30%` max HP. |
 | **Assassin** (`ASSASSIN`) | Ultimate | 5 | Direct melee | `<= 2.0` blocks: `+5.0% * level` damage; `> 2.0` blocks: `0.9×` damage. |
@@ -187,7 +187,6 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Rage** (`RAGE`) | Legendary | 6 | On-hit | Stacks multiplier by `level * 0.1` per hit, hard-capped at `MaxRageLevel` (`4.0x`); resets after `2s` without a hit (or on taking damage if `Break-Rage-On-Damage: true`). (`Sword-and-Axe`) |
 | **Rekt** (`REKT`) | Legendary | 3 | On-hit (`5% + 1%/lvl`) | Multiplies hit by `2.0×`. |
 | **Confusion** (`CONFUSION`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `NAUSEA I` for `9 + level` seconds. |
 | **Cursed** (`CURSED`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `MINING_FATIGUE II` for `9 + level` seconds. |
@@ -204,7 +203,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Pummel** (`PUMMEL`) | Elite | 3 | `MONITOR` (`8% + 4%/lvl`) | `SLOWNESS II` for `[3, 4, 5]s` on victim + up to 31 enemies within `3` blocks. Per-attacker cooldown is twice the duration (default `[6, 8, 10]s`). |
 | **Cleave** (`CLEAVE`) | Ultimate | 7 | `MONITOR` (`12% + 2%/lvl`) | Splashes `35%` of final damage (`SyntheticHit`, no chaining) to up to `4` nearest enemies within `1.0 + 0.5 * level` blocks. |
 | **Arrow Break** (`ARROW_BREAK`) | Elite | 6 | On-arrow (`10% + 5%/lvl`) | While held, cancels incoming arrow hit and removes arrow. |
-| **Blacksmith** (`BLACKSMITH`) | Legendary | 5 | Direct PvP (`6% + 3%/lvl`) | Halves hit (`0.5×`) and repairs wearer's most damaged armor by `[1, 1, 1, 2, 2]` durability at `MONITOR`. |
+| **Blacksmith** (`BLACKSMITH`) | Legendary | 5 | Direct PvP (`6% + 3%/lvl`) | Keeps the hit's full damage. At `MONITOR` (after Feign Death and Undying, so only a hit that really lands) it asks `[1, 1, 1, 2, 2]` extra wear on each worn enemy armor piece, then moves the wear that actually landed (after durability scaling, Unbreaking and Hardened; never ordinary hit wear or Armor Impact) onto the wearer's damaged worn armor as repair: one point at a time, helmet to boots, at most that level's points per piece. |
 | **Anti Gank** (`ANTI_GANK`) | Legendary | 4 | Direct melee | When `> (6 - level)` distinct players hit wielder in `5s`, `+10%` damage per extra attacker (cap `1.5×`). |
 | **Barbarian** (`BARBARIAN`) | Ultimate | 4 | Direct melee | `+5.0% * level` damage to targets holding an axe. |
 | **Insanity** (`INSANITY`) | Legendary | 8 | Direct melee | `+2.5% * level` damage to targets holding a sword. |

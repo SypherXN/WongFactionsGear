@@ -156,6 +156,25 @@ class CosmicReworkLogicTest {
                 "a shared list plus a delayed removal leaks immunity when the task is dropped");
     }
 
+    @Test
+    void rocketEscapeHealsTenHpOverFiftyTicksFromAnAcceptedLaunch() throws IOException {
+        assertEquals(50, RocketEscapeSettings.HEAL_TICKS);
+        assertEquals(0.2, RocketEscapeSettings.HEAL_PER_TICK, 1.0e-9);
+        assertEquals(10.0, RocketEscapeSettings.HEAL_TICKS * RocketEscapeSettings.HEAL_PER_TICK, 1.0e-9);
+
+        final String armor = Files.readString(JAVA.resolve("enchantments/ArmorEnchantments.java"));
+        final String launch = method(armor, "launchRocketEscape");
+        final String start = method(armor, "startRocketEscapeHeal");
+
+        assertTrue(launch.contains("startRocketEscapeHeal(wearer)"), "only an accepted launch starts the heal");
+        assertTrue(start.contains("scheduleSupportRun("), "the heal runs on the wearer's own scheduler");
+        assertTrue(start.contains("RocketEscapeSettings.HEAL_TICKS"));
+        assertTrue(start.contains("heal(wearer, RocketEscapeSettings.HEAL_PER_TICK)"), "uses the capped healing helper");
+        assertTrue(method(armor, "clearCombatState").contains("stopRocketEscapeHeal(id)"),
+                "death, quit, world change and reload cancel the heal");
+        assertTrue(method(armor, "stop").contains("rocketHealRuns"), "disable cancels the heal");
+    }
+
     // ---------------------------------------------------------------------------------------------
     // Ender Shift
     // ---------------------------------------------------------------------------------------------
@@ -178,13 +197,16 @@ class CosmicReworkLogicTest {
         assertEquals(0, shift.speedAmplifier(1));
         assertEquals(0, shift.speedAmplifier(2));
         assertEquals(1, shift.speedAmplifier(3));
+        assertEquals(0, shift.regenerationAmplifier(1));
+        assertEquals(1, shift.regenerationAmplifier(2));
+        assertEquals(1, shift.regenerationAmplifier(3));
         assertEquals(100, shift.effectTicks());
     }
 
     @Test
     void enderShiftRejectsAClearCutBelowTheTriggerCut() {
         assertThrows(IllegalArgumentException.class,
-                () -> new EnderShiftSettings(40.0, 35.0, List.of(0.0, 0.0, 1.0), 0, 5.0));
+                () -> new EnderShiftSettings(40.0, 35.0, List.of(0.0, 0.0, 1.0), 0, List.of(0.0, 1.0, 1.0), 5.0));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -337,17 +359,17 @@ class CosmicReworkLogicTest {
     }
 
     @Test
-    void rageSupportsAxesAndScalesToSixUnderTheFourTimesCap() throws IOException {
+    void rageIsSwordOnlyAndScalesToSixUnderTheFourTimesCap() throws IOException {
         final Map<String, EnumEntry> byConstant = enumEntries();
         final Map<?, ?> rage = enchant("Rage");
         final Map<?, ?> rageInfo = info("Rage");
         final Map<?, ?> options = section(section(yaml("config.yml"), "Settings"), "EnchantmentOptions");
 
-        assertEquals("Sword-and-Axe", byConstant.get("RAGE").type());
-        assertEquals("Sword-and-Axe", rage.get("Enchantment-Type"));
+        assertEquals("Sword", byConstant.get("RAGE").type());
+        assertEquals("Sword", rage.get("Enchantment-Type"));
         assertEquals(6, rage.get("MaxPower"));
         assertTrue(String.valueOf(rageInfo.get("Name")).contains("I-&bVI"));
-        assertTrue(String.valueOf(rageInfo.get("Description")).contains("Axes"));
+        assertTrue(((List<?>) rageInfo.get("Description")).contains("&6Enchantable Items: &aSwords"));
         assertEquals(4, options.get("MaxRageLevel"));
         assertEquals(0.1, ((Number) options.get("Rage-Increase")).doubleValue());
     }
@@ -459,6 +481,7 @@ class CosmicReworkLogicTest {
                 "Clear-PP", shift.clearPp(),
                 "Speed-Amplifier", shift.speedAmplifier(),
                 "Health-Boost-Amplifier", shift.healthBoostAmplifier(),
+                "Regeneration-Amplifier", shift.regenerationAmplifier(),
                 "Effect-Seconds", shift.effectSeconds()));
         expected.put("Vampire", Map.of("Heal", vampire.healHp(), "Delay-Seconds", vampire.delaySeconds()));
         expected.put("Execute", Map.of(
@@ -610,6 +633,14 @@ class CosmicReworkLogicTest {
 
     private static Map<?, ?> section(final Map<?, ?> map, final Object key) {
         return assertInstanceOf(Map.class, map.get(key), String.valueOf(key));
+    }
+
+    private static String method(final String source, final String name) {
+        final var start = Pattern.compile("(?m)^    (?:public |private )(?:static )?\\S+ " + name + "\\(").matcher(source);
+        assertTrue(start.find(), name);
+        final int end = source.indexOf("\n    }", start.end());
+        assertTrue(end > start.end(), name);
+        return source.substring(start.start(), end);
     }
 
     private static <T> T assertDoesNotThrow(final org.junit.jupiter.api.function.ThrowingSupplier<T> supplier) {

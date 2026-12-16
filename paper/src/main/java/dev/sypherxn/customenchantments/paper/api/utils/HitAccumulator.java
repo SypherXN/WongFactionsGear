@@ -33,31 +33,16 @@ import java.util.WeakHashMap;
  */
 public final class HitAccumulator {
 
-    private static final ThreadLocal<Map<EntityDamageEvent, Hit>> HITS =
+    private static final ThreadLocal<Map<EntityDamageEvent, HitState>> HITS =
             ThreadLocal.withInitial(WeakHashMap::new);
-
-    private static final class Hit {
-        private final double limit;
-        private final double budgetBase;
-        private double total;
-        private double accepted;
-        private double doubleStrikeBase = Double.NaN;
-
-        private Hit(final double raw, final double limit, final double budgetBase, final double accepted) {
-            this.limit = limit;
-            this.budgetBase = budgetBase;
-            this.total = raw;
-            this.accepted = accepted;
-        }
-    }
 
     private HitAccumulator() {}
 
-    private static Hit peek(final EntityDamageEvent event) {
+    private static HitState peek(final EntityDamageEvent event) {
         return HITS.get().get(event);
     }
 
-    private static Hit hit(final EntityDamageEvent event) {
+    private static HitState hit(final EntityDamageEvent event) {
         return HITS.get().computeIfAbsent(event, ignored -> {
             // A LOWEST burst (Venom) may already have spent part of the shared
             // budget; adopt its baseline and spend so the cap is still one cap.
@@ -66,31 +51,29 @@ public final class HitAccumulator {
             if (spent == null) {
                 final double raw = event.getDamage();
 
-                return new Hit(raw, TuningConfig.damageModifiers().bonusDamageCapHp(), raw, 0.0);
+                return new HitState(raw, TuningConfig.damageModifiers().bonusDamageCapHp());
             }
 
-            return new Hit(event.getDamage(), spent.limit(), spent.baseDamage(), spent.accepted());
+            return new HitState(event.getDamage(), spent.limit(), spent.baseDamage(), spent.accepted());
         });
     }
 
     /** The running base damage after every lane appended so far. Never creates an entry. */
     public static double current(final EntityDamageEvent event) {
-        final Hit hit = peek(event);
+        final HitState hit = peek(event);
 
-        return hit == null ? event.getDamage() : hit.total;
+        return hit == null ? event.getDamage() : hit.current();
     }
 
     /** Capture the first pre-Rage value for Double Strike. */
     public static void captureDoubleStrikeBase(final EntityDamageEvent event) {
-        final Hit hit = hit(event);
-        if (Double.isNaN(hit.doubleStrikeBase)) hit.doubleStrikeBase = hit.total;
+        hit(event).captureDoubleStrikeBase();
     }
 
     /** Use the captured value, or the current lane when Rage did not multiply. */
     public static double doubleStrikeBase(final EntityDamageEvent event) {
-        final Hit hit = peek(event);
-        return hit == null ? event.getDamage()
-                : Double.isNaN(hit.doubleStrikeBase) ? hit.total : hit.doubleStrikeBase;
+        final HitState hit = peek(event);
+        return hit == null ? event.getDamage() : hit.doubleStrikeBase();
     }
 
     /**
@@ -105,12 +88,12 @@ public final class HitAccumulator {
      * own value is returned without creating an entry.
      */
     public static double finalDamage(final EntityDamageEvent event) {
-        final Hit hit = peek(event);
+        final HitState hit = peek(event);
 
-        if (hit == null || !Double.isFinite(hit.total)) return event.getFinalDamage();
+        if (hit == null || !Double.isFinite(hit.current())) return event.getFinalDamage();
 
         final double saved = event.getDamage();
-        final double target = Math.max(0.0, hit.total);
+        final double target = Math.max(0.0, hit.current());
 
         event.setDamage(target);
 
@@ -128,26 +111,26 @@ public final class HitAccumulator {
      * finalizer still rounds and writes once more only if a lane follows.
      */
     public static void flush(final EntityDamageEvent event) {
-        final Hit hit = peek(event);
+        final HitState hit = peek(event);
 
         if (hit == null || event.isCancelled()) return;
-        if (Double.compare(hit.total, event.getDamage()) == 0) return;
+        if (Double.compare(hit.current(), event.getDamage()) == 0) return;
 
-        event.setDamage(hit.total);
+        event.setDamage(hit.current());
     }
 
     /** Multiplies the running value, e.g. a percentage bonus or a fractional cut. */
     public static void multiply(final EntityDamageEvent event, final double multiplier) {
         if (!Double.isFinite(multiplier)) return;
 
-        hit(event).total *= multiplier;
+        hit(event).multiply(multiplier);
     }
 
     /** Adds flat HP that is not part of the budgeted bonus (it composes like the raw hit). */
     public static void addFlat(final EntityDamageEvent event, final double flat) {
-        if (!(flat > 0.0) || !Double.isFinite(flat)) return;
+        if (!HitState.isPositiveFinite(flat)) return;
 
-        hit(event).total += flat;
+        hit(event).addFlat(flat);
     }
 
     /**
@@ -157,26 +140,9 @@ public final class HitAccumulator {
      * plus the cap. Returns the amount accepted.
      */
     public static double addBonus(final EntityDamageEvent event, final double requestedBonus) {
-        if (!(requestedBonus > 0.0) || !Double.isFinite(requestedBonus)) return 0.0;
+        if (!HitState.isPositiveFinite(requestedBonus)) return 0.0;
 
-        final Hit hit = hit(event);
-
-        if (!(hit.limit > 0.0)) {
-            hit.total += requestedBonus;
-
-            return requestedBonus;
-        }
-
-        final double ceiling = hit.budgetBase + hit.limit;
-        final double available = Math.min(hit.limit - hit.accepted, ceiling - hit.total);
-        final double bonus = Math.min(requestedBonus, available);
-
-        if (!(bonus > 0.0)) return 0.0;
-
-        hit.total += bonus;
-        hit.accepted += bonus;
-
-        return bonus;
+        return hit(event).addBonus(requestedBonus);
     }
 
     /**
@@ -185,7 +151,7 @@ public final class HitAccumulator {
      * owned the last write.
      */
     public static void clampNonNegative(final EntityDamageEvent event) {
-        final Hit hit = peek(event);
+        final HitState hit = peek(event);
 
         if (hit == null) {
             if (event.getDamage() < 0.0) event.setDamage(0.0);
@@ -193,7 +159,7 @@ public final class HitAccumulator {
             return;
         }
 
-        if (hit.total < 0.0) hit.total = 0.0;
+        hit.clampNonNegative();
     }
 
     /**
@@ -203,12 +169,12 @@ public final class HitAccumulator {
      * ulp guard skips a rewrite when no later lane changed the total.
      */
     public static void finish(final EntityDamageEvent event) {
-        final Hit hit = HITS.get().remove(event);
+        final HitState hit = HITS.get().remove(event);
 
         if (hit == null || event.isCancelled()) return;
 
         final double original = event.getDamage();
-        final double rounded = DamageModifiers.roundDamage(original, hit.total);
+        final double rounded = hit.rounded(original);
 
         if (Double.compare(rounded, original) != 0) event.setDamage(rounded);
     }
