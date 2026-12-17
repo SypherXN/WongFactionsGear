@@ -30,6 +30,21 @@ class BleedLogicTest {
     }
 
     @Test
+    void higherCapGrowsStacksAndLowerCapNeverReducesThem() {
+        final BleedState state = new BleedState();
+
+        for (int i = 0; i < 10; i++) state.addStacks(1, 5, 100, 0);
+        assertEquals(5, state.getStacks());
+
+        for (int i = 0; i < 10; i++) state.addStacks(1, 8, 100, 0);
+        assertEquals(8, state.getStacks());
+
+        state.addStacks(1, 5, 100, 0);
+        assertEquals(8, state.getStacks(), "a lower cap must never reduce existing stacks");
+        assertFalse(state.isExpired(99));
+    }
+
+    @Test
     void defaultBleedLastsFiveTicks() {
         final BleedState state = new BleedState();
         state.addStacks(1, 5, SETTINGS.durationTicks(), 0);

@@ -20,6 +20,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
 import dev.sypherxn.customenchantments.paper.api.utils.DeepWoundsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DemonForgedSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.DevourSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
@@ -401,13 +402,15 @@ public class AxeEnchantments implements Listener {
         }
 
         final int devourLevel = levelOf(enchantments, CEnchantments.DEVOUR);
-        final boolean devour = devourLevel > 0 && BleedSystem.isBleeding(entity)
+        final int devourStacks = devourLevel > 0 ? BleedSystem.stacks(entity) : 0;
+        final boolean devour = devourLevel > 0 && devourStacks > 0
                 && EnchantUtils.isEventActive(CEnchantments.DEVOUR, damager, item, enchantments);
 
         applyAxeBonuses(event, damager, entity, item, enchantments, state);
 
         if (devour) {
-            HitAccumulator.addBonus(event, HitAccumulator.current(event) * TuningConfig.devour().bonusFraction(devourLevel));
+            HitAccumulator.addBonus(event, HitAccumulator.current(event)
+                    * DevourSettings.bonusFraction(devourLevel, devourStacks));
         }
 
         if ((canBleed && enchantments.containsKey(bleed)) || levelOf(enchantments, CEnchantments.PUMMEL) > 0
@@ -868,7 +871,8 @@ public class AxeEnchantments implements Listener {
         final DeepWoundsSettings settings = TuningConfig.deepWounds();
 
         if (EnchantUtils.isEventActive(CEnchantments.BLEED, damager, item, enchantments, settings.chanceMultiplier(baseChance, deepWoundsLevel))) {
-            BleedSystem.apply(damager, entity, 1);
+            BleedSystem.apply(damager, entity, 1,
+                    settings.boostedStackCap(TuningConfig.bleed().stackCap(), deepWoundsLevel));
         }
     }
 

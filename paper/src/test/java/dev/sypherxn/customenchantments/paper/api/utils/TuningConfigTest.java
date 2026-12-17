@@ -44,7 +44,6 @@ class TuningConfigTest {
 
         expected.put("Bleed", "Bleed");
         expected.put("DeepWounds", "Deep Wounds");
-        expected.put("Devour", "Devour");
         expected.put("BloodLust", "Blood Lust");
         expected.put("Armored", "Armored");
         expected.put("Heavy", "Heavy");

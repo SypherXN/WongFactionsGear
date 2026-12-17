@@ -190,9 +190,9 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Ravenous** (`RAVENOUS`) | Unique | 5 | On-hit (`10% + 5%/lvl`) | Restores `2 * level` food points (up to `20`). |
 | **Berserk** (`BERSERK`) | Unique | 3 | On-hit (`10% + 1%/lvl`) | Grants wielder `STRENGTH` & `MINING_FATIGUE` at `level` for `5 + level` seconds. |
 | **Blessed** (`BLESSED`) | Ultimate | 3 | On-hit (`10% + 5%/lvl`) | Clears `BLINDNESS`, `NAUSEA`, `HUNGER`, `POISON`, `SLOWNESS`, `MINING_FATIGUE`, `WEAKNESS`, `WITHER` from wielder (not Bleed). |
-| **Bleed** (`BLEED`) | Ultimate | 6 | Direct `MONITOR` (`8% + 2%/lvl`) | Applies 1 Bleed stack (cap `5`, `5s`): `0.5 HP/stack` every `1s` (armor applies) + `5%/stack` move slow (cap `60%`). |
-| **Deep Wounds** (`DEEP_WOUNDS`) | Unique | 3 | Passive | Multiplies Bleed proc chance by `[1.25, 1.50, 1.75]`. |
-| **Devour** (`DEVOUR`) | Legendary | 4 | Direct melee | `+[5, 10, 15, 20]%` damage to bleeding targets. |
+| **Bleed** (`BLEED`) | Ultimate | 6 | Direct `MONITOR` (`8% + 2%/lvl`) | Applies 1 Bleed stack (base cap `5`, `5s`; Deep Wounds raises the cap by its level up to `8` at III): `0.5 HP/stack` every `1s` (armor applies) + `5%/stack` move slow (cap `60%`). |
+| **Deep Wounds** (`DEEP_WOUNDS`) | Unique | 3 | Passive | Multiplies Bleed proc chance by `[1.25, 1.50, 1.75]` and raises the max Bleed stack cap by level (`+1` / `+2` / `+3`). |
+| **Devour** (`DEVOUR`) | Legendary | 4 | Direct melee | `+((level + 1) × current Bleed stacks)%` damage to bleeding targets (I = `2%` per stack, IV = `5%` per stack; IV vs 5 stacks = `+25%`; 0 stacks = no bonus). |
 | **Decapitation** (`DECAPITATION`) | Simple | 5 | On-kill (`10% + 10%/lvl`) | Drops player head or eligible mob head. |
 | **Battle Cry** (`BATTLECRY`) | Elite | 5 | On-hit (`10% + 5%/lvl`) | Flings non-allied entities within `3` blocks away (`strength 1.0, Y = 0.5`). |
 | **Tree Feller** (`TREEFELLER`) | Simple | 5 | On-mine (`5% + 1%/lvl`) | Fells connected logs within `5` horiz blocks, up to `5 * level + 1` logs. |

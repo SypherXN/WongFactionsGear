@@ -72,7 +72,6 @@ public final class TuningConfig {
     private static final Map<String, String> SECTIONS = Map.ofEntries(
             Map.entry("Bleed", "Bleed"),
             Map.entry("DeepWounds", "Deep Wounds"),
-            Map.entry("Devour", "Devour"),
             Map.entry("BloodLust", "Blood Lust"),
             Map.entry("Armored", "Armored"),
             Map.entry("Heavy", "Heavy"),
@@ -143,8 +142,6 @@ public final class TuningConfig {
     private static volatile BleedSettings bleed = BleedSettings.DEFAULTS;
 
     private static volatile DeepWoundsSettings deepWounds = DeepWoundsSettings.DEFAULTS;
-
-    private static volatile DevourSettings devour = DevourSettings.DEFAULTS;
 
     private static volatile BloodLustSettings bloodLust = BloodLustSettings.DEFAULTS;
 
@@ -347,10 +344,6 @@ public final class TuningConfig {
         return deepWounds;
     }
 
-    public static DevourSettings devour() {
-        return devour;
-    }
-
     public static BloodLustSettings bloodLust() {
         return bloodLust;
     }
@@ -389,15 +382,6 @@ public final class TuningConfig {
 
         deepWounds = new DeepWoundsSettings(
                 new BowValues(config::get, warn).table("DeepWounds.Factors", DeepWoundsSettings.DEFAULTS.factors(), 1.0, 100.0)
-        );
-
-        final DevourSettings devourDefaults = DevourSettings.DEFAULTS;
-        devour = DevourSettings.validated(
-                config.getDouble("CosmicEnchants.Devour.Level-I", devourDefaults.levelOne()),
-                config.getDouble("CosmicEnchants.Devour.Level-II", devourDefaults.levelTwo()),
-                config.getDouble("CosmicEnchants.Devour.Level-III", devourDefaults.levelThree()),
-                config.getDouble("CosmicEnchants.Devour.Level-IV", devourDefaults.levelFour()),
-                warn
         );
 
         final BloodLustSettings bloodLustDefaults = BloodLustSettings.DEFAULTS;

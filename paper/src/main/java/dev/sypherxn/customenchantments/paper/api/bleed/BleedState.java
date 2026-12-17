@@ -29,10 +29,12 @@ final class BleedState {
 
     /**
      * Adds stacks up to the cap and refreshes the lifetime on every proc.
+     * The cap only bounds growth: an existing higher stack count from a
+     * larger cap is never reduced by a lower-cap application.
      */
     void addStacks(final int amount, final int cap, final int durationTicks, final long ownerTick) {
         final int current = isExpired(ownerTick) ? 0 : this.stacks;
-        this.stacks = Math.min(cap, current + Math.max(0, amount));
+        this.stacks = Math.max(current, Math.min(cap, current + Math.max(0, amount)));
         this.expiresAt = ownerTick + Math.max(1, durationTicks);
     }
 

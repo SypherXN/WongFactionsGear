@@ -307,22 +307,24 @@ final class MeleeEffects {
         final double finalHpLoss = finalDamage.getAsDouble();
         if (!(finalHpLoss > 0.0) || !Double.isFinite(finalHpLoss)) return;
         final int deep = weapon.enchants().getOrDefault("Deep Wounds", 0);
-        double multiplier = 1.0;
-        if (deep > 0) {
-            final var settings = new DeepWoundsSettings(hit.tuning().enchant("Deep Wounds").tuning().numbers("Factors"));
-            final int chance = enchant.chanceBase() + enchant.chanceIncrease() * (level - 1);
-            multiplier = settings.chanceMultiplier(chance, deep);
-        }
-        if (!MeleeLanes.procs(hit, "Bleed", level, multiplier, roll)) return;
-
         final var t = enchant.tuning();
         final var settings = BleedSettings.validated(t.number("Cadence-Seconds"), t.number("Damage-Per-Stack-Per-Tick"),
                 t.integer("Stack-Cap", 1, 20), t.number("Duration-Seconds"), t.number("Slow-Per-Stack-PP"),
                 t.number("Slow-Cap-PP"), null);
+        int stackCap = settings.stackCap();
+        double multiplier = 1.0;
+        if (deep > 0) {
+            final var deepWounds = new DeepWoundsSettings(hit.tuning().enchant("Deep Wounds").tuning().numbers("Factors"));
+            final int chance = enchant.chanceBase() + enchant.chanceIncrease() * (level - 1);
+            multiplier = deepWounds.chanceMultiplier(chance, deep);
+            stackCap = deepWounds.boostedStackCap(stackCap, deep);
+        }
+        if (!MeleeLanes.procs(hit, "Bleed", level, multiplier, roll)) return;
+
         final State state = hit.defender().effects();
         final Bleed prior = state.bleed;
         final boolean live = prior != null && hit.tick() < prior.expiresAt;
-        final int stacks = live ? Math.min(settings.stackCap(), prior.stacks + 1) : 1;
+        final int stacks = live ? Math.max(prior.stacks, Math.min(stackCap, prior.stacks + 1)) : 1;
         final long next = live ? prior.next : (long) hit.tick() + settings.cadenceTicks();
         state.bleed = new Bleed(hit.attacker(), stacks, next, (long) hit.tick() + settings.durationTicks(), settings);
     }

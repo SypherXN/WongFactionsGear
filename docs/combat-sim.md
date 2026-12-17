@@ -56,10 +56,10 @@ matchup --a paper/sim-examples/sword-phantom.yml --b paper/sim-examples/axe-yeti
   Rates: pWinA=0.580000 pWinB=0.420000 pDraw=0.000000 scoreA=0.580000 scoreB=0.420000
 
 ... --stance STANDING              (same pair; Crouch is inactive)
-  Wins A: 137, Wins B: 62, Draws: 1
+  Wins A: 119, Wins B: 78, Draws: 3
 
 ... --max-combo 1                  (same pair; default CROUCHING, the two sides strictly alternate)
-  Wins A: 84, Wins B: 113, Draws: 3
+  Wins A: 92, Wins B: 106, Draws: 2
 
 matchup --a paper/sim-examples/bow-sniper.yml --b paper/sim-examples/bow-tank.yml --trials 200 --seed 1 --bow-aim HEAD
   Wins A: 196, Wins B: 4, Draws: 0
@@ -273,7 +273,7 @@ Setup b = ScenarioIO.readSetup(Path.of("paper/sim-examples/axe-yeti.yml"), tunin
 
 Matchup matchup = new Matchup(tuning, DuelPolicy.DEFAULT, new CombatResolver());
 WinRate rate = matchup.run(a, b, 200, 1L);     // trials, seed
-double scoreA = rate.scoreA();                  // (winsA + 0.5 * draws) / trials  -> 0.5075
+double scoreA = rate.scoreA();                  // (winsA + 0.5 * draws) / trials  -> 0.580
 ```
 
 `DuelPolicy(stance, bow, timeLimitTicks, maxCombo)` keeps the default durability settings; the three-argument constructor also defaults max combo to 4. The full constructor adds `(durability, armorImpactRank, armorImpactChance)` at the end. A crouching duel and a no-combo duel:

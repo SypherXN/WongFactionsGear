@@ -63,7 +63,7 @@ class CombatSimDocSnippetsTest {
         final WinRate parallel = new Matchup(tuning, DuelPolicy.DEFAULT, new CombatResolver(), 8).run(a, b, 200, 1L);
         // ----------------------------------------------------------------------------------------
         assertEquals(rate, parallel);
-        assertEquals(new WinRate(84, 113, 3), noCombos);
+        assertEquals(new WinRate(92, 106, 2), noCombos);
 
         // --- snippet: bow policy -----------------------------------------------------------------
         final Setup sniper = ScenarioIO.readSetup(root().resolve("sim-examples/bow-sniper.yml"), tuning);

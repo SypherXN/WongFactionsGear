@@ -561,6 +561,7 @@ Enchantments:
     Tuning:
       # DOC Always-on (no chance system). Only the wielder's own main-hand weapon counts.
       # DOC Bleed rolls once with the boosted threshold, rounded to the nearest integer and capped at 100.
+      # DOC Also raises the Bleed stack cap by its level (base Stack-Cap + level, up to +3).
       # FORK Multiplies the chance threshold from the Bleed level on this weapon (before rolling).
       Factors: [1.25, 1.50, 1.75]
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -572,7 +573,8 @@ Enchantments:
       Description:
         - '&7While this axe is in your main hand,'
         - '&7your Bleed chance is multiplied by'
-        - '&c1.25&7 (&c1.5&7, &c1.75&7) by level.'
+        - '&c1.25&7 (&c1.5&7, &c1.75&7) by level'
+        - '&7and max Bleed stacks rise by &c+1&7 (&c+2&7, &c+3&7).'
         - '&7Stacking: Needs Bleed on the same weapon; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
@@ -582,12 +584,6 @@ Enchantments:
   Devour:
     Enabled: true
     Rarity: 'Legendary'
-    Tuning:
-      # FORK Relative bonus damage (%) against a bleeding target, per level.
-      Level-I: 5.0
-      Level-II: 10.0
-      Level-III: 15.0
-      Level-IV: 20.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Devour'
     MaxPower: 4
@@ -595,8 +591,8 @@ Enchantments:
     Info:
       Name: '&e&lDevour &7(&bI-&bIV&7)'
       Description:
-        - '&7Your hits deal extra damage to a'
-        - '&7bleeding enemy: &c+5%&7 to &c+20%&7 by level.'
+        - '&7Hits deal bonus damage to bleeding enemies'
+        - '&7equal to &c((Devour level + 1) x Bleed stacks)%&7.'
         - '&7Always active while the target bleeds.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''

@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Validated Deep Wounds tuning. Deep Wounds is always-on (no chance of its own):
  * while an axe with it sits in the wielder's main hand, that player's
- * single normal Bleed roll is boosted.
+ * single normal Bleed roll is boosted and the Bleed stack cap rises by its level.
  *
  * <p>Pure data and math, no Bukkit types, so the table stays unit-testable.</p>
  */
@@ -30,6 +30,15 @@ public record DeepWoundsSettings(List<Double> factors) {
         if (level < 1) return 1.0;
 
         return this.factors.get(Math.clamp(level, 1, this.factors.size()) - 1);
+    }
+
+    /**
+     * Effective Bleed stack cap: the base cap plus Deep Wounds' level
+     * (+1/+2/+3). No Deep Wounds (level below I) keeps the base cap, and a
+     * level past III reuses III.
+     */
+    public int boostedStackCap(final int baseCap, final int level) {
+        return Math.max(0, baseCap) + (level < 1 ? 0 : Math.clamp(level, 1, MAX_LEVEL));
     }
 
     /**

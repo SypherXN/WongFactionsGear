@@ -177,14 +177,14 @@ class MeleeCoreTest {
                 "Devour", 4, "Rogue", 3, "Anti Gank", 4));
         final FighterState attacker = fighter(axe);
         final FighterState axeman = fighter(weapon(AXE, Map.of()));
-        axeman.applyStatus(FighterState.Status.BLEED, 1, 10);
+        axeman.applyStatus(FighterState.Status.BLEED, 5, 10);
         final Probe versusAxe = new Probe(0, 0);
         versusAxe.resolver().highest(hit(attacker, axeman, 0, Stance.STANDING), 10.0);
         assertEquals(20.0, versusAxe.at(Lane.REKT), EPS);
         // Blacksmith procs here but never touches the hit's damage.
         assertEquals(20.0, versusAxe.at(Lane.AXE_MULTIPLIER), EPS);
         assertEquals(24.0, versusAxe.at(Lane.AXE_MATCHUP), EPS);
-        assertEquals(28.8, versusAxe.at(Lane.DEVOUR), EPS);
+        assertEquals(30.0, versusAxe.at(Lane.DEVOUR), EPS);
         assertEquals(List.of("Rogue"), versusAxe.inactive);
         assertEquals(2, versusAxe.draws);
 

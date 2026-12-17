@@ -60,10 +60,10 @@ class MeleeDotsHealsTest {
             probe.swing(boosted, victim, tick, 14);
             now = tick;
         }
-        assertEquals(5, victim.level(Status.BLEED));
+        assertEquals(6, victim.level(Status.BLEED)); // Deep Wounds III raises the cap from 5 to 8
         final int swings = probe.hits;
         probe.advance(boosted, victim, 71, 169);
-        assertEquals(5, victim.level(Status.BLEED));
+        assertEquals(6, victim.level(Status.BLEED));
         probe.advance(boosted, victim, 170, 171);
         assertEquals(0, victim.level(Status.BLEED));
         assertEquals(List.of(20, 40, 60, 80, 100, 120, 140, 160), probe.ticks(Status.BLEED));
@@ -72,8 +72,27 @@ class MeleeDotsHealsTest {
         for (final Pulse pulse : probe.pulses) assertEquals(boosted.setup(), pulse.source);
         assertEquals(CombatMath.mitigateMelee(hit(boosted, victim, 20), 1.0).healthLoss(),
                 probe.pulses.getFirst().damage.healthLoss(), EPS); // two stacks, passed through armor
-        assertEquals(CombatMath.mitigateMelee(hit(boosted, victim, 80), 2.5).healthLoss(),
+        assertEquals(CombatMath.mitigateMelee(hit(boosted, victim, 80), 3.0).healthLoss(),
                 probe.pulses.getLast().damage.healthLoss(), EPS);
+    }
+
+    @Test
+    void bleedCapReachesEightAtDeepWoundsThreeAndLowerCapNeverShrinksStacks() {
+        final var boosted = fighter(weapon(WeaponType.NETHERITE_AXE, Map.of("Bleed", 1, "Deep Wounds", 3)));
+        final var plain = fighter(weapon(WeaponType.NETHERITE_AXE, Map.of("Bleed", 1)));
+        final var victim = fighter(SWORD.withPiece(ArmorSlot.CHEST, armor(Map.of())));
+        final var probe = new Probe();
+        probe.monitorBase = 1.0;
+
+        for (int i = 0; i < 8; i++) probe.swing(boosted, victim, i * 10, 0);
+        assertEquals(8, victim.level(Status.BLEED), "Deep Wounds III grows past the base cap of 5 to 8");
+
+        probe.swing(plain, victim, 80, 0);
+        assertEquals(8, victim.level(Status.BLEED), "a lower-cap attacker must not reduce existing stacks");
+
+        final var plainVictim = fighter(SWORD.withPiece(ArmorSlot.CHEST, armor(Map.of())));
+        for (int i = 0; i < 8; i++) probe.swing(plain, plainVictim, i * 10, 0);
+        assertEquals(5, plainVictim.level(Status.BLEED), "without Deep Wounds the cap stays at the base 5");
     }
 
     @Test
@@ -86,7 +105,7 @@ class MeleeDotsHealsTest {
         assertEquals(10.0, probe.at(Lane.DEVOUR), EPS); // the MONITOR application cannot boost its own hit
         probe.advance(axe, victim, 1, 10);
         probe.swing(axe, victim, 10, 99);
-        assertEquals(12.0, probe.at(Lane.DEVOUR), EPS);
+        assertEquals(10.5, probe.at(Lane.DEVOUR), EPS); // Devour IV vs 1 Bleed stack = +5% (level + 1)
         probe.advance(axe, victim, 11, 100);
         assertEquals(List.of(20, 40, 60, 80, 100), probe.ticks(Status.BLEED));
         assertEquals(0, victim.level(Status.BLEED));

@@ -209,7 +209,8 @@ final class MeleeLanes {
 
         // Live code decides Devour here, but folds its amount after the other axe bonuses.
         final int devour = level("Devour");
-        final boolean applyDevour = axe && devour > 0 && hooks.bleeding(hit.defender()) && procs("Devour", devour);
+        final int bleedStacks = axe && devour > 0 ? hooks.bleedStacks(hit.defender()) : 0;
+        final boolean applyDevour = axe && devour > 0 && bleedStacks > 0 && procs("Devour", devour);
 
         final int blacksmith = level("Blacksmith");
         // Blacksmith only rolls here: it leaves the hit's damage alone and acts after the landed hit.
@@ -232,10 +233,7 @@ final class MeleeLanes {
         trace(Lane.AXE_MATCHUP);
 
         if (applyDevour) {
-            final var t = tuning("Devour");
-            final var settings = new DevourSettings(t.number("Level-I"), t.number("Level-II"),
-                    t.number("Level-III"), t.number("Level-IV"));
-            damage.addBonus(damage.current() * settings.bonusFraction(devour));
+            damage.addBonus(damage.current() * DevourSettings.bonusFraction(devour, bleedStacks));
         }
         trace(Lane.DEVOUR);
         return repair ? blacksmith : 0;

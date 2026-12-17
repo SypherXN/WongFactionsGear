@@ -32,7 +32,7 @@ public final class MeleeResolver implements HitResolver {
         default double bulwark(final Hit hit, final double base) { return base; }
         /** The PRE_HIGHEST and FEIGN_DEATH checkpoints run before later lanes consume RNG. */
         default boolean cancel(final Hit hit, final Lane checkpoint, final HitState state) { return false; }
-        default boolean bleeding(final FighterState defender) { return defender.level(FighterState.Status.BLEED) > 0; }
+        default int bleedStacks(final FighterState defender) { return defender.level(FighterState.Status.BLEED); }
         default double monitor(final Hit hit, final double base, final double doubleStrikeBase) { return base; }
         default void trace(final Hit hit, final Lane lane, final double base) {}
         default void inactive(final Hit hit, final String enchant) {}

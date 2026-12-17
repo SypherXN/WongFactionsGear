@@ -50,6 +50,16 @@ class DeepWoundsLogicTest {
     }
 
     @Test
+    void deepWoundsRaisesTheBleedStackCapByItsLevel() {
+        assertEquals(5, SETTINGS.boostedStackCap(5, 0));
+        assertEquals(5, SETTINGS.boostedStackCap(5, -1));
+        assertEquals(6, SETTINGS.boostedStackCap(5, 1));
+        assertEquals(7, SETTINGS.boostedStackCap(5, 2));
+        assertEquals(8, SETTINGS.boostedStackCap(5, 3));
+        assertEquals(8, SETTINGS.boostedStackCap(5, 4), "a level past III reuses III");
+    }
+
+    @Test
     void anAbsentEnchantKeepsTheBaseChance() {
         assertEquals(SETTINGS.boostedChance(8, 0), SETTINGS.boostedChance(8, -1));
         assertEquals(8, SETTINGS.boostedChance(8, -1));
@@ -112,6 +122,8 @@ class DeepWoundsLogicTest {
 
         assertInOrder(proc, "CEnchantments.DEEP_WOUNDS", "EnchantUtils.isEventActive(CEnchantments.BLEED",
                 "settings.chanceMultiplier(baseChance, deepWoundsLevel)", "BleedSystem.apply(");
+        assertTrue(proc.contains("settings.boostedStackCap(TuningConfig.bleed().stackCap(), deepWoundsLevel)"),
+                "the applied cap comes from this axe's Deep Wounds level");
         assertEquals(1, proc.split("BleedSystem\\.apply\\(", -1).length - 1, "no fallback may bypass the permission or veto");
     }
 

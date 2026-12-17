@@ -74,6 +74,16 @@ public final class BleedSystem implements Listener {
      * that region.
      */
     public static void apply(@Nullable final Player source, @NotNull final LivingEntity victim, final int stacks) {
+        apply(source, victim, stacks, TuningConfig.bleed().stackCap());
+    }
+
+    /**
+     * Adds stacks using {@code stackCap} as the effective cap for this
+     * application. The cap only bounds growth, so it never reduces stacks
+     * already built by a higher-cap attacker.
+     */
+    public static void apply(@Nullable final Player source, @NotNull final LivingEntity victim, final int stacks,
+                             final int stackCap) {
         if (source == null || stacks <= 0) return;
         if (!Bukkit.isOwnedByCurrentRegion(victim)) return;
         if (!Bukkit.isOwnedByCurrentRegion(source)) return;
@@ -89,7 +99,7 @@ public final class BleedSystem implements Listener {
         try {
             if (lease.stopRequested) return;
             final long now = Bukkit.getCurrentTick();
-            lease.state.addStacks(stacks, settings.stackCap(), settings.durationTicks(), now);
+            lease.state.addStacks(stacks, stackCap, settings.durationTicks(), now);
             lease.state.setSource(source.getUniqueId());
             applySlow(victim, lease.state, settings);
 
