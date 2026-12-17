@@ -142,7 +142,7 @@ class MatchupTest {
             if (hit.attacker().setup().equals(ranger) && hit.tick() == 0) {
                 rangerOpened[0]++;
                 HitResolver.basic(hit);
-                assertEquals(12.2, hit.defender().health(), 1e-9);
+                assertEquals(11.6, hit.defender().health(), 1e-9);
             }
         }).run(ranger, BOW, 20, 4L);
         assertTrue(rangerOpened[0] > 0 && rangerOpened[0] < 20); // either side may open a window

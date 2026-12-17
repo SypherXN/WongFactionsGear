@@ -52,20 +52,29 @@ Verified runs (output trimmed to the result lines):
 
 ```text
 matchup --a paper/sim-examples/sword-phantom.yml --b paper/sim-examples/axe-yeti.yml --trials 200 --seed 1
-  Wins A: 103, Wins B: 95, Draws: 2
-  Rates: pWinA=0.500000 pWinB=0.485000 pDraw=0.015000 scoreA=0.507500 scoreB=0.492500
+  Wins A: 116, Wins B: 84, Draws: 0
+  Rates: pWinA=0.580000 pWinB=0.420000 pDraw=0.000000 scoreA=0.580000 scoreB=0.420000
 
 ... --stance STANDING              (same pair; Crouch is inactive)
-  Wins A: 110, Wins B: 88, Draws: 2
+  Wins A: 137, Wins B: 62, Draws: 1
 
 ... --max-combo 1                  (same pair; default CROUCHING, the two sides strictly alternate)
-  Wins A: 69, Wins B: 129, Draws: 2
+  Wins A: 84, Wins B: 113, Draws: 3
 
 matchup --a paper/sim-examples/bow-sniper.yml --b paper/sim-examples/bow-tank.yml --trials 200 --seed 1 --bow-aim HEAD
   Wins A: 196, Wins B: 4, Draws: 0
 ```
 
 The output also prints the effective policy, which conditional effects are inactive, `Model:` and `Roster:`.
+
+`Draw split` distinguishes timeouts from double KOs. Each `Closeness` line reports that fighter's mean/min/max over the relevant trials:
+
+- `minOpponentHp`: the lowest actual HP divided by the opponent's **current** max HP at any point in the duel, excluding absorption. A successful save does not count as reaching 0 HP. Lower means closer to a kill.
+- `damageDealt`: total actual opponent HP and absorption spent on damage, including damage over time and retaliation, after mitigation and excluding overkill. Healing does not subtract from this total.
+- `timeoutHp`: the fighter's **own** final HP fraction, only for timeouts.
+- `killTicks`: elapsed ticks to the opponent's death, only for kills (both sides count in a double KO). The first action is at tick 0; 20 ticks = 1 second.
+
+`n/a` means there were no trials of the required outcome. Metrics do not change outcomes, draws, or scores.
 
 ### `search`
 
@@ -74,7 +83,7 @@ The output also prints the effective policy, which conditional effects are inact
 - `random`: `budget` random setups (a random walk over legal one-step mutations), each scored against the whole field.
 - `hill-climb`: starts from `--start` (or, without it, from the best of a random phase of `budget` setups), proposes one-step mutations and keeps a mutation when its score is not worse. `budget` counts every evaluation including the start.
 - `both`: the random phase, then hill-climb from the random winner. `Evaluations` is the sum of both phases.
-- The field decides the category. Every field entry and the start setup must be the same category (all melee or all bow), and the search only generates that category.
+- A field may mix melee and bow setups, and the start setup may face either category. Random candidates use the category of the first field entry (melee or bow); hill-climb keeps the start's category.
 - The best setup is written to `--out` with its full effective policy, so `matchup --a <best.yml> ...` reproduces the search's numbers.
 
 Verified runs:
@@ -87,10 +96,10 @@ search --field paper/sim-examples/field-bow.yml --strategy hill-climb --budget 3
   vs bow-blast:  ... scoreA=1.000000
 
 search --field paper/sim-examples/field-melee.yml --strategy both --budget 3 --trials 20 --seed 1 --out best-melee.yml
-  Worst-case score: 0.000000     Evaluations: 6     Steps: 2
+  Worst-case score: 0.050000     Evaluations: 6     Steps: 2
 ```
 
-(Budgets and trial counts here are tiny on purpose; real searches need far larger values, and a score of 0.0 at budget 3 only means no candidate was good enough yet.)
+(Budgets and trial counts here are tiny on purpose; real searches need far larger values, and a score of 0.05 at budget 3 only means no candidate was good enough yet.)
 
 Errors print `error: ...` and exit with status 2. Bad inputs fail before any trial runs.
 
@@ -119,12 +128,14 @@ The command writes `report.md` and full TSV tables. Set `--examples` to override
 .\gradlew.bat :paper:simulate --no-daemon --console=plain -q '--args=compare --spec paper/sim-examples/compare/ender-shift.yml --threads 8'
 ```
 
-`compare --spec <compare.yml>` pits any named candidate builds against any named opponent builds (or `matrix: all` for every build against every build) using the normal duel engine. Optional flags: `--id <id>` (default: timestamp + spec-name slug), `--root <dir>` (default `reports/comparisons`), `--threads <n>` (speed only), `--ce-slot-cap <n>` (overrides the spec's cap; default configured base limit 9), and `--force`. Melee vs bow pairs are still rejected before any trial runs, and every setup goes through `SetupSpace` validation (slot cap, item type, `MaxPower`, enabled flag, gear-set completeness).
+`compare --spec <compare.yml>` pits any named candidate builds against any named opponent builds (or `matrix: all` for every build against every build) using the normal duel engine. Optional flags: `--id <id>` (default: timestamp + spec-name slug), `--root <dir>` (default `reports/comparisons`), `--threads <n>` (speed only), `--ce-slot-cap <n>` (overrides the spec's cap; default configured base limit 9), and `--force`. Mixed melee-vs-bow pairs are supported, and every setup goes through `SetupSpace` validation (slot cap, item type, `MaxPower`, enabled flag, gear-set completeness).
 
 - Study defaults: 720 s (`14400` ticks), crouching, durability on, max combo 4, default bow policy, `ce-slot-cap: 9`, seed `20261217`, and per-pair seeds `SetupSearch.matchupSeed(seed, candidate, opponent)`. These match the 720 s probes, so a spec using the same builds and pitch reproduces their cells.
 - Trial conventions (same as `EnchantAnalysisProbe`): `trials` ordinary cells (default 64), `baseline-trials` for cells where either side is the `baseline` build (default `4 x trials`, 256), and `mirror-trials` for baseline vs baseline (default `16 x trials`, 1024). Without a `baseline` build every cell uses `trials`.
-- Output lands in `reports/comparisons/<id>/`: `cells.tsv` (candidate, opponent, trials, wins, losses, draws, pWin, pDraw, score), `summary.tsv` (candidate, opponents, mean_score, worst_score, delta_vs_baseline), and a short `README.md` with policy, defaults, build list, summary and provenance. Numbers are deterministic for a seed; `--threads` never changes them.
-- Each run appends an entry to `reports/comparisons/LOG.tsv` and `reports/comparisons/LOG.md`. If an identical spec (by content hash), seed, slot cap and tuning fingerprint is already logged and its output directory exists, `compare` reports it and reuses it without rerunning; pass `--force` to rerun and append a new entry. An existing `--id` used by a different comparison is an error unless `--force` is given.
+- Output lands in `reports/comparisons/<id>/`: `cells.tsv`, `summary.tsv`, and a short `README.md` with policy, defaults, build list, summary and provenance. Numbers are deterministic for a seed; `--threads` never changes them.
+- `cells.tsv` keeps its original columns (candidate, opponent, trials, wins, losses, draws, pWin, pDraw, score), then adds `timeouts`, `double_kos`, and `_mean`, `_min`, `_max` for each `candidate_` and `opponent_` metric: `min_opponent_hp`, `damage_dealt`, `timeout_hp`, `kill_ticks`. These use the same definitions as `matchup`; missing outcome samples are empty fields. To find close fights, sort by `candidate_min_opponent_hp_mean` for consistency or `candidate_min_opponent_hp_min` for the closest single attempt.
+- `summary.tsv` keeps candidate, opponents, mean_score, worst_score and delta_vs_baseline, then adds the mean of each candidate's cell means for minimum opponent HP and damage (all opponents weighted equally), plus the lowest opponent HP fraction reached in any trial.
+- Each run appends an entry to `reports/comparisons/LOG.tsv` and `reports/comparisons/LOG.md`. If an identical spec (by content hash), seed, slot cap and tuning fingerprint is already logged and its output has the current cell columns, `compare` reuses it. Legacy results without closeness columns are not reused. Pass `--force` to rerun and append a new entry or to reuse an existing `--id`.
 
 ### `compare-log`
 
@@ -133,6 +144,8 @@ The command writes `report.md` and full TSV tables. Set `--examples` to override
 ```
 
 `compare-log [--root <dir>]` lists the log entries and their headline results. Each entry stores date, spec path/hash, summary, policy, trial counts, seed, slot cap, git commit + dirty flag, output path, and a tuning fingerprint (SHA-256 of `Enchantments.yml` + `sets.yml`). Entries whose fingerprint differs from the current config are flagged `[STALE]`; backfilled historical studies show `[n/a]` (their tuning was not fingerprinted). `config.yml` and `strength.yml` are not part of the fingerprint.
+
+New headlines also show the candidate with the lowest mean of the per-duel opponent HP lows, its best HP low and mean damage, and the timeout, double-KO and kill totals across reported cells. Historical log entries and TSV columns are unchanged.
 
 The log at [`../reports/comparisons/LOG.md`](../reports/comparisons/LOG.md) is the place to check what has already been compared before starting a new run; it starts with backfilled entries for `reports/enchant-analysis-netherite-720s` (and `-rerun`, `-endershift`), `reports/enchant-pairs-netherite-720s`, `reports/optimized-gearsets-720s`, `reports/optimized-loadouts-720s` (plus the 240 s and 60 s variants), and `reports/balance`. The original single-enchant report predates the current tuning and is noted as stale in its entry.
 
@@ -228,7 +241,7 @@ candidates: [ender-shift]              # or matrix: all (every build vs every bu
 opponents: [plain, cactus, poisoned]
 ```
 
-A build is either a full setup (`weapon` + optional `armor`, same schema as the setup file), or `template: <name>` plus an optional `add:` mapping. `add` merges enchants into the named item: `weapon`, or an existing armor piece from the template; levels and legality are validated with the normal `SetupSpace` rules. `matrix: all` sets both lists to every build in definition order and cannot be combined with explicit `candidates`/`opponents`. A spec may mix swords and axes in the same melee comparison, but a candidate/opponent pair that mixes melee and bow is rejected with a `melee-vs-bow` error. Examples live in `paper/sim-examples/compare/` (`ender-shift.yml`, `bleed-devour.yml`).
+A build is either a full setup (`weapon` + optional `armor`, same schema as the setup file), or `template: <name>` plus an optional `add:` mapping. `add` merges enchants into the named item: `weapon`, or an existing armor piece from the template; levels and legality are validated with the normal `SetupSpace` rules. `matrix: all` sets both lists to every build in definition order and cannot be combined with explicit `candidates`/`opponents`. A spec may mix swords, axes and bows in the same comparison; mixed melee-vs-bow pairs are played on each side's own weapon cadence. Examples live in `paper/sim-examples/compare/` (`ender-shift.yml`, `bleed-devour.yml`).
 
 ### Policy keys (setup or field `policy:`)
 
@@ -295,7 +308,7 @@ SearchResult result = SetupSearch.run(new SetupSpace(tuning), config,
 // result.best(), result.score(), result.opponents(), result.evaluations(), result.history()
 ```
 
-`Matchup.run` validates both setups, rejects melee-vs-bow, and is deterministic for a given seed. `SetupSearch.matchups` is the production evaluator; pass any `SetupSearch.Evaluator` to test the search itself.
+`Matchup.run` validates both setups, supports both same-weapon and mixed melee-vs-bow duels, and is deterministic for a given seed. `SetupSearch.matchups` is the production evaluator; pass any `SetupSearch.Evaluator` to test the search itself.
 
 ### Parallel runs
 
@@ -320,27 +333,27 @@ Trials in a matchup are independent, so they run on several threads without chan
 
 **Fixed policy: strict straight-on 1v1.**
 - Two fighters, static, no movement, knockback, line of sight or third parties. Each trial seeds which fighter acts first (fixed for that trial); expiry of timed effects at tick `t` is processed before either fighter acts.
-- **Attack windows and combos.** Fights are not strict one-for-one trades. A melee duel has an attack window every 10 ticks (0.5 s), starting on tick 0; a bow duel has one every `bow-interval-ticks`. At each window exactly **one** side attacks, chosen by a fresh 50/50 draw, and the other side does not hit that window. The same side may win up to `max-combo` windows in a row (default and maximum 4, so fights contain streaks of 1-4 consecutive hits); after that many the next window goes to the other side, and the streak resets when the side changes. `max-combo: 1` strictly alternates. The streak state belongs to one duel, never to the next trial. Everything else still runs every tick for both fighters: timed-effect expiry, Poison/Wither/Fire/Bleed pulses, cooldowns and arrows already in flight. Melee uses the legacy 1.8-style fixed weapon damage with no attack-cooldown scaling; the two cadences never mix. For bows the chosen side starts its draw at the window and the arrow is released one `bow-interval-ticks` later, so there is one arrow per window.
-- **Escapes pause the fight and heal the escaper.** A Rocket Escape or Feign Death proc starts a 2.5 s window (`EscapeWindow.PAUSE_TICKS = 50`). While it lasts, **no new attack windows run for either side** (the paused window consumes no side draw and does not count toward a combo), and the escaper heals 4 HP/s (`HEAL_PER_TICK = 0.2`, 10 HP in total, capped at max health; dead fighters are never healed). Poison/Wither/Fire/Bleed pulses, cooldowns, timed-effect expiry and arrows already drawn or in flight keep ticking. A second proc inside a window keeps the original heal start and extends the end to the later of the two. With no proc nothing changes. The values are fixed constants, not policy keys.
-  - **Rocket Escape** (boots, levels 1-3, no chance roll) follows the plugin's `ArmorEnchantments`: on a direct melee hit, when the wearer's health before the hit is at or below `Trigger-PP` (30% of max) and the per-wearer cooldown (30 / 25 / 20 s at I / II / III, from acceptance) is over, it triggers; a dead wearer never does. The sim models the pause and heal, not the launch or fall immunity; in the live plugin an accepted launch also heals 10 HP at 0.2 HP/tick over 50 ticks (capped at current max health, with no combat pause), while Feign Death has no live heal. Arrows never trigger it because the plugin's armor loop skips non-living damagers, so it is inert in bow duels.
-  - **Feign Death** keeps its trigger, cooldown and 6 s hidden state (the hidden state ends early on hits exactly as before); the pause and heal are added on a successful proc, for melee and arrows (sim only; the live plugin does not heal Feign Death). The 6 s hidden state outlasts the 2.5 s pause and still does not change targeting, so attacks resume after 50 ticks even while the fighter is hidden.
+- **Attack windows and combos.** Fights are not strict one-for-one trades. A melee-vs-melee duel has an attack window every 10 ticks (0.5 s), starting on tick 0; a bow-vs-bow duel has one every `bow-interval-ticks`. At each shared window exactly **one** side attacks, chosen by a fresh 50/50 draw, and the other side does not hit that window. The same side may win up to `max-combo` windows in a row (default and maximum 4, so fights contain streaks of 1-4 consecutive hits); after that many the next window goes to the other side, and the streak resets when the side changes. `max-combo: 1` strictly alternates. The streak state belongs to one duel, never to the next trial. Everything else still runs every tick for both fighters: timed-effect expiry, Poison/Wither/Fire/Bleed pulses, cooldowns and arrows already in flight. Melee uses the legacy 1.8-style fixed weapon damage with no attack-cooldown scaling. For bows the chosen side starts its draw at the window and the arrow is released one `bow-interval-ticks` later, so there is one arrow per window.
+- **Mixed melee-vs-bow.** Each fighter attacks on its own weapon cadence: melee every 10 ticks, bow every `bow-interval-ticks` (for example 25 for a full draw or 12 for a short release). A bow side starts a draw at each of its due windows and releases/flies independently of the melee side's hits; neither side is throttled to the other's cadence. When both are due on the same tick the lead side (from the same seeded opening coin) resolves first, then the follow side, with a death check between them. There are no shared-window `AttackWindows` draws and `max-combo` is unused in mixed duels; RNG still comes from one seeded trial stream, consumed in that deterministic per-tick order. Mixed duels resolve melee and arrow lanes against the opposing weapon category, so e.g. Greatsword applies to a bow-holding defender while Longbow still requires a bow-holding victim.
+- **Escapes pause the fight and heal the escaper.** A Rocket Escape or Feign Death proc starts a 2.5 s window (`EscapeWindow.PAUSE_TICKS = 50`). In same-weapon duels **no new shared attack windows run for either side** (the paused window consumes no side draw and does not count toward a combo); in a mixed duel only the paused fighter's own due windows are skipped, while the opponent keeps attacking. The escaper heals 4 HP/s (`HEAL_PER_TICK = 0.2`, 10 HP in total, capped at max health; dead fighters are never healed). Poison/Wither/Fire/Bleed pulses, cooldowns, timed-effect expiry and arrows already drawn or in flight keep ticking. A second proc inside a window keeps the original heal start and extends the end to the later of the two. With no proc nothing changes. The values are fixed constants, not policy keys.
+  - **Rocket Escape** (boots, levels 1-3, no chance roll) follows the plugin's `ArmorEnchantments`: on a direct melee hit, when the wearer's health before the hit is at or below `Trigger-PP` (30% of max) and the per-wearer cooldown (30 / 25 / 20 s at I / II / III, from acceptance) is over, it triggers; a dead wearer never does. The sim models the pause and heal, not the launch or fall immunity; in the live plugin an accepted launch also heals 10 HP at 0.2 HP/tick over 50 ticks (capped at current max health, with no combat pause), while Feign Death has no live heal. Arrows never trigger it because the plugin's armor loop skips non-living damagers, so it never fires from the bow's arrows in a mixed duel.
+  - **Feign Death** keeps its trigger, cooldown and 6 s hidden state (the hidden state ends early on hits exactly as before); the pause and heal are added on a successful proc, for melee and arrows (sim only; the live plugin does not heal Feign Death). Save cooldowns and hidden state live on each fighter, so in mixed duels a Feign triggered by an arrow is visible to and cleared by that fighter's outgoing melee hits (and vice versa). The 6 s hidden state outlasts the 2.5 s pause and still does not change targeting, so attacks resume after 50 ticks even while the fighter is hidden.
 - One shared stance for both fighters: `CROUCHING` (default) or `STANDING`. `Crouch` is gated on `CROUCHING` and is reported inactive when standing. `Rogue` is always inactive (nobody can be behind a facing target). `Assassin` always counts as close (2 blocks); Anti Gank, Aegis and similar multi-attacker effects have only one attacker to count.
 - Time limit: 1200 ticks by default.
 
-**Melee lanes** follow the plugin's `HIGHEST` order: server base, Tenacity, Strength trim, Bulwark; then Block/Inversion gates, incoming reduction, Deathbringer, Rage, Sword (Fast Turn, Assassin/Enrage/Greatsword, Execute, Thundering Blow), Feign Death, armor lanes, Last Stand, axe lanes, GearSets, finalizer rounding, then the monitor stage (Double Strike, Bleed, Undying). DoTs (Poison, Wither, Fire, Bleed) tick without the CE lanes.
+**Melee lanes** follow the plugin's `HIGHEST` order: server base, Tenacity, Strength trim, Bulwark; then Block/Inversion gates, incoming reduction, Deathbringer, Rage, Sword (Fast Turn, Assassin/Enrage/Greatsword, Execute, Thundering Blow), Feign Death, armor lanes, Last Stand, axe lanes, GearSets, finalizer rounding, then the monitor stage (Double Strike, Bleed, Undying). DoTs (Poison, Wither, Fire, Bleed) tick without the CE lanes. Greatsword's bonus applies when the sword attacker faces a bow-holding defender, which is now reachable in mixed duels.
 
-**Bow** (bow-vs-bow only). Draw force uses the vanilla pull curve over `bow-full-draw-ticks`; an arrow is released one `bow-interval-ticks` after its window, flies at 3 blocks/tick scaled by velocity and lands after `ceil(range / speed)` ticks. Maximum reach is `40 * velocity^2` blocks, so a short draw can fall short at long range. Base damage is the vanilla arrow value with Power; arrows get no crit and no Strength. **Quickdraw** matches the plugin's `onQuickdraw`/`onBowShoot`: a partial draw at or above the level's threshold is scaled to full velocity (so it flies and reaches like a full draw and deals full-draw base damage) and counts as fully drawn for **Sniper**, for the main arrow and every Multi Arrow extra. It does **not** count for **Overdraw**, which still needs the original draw to be a real full draw (force >= 0.999) held past the full-draw second. Sniper itself needs an effective force of at least its 0.9 minimum draw force (a Quickdraw shot counts as 1.0) and a headshot. Overdraw, Multi Arrow (geometric spread), Sniper (headshot by `bow-aim`), Piercing, Longbow, Venom/Virus/Poison Shot, Unfocus, Arrow Lifesteal, Infernal/Explosive/Hellfire (folded into the hit), Boom, Flame and the defenses (Heavy, Marksman, Arrow Deflect, Creeper Armor, Protection vs Projectile Protection, shared saves) are modeled. `BowResolver.ORDER` documents the arrow lane order.
+**Bow** (bow attackers in bow-vs-bow and mixed duels). Draw force uses the vanilla pull curve over `bow-full-draw-ticks`; an arrow is released one `bow-interval-ticks` after its window, flies at 3 blocks/tick scaled by velocity and lands after `ceil(range / speed)` ticks. Maximum reach is `40 * velocity^2` blocks, so a short draw can fall short at long range. Base damage is the vanilla arrow value with Power; arrows get no crit and no Strength. **Quickdraw** matches the plugin's `onQuickdraw`/`onBowShoot`: a partial draw at or above the level's threshold is scaled to full velocity (so it flies and reaches like a full draw and deals full-draw base damage) and counts as fully drawn for **Sniper**, for the main arrow and every Multi Arrow extra. It also counts as fully drawn for **Overdraw**: a Quickdraw draw at or above the threshold starts Overdraw's ramp at the pull curve's time to reach that threshold, `t = sqrt(1 + 3*force) - 1`, multiplied by `Overdraw`'s `Full-Draw-Seconds` (Quickdraw III at 0.5 is about 0.5811 s; Quickdraw I at 0.7 is about 0.7607 s). This applies to partial releases and to shots held to full draw, so holding past force 1.0 keeps the earlier start. A shot below the threshold, or a bow without active Quickdraw, still needs the original draw to be a real full draw (force >= 0.999) held past the full-draw second. Overdraw's ramp is `(heldSeconds - thresholdSeconds) / Ramp-Seconds` clamped to 0..1, with no bonus at or before `thresholdSeconds`. Sniper itself needs an effective force of at least its 0.9 minimum draw force (a Quickdraw shot counts as 1.0) and a headshot. Overdraw, Multi Arrow (geometric spread), Sniper (headshot by `bow-aim`), Piercing, Longbow (victim must hold a bow or crossbow), Venom/Virus/Poison Shot, Unfocus, Arrow Lifesteal, Infernal/Explosive/Hellfire (folded into the hit), Boom, Flame and the defenses (Heavy, Marksman, Arrow Deflect, Creeper Armor, Protection vs Projectile Protection, shared saves) are modeled. `BowResolver.ORDER` documents the arrow lane order.
 
-**Roster.** `SetupSpace.roster()` is the setup allowlist; anything else is rejected as `unmodeled enchantment`. `EnchantAudit` and the generated `roster-audit.tsv` account for every bundled custom enchant, not just admitted ones. `CoverageGapsTest` checks the audit against the actual `Enchantments.yml` keys. Rejected entries have explicit reasons (e.g. block or food mechanics, kill rewards after the duel ends, or a third party). Seven accepted entries are naturally inert in a strict straight-on 1v1:
+**Roster.** `SetupSpace.roster()` is the setup allowlist; anything else is rejected as `unmodeled enchantment`. `EnchantAudit` and the generated `roster-audit.tsv` account for every bundled custom enchant, not just admitted ones. `CoverageGapsTest` checks the audit against the actual `Enchantments.yml` keys. Rejected entries have explicit reasons (e.g. block or food mechanics, kill rewards after the duel ends, or a third party). Six accepted entries have no modeled effect in a straight-on 1v1 (Pacify and Arrow Break stay accepted but unmodeled because current locked loadouts do not carry them); Clarity and Gears are also accepted for explicit loadouts only, with no effect on fixed targeting or cadence:
 
-| Entry | Why it can never fire in a legal duel |
+| Entry | Why it has no modeled effect in a legal duel |
 | --- | --- |
 | Aegis | halves hits only from attackers ranked beyond `8 - level` distinct recent attackers; a duel has one |
 | Anti Gank | bonus needs more than `6 - level` distinct recent attackers on the wielder; a duel has one |
 | Lightning | strikes entities near the arrow except its direct victim and the shooter, so it never hurts the target it hit (see open question 7 for near-miss landings) |
-| Pacify | freezes the victim's Rage gain; Rage is sword-only and bow duels have no swords |
-| Arrow Break | an axe held against an incoming arrow cancels it; melee-vs-bow matchups are rejected |
-| Greatsword | its victim must hold a bow or crossbow in a sword attack |
+| Pacify | accepted but unmodeled: current locked bow loadouts do not carry it, and no bow lane freezes a melee defender's Rage gain |
+| Arrow Break | accepted but unmodeled: current locked axe loadouts do not carry it, and a held axe does not cancel incoming arrows in the sim |
 | Rogue | needs a hit from behind; the fighters never turn or move |
 
 The enchants that used to be silent gaps are now modeled:
@@ -357,7 +370,7 @@ The enchants that used to be silent gaps are now modeled:
 - **Curse** ticks for both fighters every tick in melee and bow duels (refreshing on the plugin's 20-tick cadence, not only on hit or arrow-impact ticks) so a low-health bow holder still receives the Strength/Slowness/Resistance fill-in. **Arrow Lifesteal** heals 20% of the arrow's health loss (capped at the tuned HP cap) and, as in the plugin, still pays out on a lethal arrow using the target's remaining health before the hit.
 - **Movement-triggered armor effects** are modeled as periodic pulses while both fighters are treated as moving, using the plugin's configured cadence, chance, shared piece cooldown and range rules: **Nursery** heals its configured HP every `Interval-Ticks` below max health (first successful piece only); **Protection** grants the wearer Regeneration I (3 s, 1 HP per 50 ticks) once per second (no allies exist); **Hell Forged** rolls each worn Hell Forged piece once per second and repairs the first successful piece by its level (weapons do not wear); **Blizzard**, **Acid Rain**, **Sand Storm**, **Radiant** and **Intimidate** pulse on their 3-second aura cooldown against an enemy within their configured radius, applying their Slowness, Poison, Blindness, Fire and Weakness effects respectively. Blizzard and Sand Storm only apply statuses that do not change the fixed cadence or targeting in this model; the other four affect damage, healing or armor wear.
 
-Rocket Escape (boots) is modeled for melee only; see the escape rules above, and it does nothing in bow duels.
+Rocket Escape (boots) is modeled for direct melee hits only; see the escape rules above, and it never triggers from arrows.
 
 ### Armor durability and fire
 
@@ -368,7 +381,7 @@ Rocket Escape (boots) is modeled for melee only; see the escape rules above, and
 - Fire Aspect sets a burn for 80 ticks per level (320 at IV); any Flame level, including III, ignites for 100 ticks. Molten, Infernal, and Hellfire also ignite. Explosive does **not** ignite. Direct melee and arrow damage, including folded Infernal/Explosive/Hellfire blasts, is not treated as fire-tagged damage. Regular Resistance reduces fire ticks (20% per level, after Protection); fire ticks bypass armor points and toughness.
 - **Obsidianshield I** on any worn piece grants Fire Resistance, which blocks fire ticks completely without clearing the burn timer. Copies do not stack, but one surviving copy is enough. An existing burn starts hurting again if the last shield piece breaks before the burn expires. Fire does not directly damage armor; its HP damage can change how long a fighter survives to take armor-damaging hits.
 
-**Excluded mechanics:** allies and extra targets, summoned mobs, positional chase and terrain, block/gathering/mining/loot/XP rewards, food, weapon durability, utility/economy/tool enchants, and **mixed melee-vs-bow matchups**. A mixed `matchup`, `Matchup.run` or `search` field is rejected. Slowness, Mining Fatigue, Blindness and Feign's visibility do not change the fixed cadence or targeting.
+**Excluded mechanics:** allies and extra targets, summoned mobs, positional chase and terrain, block/gathering/mining/loot/XP rewards, food, weapon durability, and utility/economy/tool enchants. Mixed melee-vs-bow matchups, fields, `Matchup.run`, `compare` pairs and CLI commands are supported; same-weapon duels keep their shared attack windows. Slowness, Mining Fatigue, Blindness and Feign's visibility do not change the fixed cadence or targeting.
 
 ### Strength model
 
@@ -379,12 +392,13 @@ Strength follows the live pipeline. The server stage multiplies the weapon damag
 - Sharpness is added as flat `0.5 * L + 0.5` after Strength and crit and before the trim (the exact vanilla/Paper ordering of crit and Strength was not inspected; this is also called out in `damage-calculations.md` section 8).
 - Damage-over-time uses one pulse timer per effect with no vanilla hurt-timer or invulnerability frames.
 - Multi Arrow spread is modeled on one lateral axis with a 0.6-block hitbox; arrow speed (3 blocks/tick) and the reach formula are modeling choices, not measured plugin values.
+- Mixed-duel worn-effect range: there is no single separation in the abstract mixed arena because melee resolves at 2 blocks while the bow resolves at `bow-range`. Range-gated worn effects on each wearer (auras, Destruction, Plague Carrier) use the wearer's own weapon range (2 blocks for melee, `bow-range` for bow), preserving each fighter's same-weapon behavior rather than inventing one shared distance.
 - Gear-set potion effects other than combat statuses (SPEED) and the PvE effects (`mob-damage-dealt`, `mob-xp-multiplier`, `mob-drops-multiplier`) are not applied; `ParityTest` pins this list so a new unclassified set effect fails the build.
 
 ## 7. Open questions
 
 1. **Bow cadence and draw score.** The default cycle is 25 ticks (20 draw + 5 hold) and the draw/hold model is the sim's own; the plugin only has a real draw. Confirm the intended cadence before comparing bow results with live play.
-2. **Worked example, step 1.** `damage-calculations.md` offers several raw values for the example (20.0, 19.0, 15.0, 16.0) and then assumes 16.0. The sim reproduces everything from 16.0 onward exactly (`ParityTest`: 7.664, 11.496, 14.37, 13.2204, rounded 13.22) and checks Strength separately.
+2. **Worked example, step 1.** `damage-calculations.md` offers several raw values for the example (20.0, 19.0, 15.0, 16.0) and then assumes 16.0. The sim reproduces everything from 16.0 onward exactly (`ParityTest`: 7.664, 11.496, 14.37 after the sword lane, 14.37 after the gear-set lane, rounded 14.37) and checks Strength separately.
 3. **Unmodeled gear-set effects.** Grinder's mob/XP/drops effects and the SPEED potion on Phantom and Ranger have no combat effect here; knockback is parsed but nothing moves.
 4. **Escape pause and heal.** The 2.5 s pause and 4 HP/s heal are the sim's modeling defaults. The live plugin now gives Rocket Escape the same 50-tick, 0.2 HP/tick heal (10 HP, capped at current max health) after an accepted launch, without pausing combat; Feign Death has no live heal. The Rocket Escape launch itself, its fall immunity and the escaper's movement are not modeled, and only direct melee hits trigger it. Tune `EscapeWindow.PAUSE_TICKS` / `HEAL_PER_TICK` if live data disagrees.
 5. **Combo model.** The 50/50 side draw and the cap of 4 are a modeling choice for "fights are not strictly one-for-one", not a measured PvP distribution. Real streak lengths and who wins each exchange depend on movement and reach the sim does not have.
@@ -403,9 +417,10 @@ Adding an enchant or a lane:
 Guard tests that must stay green (update them deliberately when the order really changes):
 
 - `CombatOrderGuardTest`: source guard on the call order in `MeleeResolver.highest()` / `resolve()`, the `Lane` enum, the bow lane relationships, and the plugin's listener registration order in `CustomEnchantments.java`.
-- `ParityTest`: the documented 13.22 worked example, Strength parity with `StrengthDamage` and `strength.yml`, and the gear-set effect classification against `sets.yml`.
-- `SimRegressionTest`: 10-tick melee windows (one attacker each), stance behaviour, seeded 1,000-trial mirrors (about 0.5), cross-category rejection and determinism.
+- `ParityTest`: the documented 14.37 worked example, Strength parity with `StrengthDamage` and `strength.yml`, and the gear-set effect classification against `sets.yml`.
+- `SimRegressionTest`: 10-tick melee windows (one attacker each), stance behaviour, seeded 1,000-trial mirrors (about 0.5), mixed melee-vs-bow determinism/swap symmetry and determinism.
 - `ComboWindowsTest`: one attack per window, per-tick hooks for both fighters, streaks never above `max-combo` and longer ones occurring, `max-combo: 1` alternation, fresh combo state per trial, swap symmetry and determinism for every cap, single-sided bow windows.
+- `MixedMatchupTest`: sword-vs-bow and axe-vs-bow in both orders, independent melee 10-tick and bow-interval cadences, deterministic simultaneous windows, real arrow release/impact cadence onto the melee defender, melee lanes hitting the bow defender, and escape pauses isolated to the paused fighter.
 - `CoverageGapsTest`: every roster entry is modeled or in the pinned naturally-inert list (with the reason checked by a duel), and behavior tests for Poisoned, Voodoo/Weakness, Blessed, Overload, Blood Lust and the movement-pulse armor enchants (Nursery, Protection, Hell Forged, Blizzard, Acid Rain, Sand Storm, Radiant, Intimidate).
 - `EscapeWindowTest`: Rocket Escape roster/validation, threshold and per-level cooldown, the 50-tick pause for both sides while DoTs and arrows keep ticking, healing (cap, escaper only, dead ignored), Feign Death pause/heal for melee and arrows, and a real duel with both enchants.
 - `ParallelDeterminismTest`: identical `WinRate` for melee and bow across thread counts and the 16,384-trial chunk boundary, a pinned seed result, identical search results across thread counts, `Parallel` loop edge cases, and the `--threads` flag.
@@ -413,7 +428,7 @@ Guard tests that must stay green (update them deliberately when the order really
 - `FireResistanceTest`: Resistance reduces fire ticks, Obsidianshield makes them zero, direct blast damage is preserved, and a live burn resumes after the last shield piece breaks.
 - `BalanceAnalysisTest`: seeded output, report sections, full report row coverage of every enchant and split impact table, controlled set/weapon comparison tables, defensive threat-field tables, restart coverage and thread-count invariance for the analysis.
 - `MaxComboPolicyTest`: the `max-combo` key in YAML, writer, merge, summary and both CLI commands.
-- `CompareCliTest`: compare spec parsing (compact `template` + `add`, full setups, `matrix: all`), validation errors (slot cap, item type, `MaxPower`, melee-vs-bow), deterministic output and thread-count invariance, log append/reuse/`--force`, backfill `n/a` entries and stale fingerprint detection.
+- `CompareCliTest`: compare spec parsing (compact `template` + `add`, full setups, `matrix: all`, mixed melee/bow specs), validation errors (slot cap, item type, `MaxPower`), deterministic output and thread-count invariance, log append/reuse/`--force`, backfill `n/a` entries and stale fingerprint detection.
 - `CombatSimDocSnippetsTest`: the snippets in this document.
 
 Validation (full suite and build):

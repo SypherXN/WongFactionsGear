@@ -97,22 +97,22 @@ public final class BowResolver implements HitResolver {
     /** Resolve ticks are draw starts; release and impacts are owned by tick(). */
     @Override
     public void resolve(final Hit hit) {
-        if (!bowDuel(hit) || !hit.attacker().alive() || !hit.defender().alive()) return;
+        if (!bowAttacker(hit) || !hit.attacker().alive() || !hit.defender().alive()) return;
         final State state = state(hit.attacker());
         if (state.drawStartTick == Long.MIN_VALUE) state.drawStartTick = hit.tick();
     }
 
     @Override
     public void tick(final Hit hit) {
-        if (!bowDuel(hit)) return;
+        if (!bowAttacker(hit)) return;
         effects.tick(hit);
         if (!hit.attacker().alive() || !hit.defender().alive()) return;
         releaseIfDue(hit, hit.attacker(), hit.defender());
         processFlights(hit, hit.attacker(), hit.defender());
     }
 
-    private static boolean bowDuel(final Hit hit) {
-        return hit.attacker().setup().bow() && hit.defender().setup().bow();
+    private static boolean bowAttacker(final Hit hit) {
+        return hit.attacker().setup().bow();
     }
 
     private void releaseIfDue(final Hit hit, final FighterState shooter, final FighterState victim) {

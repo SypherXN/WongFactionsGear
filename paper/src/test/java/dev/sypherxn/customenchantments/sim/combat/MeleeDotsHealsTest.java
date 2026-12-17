@@ -102,7 +102,7 @@ class MeleeDotsHealsTest {
         probe.monitorBase = 1.0;
         probe.swing(source, victim, 0, 0);
         probe.advance(source, victim, 1, 20);
-        final double roundedBase = 0.53; // 0.5 * Phantom 1.15 * Yeti 0.925, rounded by the set lane finalizer.
+        final double roundedBase = 0.58; // 0.5 * Phantom 1.25 * Yeti 0.925, rounded by the set lane finalizer.
         assertEquals(CombatMath.mitigateMelee(hit(source, victim, 20), roundedBase).healthLoss(),
                 probe.pulses.getFirst().damage.healthLoss(), EPS);
         assertEquals(1, probe.draws);

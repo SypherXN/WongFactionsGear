@@ -86,7 +86,6 @@ public final class SetupSpace {
     }
 
     public void validateMatchup(final Setup a, final Setup b) {
-        if (a.bow() != b.bow()) throw new IllegalArgumentException("matchup.weapon: melee-vs-bow is not supported (a sword or axe cannot face a bow)");
         validate(a);
         validate(b);
     }

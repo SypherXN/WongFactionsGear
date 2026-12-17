@@ -59,7 +59,7 @@ public enum CEnchantments {
     ICE_ASPECT("Ice Aspect", "Sword", 2, 3),
     VAMPIRE("Vampire", "Sword", 5, 5),
     EXECUTE("Execute", "Sword"),
-    FASTTURN("Fast Turn", "Sword", 5, 5),
+    FASTTURN("Fast Turn", "Sword", 10, 10),
     HEADLESS("Headless", "Sword", 10, 10),
     PARALYZE("Paralyze", "Sword", 15, 5),
     BLIND("Blind", "Sword", 5, 1),

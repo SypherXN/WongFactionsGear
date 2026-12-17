@@ -63,16 +63,24 @@ public final class BowBallistics {
                 t.number("Max-Damage-Bonus-PP"), t.number("Max-Speed-Bonus-PP"));
     }
 
-    /** Overdraw never activates from a partial release, even when Quickdraw raised its velocity. */
+    /** Quickdraw counts as fully drawn for Overdraw from its threshold time. */
     public static OverdrawMultipliers overdrawMultipliers(final SimTuning tuning, final Setup.Weapon weapon,
                                                           final double drawForce, final double heldSeconds) {
         final int level = weapon.enchants().getOrDefault("Overdraw", 0);
-        if (level < 1 || !tuning.enchant("Overdraw").enabled() || !(drawForce >= 0.999)
-                || !Double.isFinite(heldSeconds)) return OverdrawMultipliers.ONE;
+        if (level < 1 || !tuning.enchant("Overdraw").enabled() || !Double.isFinite(heldSeconds)) {
+            return OverdrawMultipliers.ONE;
+        }
         final var settings = overdraw(tuning);
-        if (heldSeconds <= settings.fullDrawSeconds()) return OverdrawMultipliers.ONE;
-        return new OverdrawMultipliers(settings.damageMultiplier(level, heldSeconds),
-                settings.speedMultiplier(level, heldSeconds));
+        final int quickdrawLevel = tuning.enchant("Quickdraw").enabled()
+                ? weapon.enchants().getOrDefault("Quickdraw", 0) : 0;
+        final var quickdraw = quickdraw(tuning);
+        final boolean qualifies = drawForce >= 0.999
+                || (quickdrawLevel > 0 && quickdraw.reaches(quickdrawLevel, (float) drawForce));
+        if (!qualifies) return OverdrawMultipliers.ONE;
+        final double rampStart = settings.rampStartSeconds(quickdraw, quickdrawLevel, drawForce);
+        if (heldSeconds <= rampStart) return OverdrawMultipliers.ONE;
+        return new OverdrawMultipliers(settings.damageMultiplier(level, heldSeconds, rampStart),
+                settings.speedMultiplier(level, heldSeconds, rampStart));
     }
 
     /** Deterministic flight delay in ticks; at least one tick for any positive distance. */

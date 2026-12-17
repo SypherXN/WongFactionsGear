@@ -167,7 +167,7 @@ class SetConfigTest {
         assertEquals(2.0, grinder.getDouble("mob-drops-multiplier"), 0.0);
         assertEquals("#F07824", yaml.getString("sets.grinder.display.color"));
 
-        assertEquals(30.0, yaml.getDouble("sets.ranger.effects.bow-damage-dealt"), 0.0);
+        assertEquals(40.0, yaml.getDouble("sets.ranger.effects.bow-damage-dealt"), 0.0);
         assertEquals(5.0, yaml.getDouble("sets.ranger.effects.damage-taken"), 0.0);
         assertEquals(List.of("SPEED:4"), yaml.getStringList("sets.ranger.effects.potion-effects"));
         assertEquals("#4E9B40", yaml.getString("sets.ranger.display.color"));

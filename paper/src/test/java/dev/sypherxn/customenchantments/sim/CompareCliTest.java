@@ -130,14 +130,6 @@ class CompareCliTest {
                 candidates: [a]
                 opponents: [a]
                 """, "exceeds configured CE slot cap 1");
-        assertError(temp, "melee-vs-bow.yml", base + """
-                builds:
-                  melee: { template: base }
-                  bow:
-                    weapon: { type: BOW, power: 5 }
-                candidates: [melee]
-                opponents: [bow]
-                """, "melee-vs-bow is not supported");
         assertError(temp, "unknown-build.yml", base + """
                 builds:
                   a: { template: base }
@@ -199,6 +191,28 @@ class CompareCliTest {
     }
 
     @Test
+    void mixedMeleeBowSpecsParseAndRun(@TempDir final Path temp) throws Exception {
+        final Path spec = temp.resolve("mixed.yml");
+        Files.writeString(spec, """
+                name: mixed melee bow
+                trials: 2
+                policy: { time-limit: 60 }
+                builds:
+                  sword: { weapon: { type: NETHERITE_SWORD, sharpness: 7 } }
+                  axe: { weapon: { type: NETHERITE_AXE, sharpness: 7 } }
+                  bow: { weapon: { type: BOW, power: 5 } }
+                candidates: [sword, axe, bow]
+                opponents: [bow, sword]
+                """);
+        final CompareSpec parsed = CompareSpec.read(spec, tuning, null);
+        assertEquals(List.of("sword", "axe", "bow"), parsed.candidates());
+        assertEquals(List.of("bow", "sword"), parsed.opponents());
+        final Result result = run(resourcesDir(), "compare", "--spec", spec.toString(),
+                "--root", temp.resolve("out").toString());
+        assertEquals(0, result.status, result.err);
+    }
+
+    @Test
     void compareWritesReportsIsThreadInvariantAndReusesLoggedRuns(@TempDir final Path temp) throws Exception {
         final Path spec = writeSmallSpec(temp);
         final Path rootOne = temp.resolve("root1");
@@ -218,18 +232,24 @@ class CompareCliTest {
         assertTrue(Files.readString(dirOne.resolve("README.md")).contains("baseline: plain"));
 
         final List<String> cellLines = Files.readAllLines(dirOne.resolve("cells.tsv"));
-        assertEquals("candidate\topponent\ttrials\twins\tlosses\tdraws\tpWin\tpDraw\tscore", cellLines.get(0));
+        assertTrue(cellLines.get(0).startsWith("candidate\topponent\ttrials\twins\tlosses\tdraws\tpWin\tpDraw\tscore"
+                + "\ttimeouts\tdouble_kos\tcandidate_min_opponent_hp_mean\t"));
         assertEquals(3, cellLines.size());
         // plain vs plain is the baseline mirror (16 trials); ender vs plain is a baseline row/col cell (8).
-        final String[] plainRow = cellLines.get(1).split("\t");
+        final String[] plainRow = cellLines.get(1).split("\t", -1);
         assertEquals("plain", plainRow[0]);
         assertEquals("16", plainRow[2]);
+        assertEquals("16", plainRow[9]);
+        assertEquals("0", plainRow[10]);
+        assertEquals("", plainRow[20]); // no candidate kills
+        assertEquals(35, plainRow.length);
         final String[] enderRow = cellLines.get(2).split("\t");
         assertEquals("ender", enderRow[0]);
         assertEquals("8", enderRow[2]);
 
         final List<String> summary = Files.readAllLines(dirOne.resolve("summary.tsv"));
-        assertEquals("candidate\topponents\tmean_score\tworst_score\tdelta_vs_baseline", summary.get(0));
+        assertTrue(summary.get(0).startsWith("candidate\topponents\tmean_score\tworst_score\tdelta_vs_baseline"
+                + "\tmean_min_opponent_hp\t"));
         final String[] plainSummary = summary.get(1).split("\t", -1);
         assertEquals("plain", plainSummary[0]);
         assertEquals("0.000000", plainSummary[4]);
@@ -261,6 +281,16 @@ class CompareCliTest {
                 "--id", "one", "--force");
         assertEquals(0, forced.status, forced.err);
         assertEquals(2, CompareLog.read(rootOne).size());
+
+        // An otherwise matching historical run without metrics is left intact, not reused.
+        final Path legacyCells = dirOne.resolve("cells.tsv");
+        final String legacyHeader = "candidate\topponent\ttrials\twins\tlosses\tdraws\tpWin\tpDraw\tscore\n";
+        Files.writeString(legacyCells, legacyHeader);
+        final Result upgraded = run(resourcesDir(), "compare", "--spec", otherSpec.toString(), "--root", rootOne.toString());
+        assertEquals(0, upgraded.status, upgraded.err);
+        assertFalse(upgraded.out.contains("Reusing"), upgraded.out);
+        assertEquals(legacyHeader, Files.readString(legacyCells));
+        assertEquals(3, CompareLog.read(rootOne).size());
     }
 
     @Test
@@ -281,6 +311,7 @@ class CompareCliTest {
         assertEquals(0, ok.status, ok.err);
         assertTrue(ok.out.contains("[ok] id=fresh"), ok.out);
         assertTrue(ok.out.contains("[n/a] id=old"), ok.out);
+        assertTrue(ok.out.contains("Closeness") && ok.out.contains("24 timeouts, 0 double KOs, 0 kills"), ok.out);
         assertTrue(ok.out.contains("stale: 0"), ok.out);
 
         // Any change to sets.yml (or Enchantments.yml) changes the fingerprint; the run is now stale.

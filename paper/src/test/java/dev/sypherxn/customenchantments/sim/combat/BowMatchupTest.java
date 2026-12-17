@@ -63,14 +63,17 @@ class BowMatchupTest {
     }
 
     @Test
-    void meleeAndBowCannotFaceEachOther() {
+    void meleeAndBowCanFaceEachOtherInBothOrders() {
         final Setup sword = new Setup(new Setup.Weapon(Setup.WeaponType.NETHERITE_SWORD));
-        final var ex = assertThrows(IllegalArgumentException.class,
-                () -> matchup().run(sword, bow(0, Map.of()), 1, 1L));
-        assertTrue(ex.getMessage().contains("melee-vs-bow"), ex.getMessage());
-        assertThrows(IllegalArgumentException.class,
-                () -> new SetupSpace(TUNING).validateMatchup(bow(0, Map.of()),
-                        new Setup(new Setup.Weapon(Setup.WeaponType.NETHERITE_AXE))));
+        final Setup bow = bow(0, Map.of());
+        final WinRate first = matchup().run(sword, bow, 20, 11L);
+        assertEquals(20, first.winsA() + first.winsB() + first.draws());
+        final WinRate swapped = matchup().run(bow, sword, 20, 11L);
+        assertEquals(first.winsA(), swapped.winsB());
+        assertEquals(first.winsB(), swapped.winsA());
+        assertEquals(first.draws(), swapped.draws());
+        new SetupSpace(TUNING).validateMatchup(bow, new Setup(new Setup.Weapon(Setup.WeaponType.NETHERITE_AXE)));
+        new SetupSpace(TUNING).validateMatchup(new Setup(new Setup.Weapon(Setup.WeaponType.NETHERITE_AXE)), bow);
     }
 
     @Test
@@ -105,11 +108,12 @@ class BowMatchupTest {
     }
 
     @Test
-    void theMatchupCommandStillRejectsMixedCategoriesClearly() {
+    void theMatchupCommandRunsMixedCategories() {
         final Result result = run("matchup", "--a", examples().resolve("bow-sniper.yml").toString(),
                 "--b", examples().resolve("sword-phantom.yml").toString(), "--trials", "2", "--seed", "1");
-        assertNotEquals(0, result.status);
-        assertTrue(result.err.contains("melee-vs-bow"), result.err);
+        assertEquals(0, result.status, result.err);
+        assertTrue(result.out.contains("Wins A: "), result.out);
+        assertFalse(result.err.contains("melee-vs-bow"), result.err);
         assertFalse(result.err.contains("not modeled"), result.err);
     }
 

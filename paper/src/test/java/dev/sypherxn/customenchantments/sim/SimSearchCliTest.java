@@ -118,16 +118,46 @@ class SimSearchCliTest {
         assertNotEquals(0, malformed.status);
         assertTrue(malformed.err.contains("malformed YAML"), malformed.err);
 
-        final Path bowStart = temp.resolve("bow-start.yml");
-        final Setup bowSetup = new Setup(new Weapon(WeaponType.BOW));
-        ScenarioIO.writeSetup(bowStart, "bow-start", bowSetup, DuelPolicy.DEFAULT);
+        final Path badStart = temp.resolve("bad-start.yml");
+        Files.writeString(badStart, """
+                weapon:
+                  type: BOW
+                  enchants:
+                    Vein Miner: 1
+                """);
         final Result illegalStart = run("search", "--field", fieldPath.toString(), "--strategy", "hill-climb",
-                "--budget", "1", "--trials", "2", "--seed", "1", "--start", bowStart.toString(),
+                "--budget", "1", "--trials", "2", "--seed", "1", "--start", badStart.toString(),
                 "--out", outPath.toString());
         assertNotEquals(0, illegalStart.status);
         assertTrue(illegalStart.err.contains("start"), illegalStart.err);
-        assertTrue(illegalStart.err.contains("melee-vs-bow"), illegalStart.err);
+        assertTrue(illegalStart.err.contains("Vein Miner"), illegalStart.err);
         assertTrue(!Files.exists(outPath));
+    }
+
+    @Test
+    void mixedFieldAndBowStartRunSearch(@TempDir final Path temp) throws Exception {
+        final Path field = temp.resolve("mixed-field.yml");
+        Files.writeString(field, """
+                name: mixed
+                policy:
+                  time-limit: 80
+                setups:
+                  - name: sword
+                    weapon:
+                      type: NETHERITE_SWORD
+                  - name: bow
+                    weapon:
+                      type: BOW
+                """);
+        final Path start = temp.resolve("bow-start.yml");
+        ScenarioIO.writeSetup(start, "bow-start", new Setup(new Weapon(WeaponType.BOW)), DuelPolicy.DEFAULT);
+        final Path out = temp.resolve("best.yml");
+        final Result result = run("search", "--field", field.toString(), "--strategy", "hill-climb",
+                "--budget", "2", "--trials", "4", "--seed", "1", "--start", start.toString(), "--out", out.toString());
+        assertEquals(0, result.status, result.err);
+        assertTrue(result.out.contains("vs sword:"), result.out);
+        assertTrue(result.out.contains("vs bow:"), result.out);
+        assertTrue(ScenarioIO.readSetup(out, tuning).bow());
     }
 
     private static Result run(final String... args) {

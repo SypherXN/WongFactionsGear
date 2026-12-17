@@ -28,11 +28,14 @@ public final class FighterState {
     private double blightReduction;
     private int shiftBoost;
     private final MeleeEffects.State effects = new MeleeEffects.State();
+    private final MeleeSaves.State saves = new MeleeSaves.State();
     private final EscapeWindow escape = new EscapeWindow();
     private final Map<Status, Integer> passive = new EnumMap<>(Status.class);
     private final Map<Status, Timed> timed = new EnumMap<>(Status.class);
     private double health;
     private double absorption;
+    private double minHealthFraction = 1.0;
+    private double damageTaken;
     private int tick;
 
     FighterState(final Setup setup, final SimTuning.GearSet gearEffects) {
@@ -58,6 +61,7 @@ public final class FighterState {
     public Setup setup() { return setup; }
     public SimTuning.GearSet gearEffects() { return gearEffects; }
     MeleeEffects.State effects() { return effects; }
+    MeleeSaves.State saves() { return saves; }
     EscapeWindow escape() { return escape; }
     public int tick() { return tick; }
     public double health() { return health; }
@@ -65,6 +69,14 @@ public final class FighterState {
     public double absorption() { return absorption; }
     public double maxAbsorption() { return 4.0 * level(Status.ABSORPTION); }
     public boolean alive() { return health > 0.0; }
+    double healthFraction() { return health / maxHealth(); }
+    double minHealthFraction() { return minHealthFraction; }
+    double damageTaken() { return damageTaken; }
+
+    // Only damage and max-HP gains can lower the fraction; expiration, gear breakage and healing cannot.
+    private void recordHealthFraction() {
+        minHealthFraction = Math.min(minHealthFraction, healthFraction());
+    }
 
     /** Durability points a worn piece has lost so far (a broken piece is no longer worn). */
     int wearOf(final Setup.ArmorSlot slot) { return wear.getOrDefault(slot, 0); }
@@ -117,6 +129,7 @@ public final class FighterState {
     void shiftBoost(final int level) {
         shiftBoost = level;
         health = Math.min(health, maxHealth());
+        recordHealthFraction();
     }
 
     int wornLevel(final String name, final Setup.ArmorSlot slot) {
@@ -190,6 +203,7 @@ public final class FighterState {
         final long expiry = previous != null && previous.level == level ? Math.max(expires, previous.expiresAt) : expires;
         timed.put(status, new Timed(level, expiry));
         absorption += maxAbsorption() - oldAbsorptionCap;
+        if (status == Status.HEALTH_BOOST) recordHealthFraction();
     }
 
     /** Applies already-mitigated damage, spending absorption first. */
@@ -202,8 +216,12 @@ public final class FighterState {
     /** Spends the event's recorded absorption delta, not armor or absorption added since its last base write. */
     void applyMitigated(final double absorbed, final double healthLoss) {
         if (!alive() || !Double.isFinite(absorbed) || !Double.isFinite(healthLoss)) return;
+        final double beforeHealth = health;
+        final double beforeAbsorption = absorption;
         absorption = Math.max(0.0, absorption - Math.max(0.0, absorbed));
         health = Math.max(0.0, health - Math.max(0.0, healthLoss));
+        damageTaken += (beforeHealth - health) + (beforeAbsorption - absorption);
+        if (health < beforeHealth) recordHealthFraction();
     }
 
     public void heal(final double amount) {

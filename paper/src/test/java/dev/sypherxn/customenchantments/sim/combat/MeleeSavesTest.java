@@ -285,10 +285,10 @@ class MeleeSavesTest {
         probe.hit(attacker, wearer, 0);
         final double oldAbsorbed = VanillaDamage.mitigate(8.0, target.armorPoints(), target.toughness(),
                 0, 0, false, 1, 8.0).absorbed();
-        final double newAbsorbed = VanillaDamage.mitigate(9.2, target.armorPoints(), target.toughness(),
+        final double newAbsorbed = VanillaDamage.mitigate(10.0, target.armorPoints(), target.toughness(),
                 0, 0, false, 1, 8.0).absorbed();
         assertEquals(8.0, probe.at(Lane.LAST_STAND));
-        assertEquals(9.2, probe.at(Lane.FINALIZER));
+        assertEquals(10.0, probe.at(Lane.FINALIZER));
         assertEquals(9.0 - original, wearer.health(), EPS);
         assertEquals(8.0 - (newAbsorbed - oldAbsorbed), wearer.absorption(), EPS);
     }

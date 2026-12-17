@@ -1,8 +1,8 @@
 package dev.sypherxn.customenchantments.sim.combat;
 
 /**
- * Production resolver: sword/axe duels go to {@link MeleeResolver}, bow duels to {@link BowResolver}.
- * Each delegate ignores the other category, and Matchup/SetupSpace reject mixed matchups up front.
+ * Production resolver: melee attackers go to {@link MeleeResolver} and bow attackers to {@link BowResolver},
+ * for same-weapon and mixed melee-vs-bow duels alike.
  */
 public final class CombatResolver implements HitResolver {
 

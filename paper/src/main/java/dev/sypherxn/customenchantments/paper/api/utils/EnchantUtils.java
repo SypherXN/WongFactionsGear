@@ -46,6 +46,18 @@ public class EnchantUtils {
         return isEventActive(enchant, damager, item, enchants, 1.0);
     }
 
+    /**
+     * Whether {@code enchant} is present on the item and usable by the player,
+     * without rolling chance or firing the use event or proc notification.
+     */
+    public static boolean isAvailable(CEnchantments enchant, Player player, Map<CEnchantment, Integer> enchants) {
+        final CEnchantment key = enchant.getEnchantment();
+        final Integer level = key == null ? null : enchants.get(key);
+
+        return level != null && level > 0 && enchant.isActivated()
+                && (player.isOp() || !player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName())));
+    }
+
     public static boolean isEventActive(CEnchantments enchant, Entity damager, ItemStack item, Map<CEnchantment, Integer> enchants, double multiplier) {
         if (!isActive((Player) damager, enchant, enchants, multiplier) || !normalEnchantEvent(enchant, damager, item)) return false;
 

@@ -66,8 +66,8 @@ class ParityTest {
         final Hit hit = hit(tuning, attacker, defender, 0, Stance.STANDING);
         final double armorPp = 4 * 4 * 1.85 + 4 * 5 * 1.125;
         assertEquals(52.1, armorPp, EPS);
-        final double expectedLoss = expectedVanillaLoss(13.22, 24.0, 16.0, 24);
-        assertEquals(CombatMath.mitigate(hit, 13.22).healthLoss(), expectedLoss, EPS);
+        final double expectedLoss = expectedVanillaLoss(14.37, 24.0, 16.0, 24);
+        assertEquals(CombatMath.mitigate(hit, 14.37).healthLoss(), expectedLoss, EPS);
 
         probe.resolver().resolve(hit);
 
@@ -77,9 +77,9 @@ class ParityTest {
         assertEquals(7.664, probe.at(Lane.INCOMING), EPS);
         assertEquals(11.496, probe.at(Lane.DEATHBRINGER), EPS);
         assertEquals(14.37, probe.at(Lane.SWORD_MULTIPLIER), EPS);
-        assertEquals(13.2204, probe.at(Lane.GEAR_SET), EPS); // Phantom 1.15x * Yijki 0.80x
-        assertEquals(13.22, probe.at(Lane.FINALIZER), EPS);
-        assertEquals(13.22, probe.at(Lane.MONITOR), EPS);
+        assertEquals(14.37, probe.at(Lane.GEAR_SET), EPS); // Phantom 1.25x * Yijki 0.80x
+        assertEquals(14.37, probe.at(Lane.FINALIZER), EPS);
+        assertEquals(14.37, probe.at(Lane.MONITOR), EPS);
         assertEquals(4, probe.draws);
         assertEquals(20.0 - expectedLoss, defender.health(), EPS);
     }
@@ -206,8 +206,8 @@ class ParityTest {
     void gearSetNumbersMatchTheDocumentedTable() {
         // docs/damage-calculations.md section 5: dealt, taken, bow-dealt per set.
         final Object[][] table = {
-                {"yeti", 10.0, 7.5, 0.0}, {"phantom", 15.0, 0.0, 0.0}, {"yijki", 0.0, 20.0, 0.0},
-                {"traveller", 20.0, 0.0, 0.0}, {"grinder", 0.0, 0.0, 0.0}, {"ranger", 0.0, 5.0, 30.0}};
+                {"yeti", 15.0, 7.5, 0.0}, {"phantom", 25.0, 0.0, 0.0}, {"yijki", 0.0, 20.0, 0.0},
+                {"traveller", 35.0, 0.0, 0.0}, {"grinder", 0.0, 0.0, 0.0}, {"ranger", 0.0, 5.0, 40.0}};
         for (final Object[] row : table) {
             final var set = tuning.gearSet((String) row[0]);
             assertEquals((double) row[1], set.damageDealtPp(), EPS, (String) row[0]);

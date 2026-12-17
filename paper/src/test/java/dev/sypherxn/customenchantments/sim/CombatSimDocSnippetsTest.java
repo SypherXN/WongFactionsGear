@@ -48,8 +48,8 @@ class CombatSimDocSnippetsTest {
         final WinRate rate = matchup.run(a, b, 200, 1L);
         final double scoreA = rate.scoreA(); // (winsA + 0.5 * draws) / trials
         // ----------------------------------------------------------------------------------------
-        assertEquals(new WinRate(103, 95, 2), rate);
-        assertEquals(0.52, scoreA, 1e-12);
+        assertEquals(new WinRate(116, 84, 0), rate);
+        assertEquals(0.58, scoreA, 1e-12);
 
         // --- snippet: custom policy (crouching duel, combos capped at one attack in a row) --------
         final DuelPolicy crouching = new DuelPolicy(Stance.CROUCHING, DuelPolicy.DEFAULT.bow(), 1200, 4);
@@ -57,13 +57,13 @@ class CombatSimDocSnippetsTest {
         final DuelPolicy alternating = new DuelPolicy(Stance.CROUCHING, DuelPolicy.DEFAULT.bow(), 1200, 1);
         final WinRate noCombos = new Matchup(tuning, alternating, new CombatResolver()).run(a, b, 200, 1L);
         // ----------------------------------------------------------------------------------------
-        assertEquals(new WinRate(103, 95, 2), crouched);
+        assertEquals(new WinRate(116, 84, 0), crouched);
 
         // --- snippet: the same matchup on 8 threads (identical result) ---------------------------
         final WinRate parallel = new Matchup(tuning, DuelPolicy.DEFAULT, new CombatResolver(), 8).run(a, b, 200, 1L);
         // ----------------------------------------------------------------------------------------
         assertEquals(rate, parallel);
-        assertEquals(new WinRate(69, 129, 2), noCombos);
+        assertEquals(new WinRate(84, 113, 3), noCombos);
 
         // --- snippet: bow policy -----------------------------------------------------------------
         final Setup sniper = ScenarioIO.readSetup(root().resolve("sim-examples/bow-sniper.yml"), tuning);

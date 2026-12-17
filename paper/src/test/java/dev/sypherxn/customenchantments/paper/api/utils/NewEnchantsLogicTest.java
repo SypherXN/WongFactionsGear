@@ -34,6 +34,20 @@ class NewEnchantsLogicTest {
         assertEquals(1.20, overdraw.damageMultiplier(2, 4.0), EPS);
         assertEquals(1.40, overdraw.damageMultiplier(9, 4.0), EPS);
         assertEquals(1.20, overdraw.speedMultiplier(9, 4.0), EPS);
+
+        // Quickdraw lowers the ramp start to the pull curve's inverse threshold time.
+        final ForkEnchantSettings.Quickdraw quickdraw = new ForkEnchantSettings.Quickdraw(70.0, 10.0, 30.0);
+        final double thresholdIII = overdraw.rampStartSeconds(quickdraw, 3, 0.50);
+        final double thresholdI = overdraw.rampStartSeconds(quickdraw, 1, 0.70);
+        assertEquals(0.581138830084, thresholdIII, 1e-9);
+        assertEquals(0.7606816861659007, thresholdI, 1e-9);
+        assertTrue(thresholdIII < thresholdI && thresholdI < 1.0);
+        assertEquals(thresholdIII, overdraw.rampStartSeconds(quickdraw, 3, 1.0), EPS); // full draw keeps early start
+        assertEquals(1.0, overdraw.rampStartSeconds(quickdraw, 3, 0.49), EPS); // below threshold unchanged
+        assertEquals(0.0, overdraw.rampFraction(thresholdIII, thresholdIII), EPS);
+        assertEquals(0.0, overdraw.rampFraction(thresholdIII - 0.1, thresholdIII), EPS);
+        assertTrue(overdraw.rampFraction(1.0, thresholdIII) > 0.0);
+        assertTrue(overdraw.damageMultiplier(2, 1.0, thresholdIII) > overdraw.damageMultiplier(2, 1.0));
     }
 
     @Test
@@ -49,6 +63,13 @@ class NewEnchantsLogicTest {
         assertTrue(quickdraw.activates(3, 0.50f));
         assertFalse(quickdraw.activates(1, 0.699f));
         assertFalse(quickdraw.activates(1, 1.0f));
+        assertTrue(quickdraw.reaches(1, 1.0f));
+        assertTrue(quickdraw.reaches(3, 0.50f));
+        assertFalse(quickdraw.reaches(3, 0.49f));
+        assertEquals(Math.sqrt(1.0 + 3.0 * 0.5) - 1.0, ForkEnchantSettings.drawTimeFraction(0.5), EPS);
+        assertEquals(0.581138830084, quickdraw.thresholdSeconds(3, 1.0), 1e-9);
+        assertEquals(0.7606816861659007, quickdraw.thresholdSeconds(1, 1.0), 1e-9);
+        assertTrue(quickdraw.thresholdSeconds(3, 1.0) < 1.0);
         assertEquals(1.0 / 0.6f, quickdraw.velocityMultiplier(0.6f), EPS);
     }
 
@@ -200,7 +221,8 @@ class NewEnchantsLogicTest {
 
         final String bow = read("src/main/java/dev/sypherxn/customenchantments/paper/enchantments/BowEnchantments.java");
         assertTrue(bow.contains("new DrawKey(player.getUniqueId(), hand)"));
-        assertTrue(bow.contains("originalForce < 0.999f"));
+        assertTrue(bow.contains("originalForce >= 0.999f"));
+        assertTrue(bow.contains("rampStartSeconds("));
         assertTrue(bow.contains("setPersistent(false)"));
 
         final String axe = read("src/main/java/dev/sypherxn/customenchantments/paper/enchantments/AxeEnchantments.java");

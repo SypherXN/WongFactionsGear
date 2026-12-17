@@ -33,6 +33,8 @@ final class WornCombatTicks {
     static void tick(final Hit hit, final MeleeEffects effects, final ToIntFunction<Hit> roll) {
         if (hit.tick() <= 0 || !hit.defender().alive() || hit.defender().setup().armor().isEmpty()) return;
         final FighterState wearer = hit.defender();
+        // The mixed arena has no single separation: melee resolves at 2 blocks and the bow at bow-range.
+        // Each wearer's range-gated worn effects use its own weapon's range, preserving same-weapon parity.
         final double range = wearer.setup().bow() ? hit.policy().bow().rangeBlocks() : MeleeResolver.RANGE_BLOCKS;
         MeleeEffects.curse(hit, wearer, true);
         if (hit.tick() % EnderShiftSettings.REFRESH_TICKS == 0) shift(hit, wearer, effects);

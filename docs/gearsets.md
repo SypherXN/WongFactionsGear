@@ -38,12 +38,12 @@ All bundled sets use four leather armor pieces with `DUST` particles (count `8`,
 
 | Set | Color | Effects |
 | --- | --- | --- |
-| **Yeti** | `#9BE7FF` | `+10%` PvP dealt, `-7.5%` taken |
-| **Phantom** | `#FF4E6A` | `+15%` PvP dealt, Speed IV |
+| **Yeti** | `#9BE7FF` | `+15%` PvP dealt, `-7.5%` taken |
+| **Phantom** | `#FF4E6A` | `+25%` PvP dealt, Speed IV |
 | **Yijki** | `#FFCC33` | `-20%` taken |
-| **Traveller** | `#8A6BFF` | `+20%` PvP dealt |
+| **Traveller** | `#8A6BFF` | `+35%` PvP dealt |
 | **Grinder** | `#F07824` | `+25%` mob dealt, `2×` mob XP, `2×` mob drops |
-| **Ranger** | `#4E9B40` | `-5%` taken, `+30%` bow dealt, Speed IV |
+| **Ranger** | `#4E9B40` | `-5%` taken, `+40%` bow dealt, Speed IV |
 
 ## Hard-Coded Item Stats & PDC Tags (`ItemFactory`)
 

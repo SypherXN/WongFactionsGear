@@ -48,7 +48,8 @@ class EnchantAuditMechanicsTest {
         melee.resolve(hit(attacker, target, 10));
         final double hp = target.health();
         target.heal(4.0);
-        assertEquals(hp + 3.0, target.health(), EPS);
+        // Blight: 35% of the heal is cut (Base-Reduction-PP 35, no per-level term), so 4.0 heals 4.0 * 0.65 = 2.6.
+        assertEquals(hp + 4.0 * (1.0 - 0.35), target.health(), EPS);
         target.advanceTo(110);
         target.damage(6.0);
         final double after = target.health();

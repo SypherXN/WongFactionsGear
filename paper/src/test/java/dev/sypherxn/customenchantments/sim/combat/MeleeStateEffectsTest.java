@@ -109,11 +109,11 @@ class MeleeStateEffectsTest {
         final FighterState defender = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of()));
         final Probe probe = new Probe(5, 0); // Fast Turn and Double Strike proc; no other roll.
         probe.swing(attacker, defender, 0);
-        final double fast = 8.0 * (1.0 + 1.0 / 3.0);
+        final double fast = 8.0 * (1.0 + 1.0 / 2.0); // Fast Turn Bonus-Damage-Divisor 2 -> x1.5 = 12.0
         assertEquals(fast, probe.at(Lane.SWORD_MULTIPLIER), EPS);
-        assertEquals(10.67, probe.at(Lane.FINALIZER), EPS);
-        assertEquals(18.67, probe.at(Lane.MONITOR), EPS);
-        assertEquals(20.0 - 18.67, defender.health(), EPS);
+        assertEquals(12.0, probe.at(Lane.FINALIZER), EPS);
+        assertEquals(20.0, probe.at(Lane.MONITOR), EPS); // Double Strike folds the base 8.0 strike on top
+        assertEquals(20.0 - 20.0, defender.health(), EPS);
         assertEquals(2, probe.draws); // No extra roll from the folded strike.
         assertTrue(probe.retaliations.isEmpty());
     }

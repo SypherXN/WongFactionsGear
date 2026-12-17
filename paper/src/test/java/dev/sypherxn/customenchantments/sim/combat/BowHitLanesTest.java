@@ -144,27 +144,30 @@ class BowHitLanesTest {
     }
 
     @Test
-    void aQuickdrawPartialCountsAsFullyDrawnForSniperDamageButGetsNoOverdraw() {
+    void aQuickdrawPartialCountsAsFullyDrawnForSniperAndStartsOverdrawAtItsThreshold() {
         final var attacker = fighter(bow(0, Map.of("Sniper", 3, "Overdraw", 3, "Quickdraw", 3)));
         final double multiplier = BowEffects.sniperSettings(TUNING).multiplier(3);
-        // Quickdraw scaled this 0.52 draw to full velocity; the held clock is far past the full-draw second.
+        // Quickdraw scaled this 0.52 draw to full velocity; the held clock is far past the threshold time.
         final BowShot quick = new BowShot(0.52, 1.0, 5.0, false, true, 0, 10.0, 4, 1.0, true, true, false);
-        final BowShot plain = new BowShot(0.52, 0.52, 5.0, false, false, 0, 10.0, 7, 1.0, true, true, false);
+        final BowShot below = new BowShot(0.4, 0.4, 5.0, false, false, 0, 10.0, 7, 1.0, true, true, false);
 
         final var boosted = new Probe();
         boosted.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, quick);
-        assertEquals(ARROW, boosted.at(Lane.OVERDRAW), EPS); // no Overdraw ramp from a partial release
-        assertEquals(ARROW * multiplier, boosted.at(Lane.SNIPER), EPS);
+        final double overdraw = BowBallistics.overdrawMultipliers(TUNING, attacker.setup().weapon(), 0.52, 5.0).damage();
+        assertTrue(overdraw > 1.0);
+        assertEquals(ARROW * overdraw, boosted.at(Lane.OVERDRAW), EPS);
+        assertEquals(ARROW * overdraw * multiplier, boosted.at(Lane.SNIPER), EPS);
 
         final var unboosted = new Probe();
-        unboosted.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, plain);
-        assertEquals(BowBallistics.arrowBaseDamage(0.52, 0), unboosted.at(Lane.SNIPER), EPS);
+        unboosted.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, below);
+        assertEquals(BowBallistics.arrowBaseDamage(0.4, 0), unboosted.at(Lane.OVERDRAW), EPS); // below threshold: no Overdraw
+        assertEquals(BowBallistics.arrowBaseDamage(0.4, 0), unboosted.at(Lane.SNIPER), EPS);
         assertTrue(boosted.at(Lane.SNIPER) > unboosted.at(Lane.SNIPER));
 
-        // A real full draw held past the clock does get Overdraw, on top of Sniper.
+        // A quickdraw bow held to a real full draw keeps the earlier start at 1.0 s.
         final var real = new Probe();
         real.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND,
-                new BowShot(1.0, 1.0, 1.25, true, false, 0, 10.0, 4, 1.0, true, true, false));
+                new BowShot(1.0, 1.0, 1.0, true, false, 0, 10.0, 4, 1.0, true, true, false));
         assertTrue(real.at(Lane.OVERDRAW) > ARROW);
     }
 

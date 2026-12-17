@@ -129,6 +129,56 @@ class SimRegressionTest {
         return new ArmorOutcome(armor[0], draws[0], inactive);
     }
 
+    @Test
+    void closenessTracksIntraHitLowsClippedDamageAndBothDrawKinds() {
+        final Setup a = sword(Map.of());
+        final Setup b = new Setup(new Weapon(WeaponType.NETHERITE_AXE));
+        final var policy = new DuelPolicy(Stance.STANDING, DuelPolicy.DEFAULT.bow(), 11);
+        final var timeout = new Matchup(TUNING, policy, new HitResolver() {
+            @Override public void resolve(final Hit hit) {}
+
+            @Override public void tick(final Hit hit) {
+                if (hit.tick() != 0 || !hit.defender().setup().equals(b)) return;
+                hit.defender().applyStatus(FighterState.Status.ABSORPTION, 1, 1);
+                hit.defender().damage(14);
+                hit.defender().heal(8);
+            }
+        });
+        final var r = timeout.runDetailed(a, b, 4, 8L);
+        assertEquals(new WinRate(0, 0, 4), r.rate());
+        assertEquals(4, r.timeouts());
+        assertEquals(0, r.doubleKos());
+        assertEquals(new Matchup.Stats(4, 0.5, 0.5, 0.5), r.a().minOpponentHp());
+        assertEquals(new Matchup.Stats(4, 14, 14, 14), r.a().damageDealt());
+        assertEquals(new Matchup.Stats(4, 0.9, 0.9, 0.9), r.b().timeoutHp());
+        assertEquals(0, r.a().killTicks().count());
+        final var swapped = timeout.withThreads(4).runDetailed(b, a, 4, 8L);
+        assertEquals(r.a(), swapped.b());
+        assertEquals(r.b(), swapped.a());
+
+        final var doubleKo = new Matchup(TUNING, policy, hit -> {
+            if (hit.tick() != 10) return;
+            hit.attacker().damage(99);
+            hit.defender().damage(99);
+        }).runDetailed(a, b, 1, 8L);
+        assertEquals(new WinRate(0, 0, 1), doubleKo.rate());
+        assertEquals(0, doubleKo.timeouts());
+        assertEquals(1, doubleKo.doubleKos());
+        assertEquals(new Matchup.Stats(1, 0, 0, 0), doubleKo.a().minOpponentHp());
+        assertEquals(new Matchup.Stats(1, 20, 20, 20), doubleKo.a().damageDealt());
+        assertEquals(new Matchup.Stats(1, 10, 10, 10), doubleKo.a().killTicks());
+        assertEquals(doubleKo.a(), doubleKo.b());
+        assertEquals(0, doubleKo.a().timeoutHp().count());
+
+        final var knockout = new Matchup(TUNING, policy, hit -> {
+            final FighterState victim = hit.attacker().setup().equals(b) ? hit.attacker() : hit.defender();
+            victim.damage(99);
+        }).runDetailed(a, b, 1, 8L);
+        assertEquals(new WinRate(1, 0, 0), knockout.rate());
+        assertEquals(new Matchup.Stats(1, 0, 0, 0), knockout.a().killTicks());
+        assertEquals(0, knockout.b().killTicks().count());
+    }
+
     // ---- seeded mirrors ----
 
     @Test
@@ -155,17 +205,19 @@ class SimRegressionTest {
         }
     }
 
-    // ---- category guard ----
+    // ---- mixed melee vs bow ----
 
     @Test
-    void crossCategoryMatchupsAreRejectedWithAClearMessageInBothOrders() throws Exception {
+    void mixedMatchupsRunDeterministicallyInBothOrders() throws Exception {
         final Setup bow = sample("bow-sniper");
         for (final Setup melee : List.of(sample("sword-phantom"), sample("axe-yeti"))) {
-            for (final boolean bowFirst : new boolean[]{true, false}) {
-                final var ex = assertThrows(IllegalArgumentException.class, () -> matchup(DuelPolicy.DEFAULT)
-                        .run(bowFirst ? bow : melee, bowFirst ? melee : bow, 1, 1L));
-                assertTrue(ex.getMessage().contains("melee-vs-bow is not supported"), ex.getMessage());
-            }
+            final WinRate forward = matchup(DuelPolicy.DEFAULT).run(melee, bow, 40, 1L);
+            assertEquals(40, forward.winsA() + forward.winsB() + forward.draws());
+            assertEquals(forward, matchup(DuelPolicy.DEFAULT).run(melee, bow, 40, 1L));
+            final WinRate swapped = matchup(DuelPolicy.DEFAULT).run(bow, melee, 40, 1L);
+            assertEquals(forward.winsA(), swapped.winsB());
+            assertEquals(forward.winsB(), swapped.winsA());
+            assertEquals(forward.draws(), swapped.draws());
         }
     }
 

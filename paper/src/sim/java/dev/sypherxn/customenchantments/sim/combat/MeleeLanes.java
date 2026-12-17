@@ -142,7 +142,7 @@ final class MeleeLanes {
             }
 
             final int greatsword = level("Greatsword");
-            // The live gate requires a bow. It is unreachable in a legal melee-vs-melee duel.
+            // The live gate requires a bow or crossbow; reachable in a mixed melee-vs-bow duel.
             if (defenderKind() == Kind.BOW && procs("Greatsword", greatsword)) {
                 multiplier *= new GreatswordSettings(tuning("Greatsword").number("Bonus-Per-Level-PP")).multiplier(greatsword, true);
             }

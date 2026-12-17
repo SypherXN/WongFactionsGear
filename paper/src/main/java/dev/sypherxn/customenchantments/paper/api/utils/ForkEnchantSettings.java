@@ -47,10 +47,10 @@ public record ForkEnchantSettings(
     public record MultiArrow(int extraArrowsPerLevel, float spread) {}
     public record VeinMiner(int searchDepthPerLevel, int maxBlocks) {}
 
-    /** Blight: healing reduction on a struck victim, capped at 25%. */
+    /** Blight: healing reduction on a struck victim, capped at 35%. */
     public record Blight(double baseReductionPp, double reductionPerLevelPp, int baseDurationSeconds,
                          int durationPerLevelSeconds) {
-        public static final double MAX_REDUCTION = 0.25;
+        public static final double MAX_REDUCTION = 0.35;
 
         public double reduction(final int level) {
             return Math.min(MAX_REDUCTION, (this.baseReductionPp + this.reductionPerLevelPp * (level - 1)) / 100.0);
@@ -84,22 +84,46 @@ public record ForkEnchantSettings(
                            double speedBonusPerLevelPp, double maxDamageBonusPp, double maxSpeedBonusPp) {
         /** 0 before the bow is fully drawn, 1 once the ramp is complete. */
         public double rampFraction(final double heldSeconds) {
-            if (heldSeconds <= this.fullDrawSeconds) return 0.0;
+            return rampFraction(heldSeconds, this.fullDrawSeconds);
+        }
+
+        /** 0 at or before {@code rampStartSeconds}, 1 once the ramp is complete. */
+        public double rampFraction(final double heldSeconds, final double rampStartSeconds) {
+            if (heldSeconds <= rampStartSeconds) return 0.0;
             if (this.rampSeconds <= 0.0) return 1.0;
 
-            return Math.min(1.0, (heldSeconds - this.fullDrawSeconds) / this.rampSeconds);
+            return Math.min(1.0, (heldSeconds - rampStartSeconds) / this.rampSeconds);
+        }
+
+        /**
+         * Seconds a draw must be held before Overdraw ramps: a draw that reaches
+         * Quickdraw's threshold counts as fully drawn at the pull curve's time to
+         * that threshold, and a full draw keeps that earlier start.
+         */
+        public double rampStartSeconds(final Quickdraw quickdraw, final int quickdrawLevel, final double force) {
+            return quickdrawLevel > 0 && quickdraw.reaches(quickdrawLevel, (float) force)
+                    ? quickdraw.thresholdSeconds(quickdrawLevel, this.fullDrawSeconds)
+                    : this.fullDrawSeconds;
         }
 
         public double damageMultiplier(final int level, final double heldSeconds) {
+            return damageMultiplier(level, heldSeconds, this.fullDrawSeconds);
+        }
+
+        public double damageMultiplier(final int level, final double heldSeconds, final double rampStartSeconds) {
             final double bonus = Math.min(this.maxDamageBonusPp, this.damageBonusPerLevelPp * level)
-                    * rampFraction(heldSeconds);
+                    * rampFraction(heldSeconds, rampStartSeconds);
 
             return 1.0 + bonus / 100.0;
         }
 
         public double speedMultiplier(final int level, final double heldSeconds) {
+            return speedMultiplier(level, heldSeconds, this.fullDrawSeconds);
+        }
+
+        public double speedMultiplier(final int level, final double heldSeconds, final double rampStartSeconds) {
             final double bonus = Math.min(this.maxSpeedBonusPp, this.speedBonusPerLevelPp * level)
-                    * rampFraction(heldSeconds);
+                    * rampFraction(heldSeconds, rampStartSeconds);
 
             return 1.0 + bonus / 100.0;
         }
@@ -116,6 +140,13 @@ public record ForkEnchantSettings(
         }
     }
 
+    /** Share of a full draw at which the vanilla pull curve {@code (t*t + 2t) / 3} reaches {@code force}. */
+    public static double drawTimeFraction(final double force) {
+        final double clamped = Math.max(0.0, Math.min(1.0, force));
+
+        return Math.sqrt(1.0 + 3.0 * clamped) - 1.0;
+    }
+
     /** Quickdraw: release at the level's threshold for a full-power shot. */
     public record Quickdraw(double baseThresholdPp, double decreasePerLevelPp, double minThresholdPp) {
         public double threshold(final int level) {
@@ -124,9 +155,19 @@ public record ForkEnchantSettings(
             return Math.max(0.0, Math.min(100.0, pct)) / 100.0;
         }
 
+        /** Whether the draw reaches the threshold, including a real full draw. */
+        public boolean reaches(final int level, final float force) {
+            return force > 0.0f && force + 1.0e-6f >= threshold(level);
+        }
+
         /** A partial draw at or above the threshold, but not an already full one. */
         public boolean activates(final int level, final float force) {
-            return force > 0.0f && force < 1.0f && force + 1.0e-6f >= threshold(level);
+            return force < 1.0f && reaches(level, force);
+        }
+
+        /** Seconds into the draw when this level's threshold is reached. */
+        public double thresholdSeconds(final int level, final double fullDrawSeconds) {
+            return drawTimeFraction(threshold(level)) * fullDrawSeconds;
         }
 
         public double velocityMultiplier(final float force) {
@@ -232,10 +273,10 @@ public record ForkEnchantSettings(
                         read.integer("Vein Miner", "Max-Blocks", 0, 0, 4096)),
                 read.integer("Green Thumb", "Durability-Points", 1, 0, 16),
                 new Effect(read.integer("Famished", "Duration-Ticks", 200, 1, 12000), read.amplifier("Famished", 1)),
-                read.number("Fast Turn", "Bonus-Damage-Divisor", 3, .1, 1000),
+                read.number("Fast Turn", "Bonus-Damage-Divisor", 2, .1, 1000),
                 read.integer("Charge", "Base-Radius", 4, 0, 16),
                 read.integer("Revenge", "Radius", 10, 1, 16),
-                new Blight(read.number("Blight", "Base-Reduction-PP", 25, 0, 100),
+                new Blight(read.number("Blight", "Base-Reduction-PP", 35, 0, 100),
                         read.number("Blight", "Reduction-Per-Level-PP", 0, 0, 100),
                         read.integer("Blight", "Base-Duration-Seconds", 3, 0, 60),
                         read.integer("Blight", "Duration-Per-Level-Seconds", 1, 0, 60)),

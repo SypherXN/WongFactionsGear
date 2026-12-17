@@ -2,6 +2,9 @@ package dev.sypherxn.customenchantments.sim.compare;
 
 import dev.sypherxn.customenchantments.sim.combat.CombatResolver;
 import dev.sypherxn.customenchantments.sim.combat.Matchup;
+import dev.sypherxn.customenchantments.sim.combat.Matchup.DetailedResult;
+import dev.sypherxn.customenchantments.sim.combat.Matchup.FighterMetrics;
+import dev.sypherxn.customenchantments.sim.combat.Matchup.Stats;
 import dev.sypherxn.customenchantments.sim.combat.WinRate;
 import dev.sypherxn.customenchantments.sim.data.Setup;
 import dev.sypherxn.customenchantments.sim.data.Setup.ArmorPiece;
@@ -19,8 +22,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,8 +33,11 @@ public final class CompareRun {
 
     private CompareRun() {}
 
-    record Sum(String candidate, int opponents, double mean, double worst, Double delta) {}
+    private static final String CELL_PREFIX = "candidate\topponent\ttrials\twins\tlosses\tdraws\tpWin\tpDraw\tscore";
+    private static final String METRICS_PREFIX = CELL_PREFIX + "\ttimeouts\tdouble_kos";
 
+    private record Sum(String candidate, int opponents, double mean, double worst, Double delta,
+                       double meanMinHp, double bestMinHp, double meanDamage) {}
     private record Pair(Setup candidate, Setup opponent) {}
 
     public static int run(final CompareSpec spec, final Path specPath, final SimTuning baseTuning,
@@ -44,17 +50,12 @@ public final class CompareRun {
         if (!force) {
             final CompareLog.Entry match = findMatch(entries, specHash, spec, fingerprint);
             if (match != null) {
-                final Path loggedOut = Path.of(match.output());
-                if (Files.isDirectory(loggedOut) && Files.isRegularFile(loggedOut.resolve("summary.tsv"))) {
-                    out.println("Comparison");
-                    out.println("Id: " + match.id());
-                    out.println("Already compared: identical spec, seed and tuning fingerprint logged " + match.date() + ".");
-                    out.println("Reusing " + match.output() + " (use --force to rerun).");
-                    out.println("Headline: " + match.headline());
-                    return 0;
-                }
-                out.println("Logged comparison " + match.id() + " has no output at " + match.output()
-                        + "; running again.");
+                out.println("Comparison");
+                out.println("Id: " + match.id());
+                out.println("Already compared: identical spec, seed and tuning fingerprint logged " + match.date() + ".");
+                out.println("Reusing " + match.output() + " (use --force to rerun).");
+                out.println("Headline: " + match.headline());
+                return 0;
             }
         }
 
@@ -69,49 +70,58 @@ public final class CompareRun {
         final SimTuning tuning = baseTuning.withCeSlotCap(spec.ceSlotCap());
         final Matchup matchup = new Matchup(tuning, spec.policy(), new CombatResolver(), threads);
         final Setup baselineSetup = spec.baselineSetup();
-        final Map<Pair, WinRate> cache = new HashMap<>();
-        final List<String[]> cellRows = new ArrayList<>();
-        final Map<String, List<WinRate>> candidateRates = new LinkedHashMap<>();
-        for (final String candidate : spec.candidates()) {
-            final Setup candidateSetup = spec.builds().get(candidate);
-            final List<WinRate> rates = new ArrayList<>();
-            for (final String opponent : spec.opponents()) {
-                final Setup opponentSetup = spec.builds().get(opponent);
-                final WinRate rate = runCell(matchup, spec, candidateSetup, opponentSetup, cache);
-                cellRows.add(new String[]{candidate, opponent, Integer.toString(spec.trialsFor(candidateSetup, opponentSetup)),
-                        Integer.toString(rate.winsA()), Integer.toString(rate.winsB()), Integer.toString(rate.draws()),
-                        fmt(rate.pWinA()), fmt(rate.pDraw()), fmt(rate.scoreA())});
-                rates.add(rate);
-            }
-            candidateRates.put(candidate, rates);
-        }
-
+        final Map<Pair, DetailedResult> cache = new HashMap<>();
+        final StringBuilder cells = new StringBuilder(cellHeader()).append('\n');
+        final List<Sum> summaries = new ArrayList<>();
+        long timeouts = 0, doubleKos = 0, kills = 0;
         Double baselineMean = null;
         if (baselineSetup != null) {
             double sum = 0;
             for (final String opponent : spec.opponents()) {
-                final Setup opponentSetup = spec.builds().get(opponent);
-                sum += runCell(matchup, spec, baselineSetup, opponentSetup, cache).scoreA();
+                sum += runCell(matchup, spec, baselineSetup, spec.builds().get(opponent), cache).rate().scoreA();
             }
             baselineMean = sum / spec.opponents().size();
         }
-
-        final List<Sum> summaries = new ArrayList<>();
         for (final String candidate : spec.candidates()) {
-            final List<WinRate> rates = candidateRates.get(candidate);
-            final double mean = rates.stream().mapToDouble(WinRate::scoreA).average().orElse(0.0);
-            final double worst = rates.stream().mapToDouble(WinRate::scoreA).min().orElse(0.0);
+            final Setup candidateSetup = spec.builds().get(candidate);
+            final List<DetailedResult> results = new ArrayList<>();
+            for (final String opponent : spec.opponents()) {
+                final Setup opponentSetup = spec.builds().get(opponent);
+                final DetailedResult result = runCell(matchup, spec, candidateSetup, opponentSetup, cache);
+                final WinRate rate = result.rate();
+                cells.append(String.join("\t", candidate, opponent, Integer.toString(spec.trialsFor(candidateSetup, opponentSetup)),
+                        Integer.toString(rate.winsA()), Integer.toString(rate.winsB()), Integer.toString(rate.draws()),
+                        fmt(rate.pWinA()), fmt(rate.pDraw()), fmt(rate.scoreA())))
+                        .append('\t').append(result.timeouts()).append('\t').append(result.doubleKos());
+                appendMetrics(cells, result.a());
+                appendMetrics(cells, result.b());
+                cells.append('\n');
+                results.add(result);
+                timeouts += result.timeouts();
+                doubleKos += result.doubleKos();
+                kills += (long) rate.winsA() + rate.winsB() + 2L * result.doubleKos();
+            }
+            final double mean = results.stream().mapToDouble(r -> r.rate().scoreA()).average().orElseThrow();
+            final double worst = results.stream().mapToDouble(r -> r.rate().scoreA()).min().orElseThrow();
             final Double delta = baselineMean == null ? null : mean - baselineMean;
-            summaries.add(new Sum(candidate, rates.size(), mean, worst, delta));
+            summaries.add(new Sum(candidate, results.size(), mean, worst, delta,
+                    results.stream().mapToDouble(r -> r.a().minOpponentHp().mean()).average().orElseThrow(),
+                    results.stream().mapToDouble(r -> r.a().minOpponentHp().min()).min().orElseThrow(),
+                    results.stream().mapToDouble(r -> r.a().damageDealt().mean()).average().orElseThrow()));
         }
         final List<String> headline = headline(summaries, spec.baseline(), baselineMean);
+        summaries.stream().min(Comparator.comparingDouble(Sum::meanMinHp)
+                .thenComparing(Comparator.comparingDouble(Sum::meanDamage).reversed())).ifPresent(row ->
+                headline.add(String.format(Locale.ROOT, "Closeness %s: mean min opponent HP %.2f%%, best %.2f%%; mean damage %.2f HP.",
+                        row.candidate(), 100 * row.meanMinHp(), 100 * row.bestMinHp(), row.meanDamage())));
+        headline.add("Cell totals: " + timeouts + " timeouts, " + doubleKos + " double KOs, " + kills + " kills.");
         final String headlineLine = String.join(" | ", headline);
 
         Files.createDirectories(outDir);
         final Path cellsPath = outDir.resolve("cells.tsv");
         final Path summaryPath = outDir.resolve("summary.tsv");
         final Path readmePath = outDir.resolve("README.md");
-        writeCells(cellsPath, cellRows);
+        Files.writeString(cellsPath, cells, StandardCharsets.UTF_8);
         writeSummary(summaryPath, summaries);
         final String date = LocalDate.now().toString();
         final String[] git = CompareLog.gitInfo();
@@ -156,42 +166,63 @@ public final class CompareRun {
     }
 
     private static CompareLog.Entry findMatch(final List<CompareLog.Entry> entries, final String specHash,
-                                              final CompareSpec spec, final String fingerprint) {
-        for (final CompareLog.Entry entry : entries) {
+                                              final CompareSpec spec, final String fingerprint) throws IOException {
+        for (final CompareLog.Entry entry : entries.reversed()) {
             if (entry.backfilled()) continue;
             if (entry.specHash().equals(specHash)
                     && entry.seed().equals(Long.toString(spec.seed()))
                     && entry.ceSlotCap().equals(Integer.toString(spec.ceSlotCap()))
-                    && entry.tuningFingerprint().equals(fingerprint)) {
+                    && entry.tuningFingerprint().equals(fingerprint)
+                    && hasMetrics(Path.of(entry.output()))) {
                 return entry;
             }
         }
         return null;
     }
 
-    private static WinRate runCell(final Matchup matchup, final CompareSpec spec, final Setup candidate,
-                                   final Setup opponent, final Map<Pair, WinRate> cache) {
-        final Pair key = new Pair(candidate, opponent);
-        final WinRate cached = cache.get(key);
-        if (cached != null) return cached;
-        final WinRate rate = matchup.run(candidate, opponent, spec.trialsFor(candidate, opponent),
-                SetupSearch.matchupSeed(spec.seed(), candidate, opponent));
-        cache.put(key, rate);
-        return rate;
+    private static boolean hasMetrics(final Path output) throws IOException {
+        final Path cells = output.resolve("cells.tsv");
+        if (!Files.isRegularFile(cells) || !Files.isRegularFile(output.resolve("summary.tsv"))) return false;
+        try (var reader = Files.newBufferedReader(cells, StandardCharsets.UTF_8)) {
+            return cellHeader().equals(reader.readLine());
+        }
     }
 
-    private static void writeCells(final Path path, final List<String[]> rows) throws IOException {
-        final StringBuilder out = new StringBuilder("candidate\topponent\ttrials\twins\tlosses\tdraws\tpWin\tpDraw\tscore\n");
-        for (final String[] row : rows) out.append(String.join("\t", row)).append('\n');
-        Files.writeString(path, out.toString(), StandardCharsets.UTF_8);
+    private static DetailedResult runCell(final Matchup matchup, final CompareSpec spec, final Setup candidate,
+                                          final Setup opponent, final Map<Pair, DetailedResult> cache) {
+        final Pair key = new Pair(candidate, opponent);
+        return cache.computeIfAbsent(key, ignored -> matchup.runDetailed(candidate, opponent,
+                spec.trialsFor(candidate, opponent), SetupSearch.matchupSeed(spec.seed(), candidate, opponent)));
+    }
+
+    private static String cellHeader() {
+        final StringBuilder out = new StringBuilder(METRICS_PREFIX);
+        for (final String side : List.of("candidate", "opponent")) {
+            for (final String metric : List.of("min_opponent_hp", "damage_dealt", "timeout_hp", "kill_ticks")) {
+                for (final String stat : List.of("mean", "min", "max")) {
+                    out.append('\t').append(side).append('_').append(metric).append('_').append(stat);
+                }
+            }
+        }
+        return out.toString();
+    }
+
+    private static void appendMetrics(final StringBuilder out, final FighterMetrics metrics) {
+        for (final Stats s : List.of(metrics.minOpponentHp(), metrics.damageDealt(), metrics.timeoutHp(), metrics.killTicks())) {
+            if (s.count() == 0) out.append("\t\t\t");
+            else out.append('\t').append(fmt(s.mean())).append('\t').append(fmt(s.min())).append('\t').append(fmt(s.max()));
+        }
     }
 
     private static void writeSummary(final Path path, final List<Sum> summaries) throws IOException {
-        final StringBuilder out = new StringBuilder("candidate\topponents\tmean_score\tworst_score\tdelta_vs_baseline\n");
+        final StringBuilder out = new StringBuilder("candidate\topponents\tmean_score\tworst_score\tdelta_vs_baseline"
+                + "\tmean_min_opponent_hp\tbest_min_opponent_hp\tmean_damage_dealt\n");
         for (final Sum row : summaries) {
             out.append(row.candidate()).append('\t').append(row.opponents()).append('\t')
                     .append(fmt(row.mean())).append('\t').append(fmt(row.worst())).append('\t')
-                    .append(row.delta() == null ? "" : fmt(row.delta())).append('\n');
+                    .append(row.delta() == null ? "" : fmt(row.delta())).append('\t')
+                    .append(fmt(row.meanMinHp())).append('\t').append(fmt(row.bestMinHp())).append('\t')
+                    .append(fmt(row.meanDamage())).append('\n');
         }
         Files.writeString(path, out.toString(), StandardCharsets.UTF_8);
     }
@@ -240,8 +271,8 @@ public final class CompareRun {
         out.append('\n');
 
         out.append("## Files\n\n");
-        out.append("- `cells.tsv`: one row per candidate vs opponent cell (trials, wins, losses, draws, pWin, pDraw, score = (wins + 0.5 * draws) / trials).\n");
-        out.append("- `summary.tsv`: per-candidate mean score, worst score and score delta vs the baseline build (when given).\n");
+        out.append("- `cells.tsv`: outcome counts and mean/min/max closeness for both sides. HP fractions exclude absorption; damage includes actual absorption spent. Timeout HP is that side's own HP; kill time is in ticks. Empty fields mean no timeouts or kills.\n");
+        out.append("- `summary.tsv`: per-candidate mean and worst score, baseline score delta (when given), equally weighted cell means for min opponent HP and damage, and the lowest opponent HP fraction reached in any trial.\n");
         Files.writeString(path, out.toString(), StandardCharsets.UTF_8);
     }
 

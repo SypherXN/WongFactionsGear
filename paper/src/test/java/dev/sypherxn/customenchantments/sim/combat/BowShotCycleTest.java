@@ -76,21 +76,39 @@ class BowShotCycleTest {
     }
 
     @Test
-    void quickdrawCountsAsFullyDrawnForSniperButNeverForOverdraw() {
+    void quickdrawCountsAsFullyDrawnForSniperAndStartsOverdrawAtItsThreshold() {
         final var probe = new Probe();
         // 12 ticks of a 20 tick draw: force 0.52, above Quickdraw III's 50% threshold.
         final var policy = BowKit.policy(10.0, 12, 20, AimMode.HEAD);
         duel(probe, policy, bow(0, Map.of("Quickdraw", 3, "Sniper", 5, "Overdraw", 3)), bow(1, Map.of()));
         final BowShot shot = probe.released.stream().filter(BowShot::quickdraw).findFirst().orElseThrow();
-        assertEquals(BowBallistics.drawForce(12, 20), shot.drawForce(), EPS); // the real draw stays partial
+        assertEquals(BowBallistics.drawForce(12, 20), shot.drawForce(), EPS); // the recorded draw stays partial
         assertTrue(shot.drawForce() < 1.0);
         assertTrue(shot.quickdraw());
         assertEquals(1.0, shot.velocityForce(), EPS);
-        assertFalse(shot.fullDraw()); // not a real full draw: Overdraw reads this
-        // Overdraw still needs the original force >= 0.999, even held far past the full-draw clock.
-        final var weapon = bow(0, Map.of("Overdraw", 3)).weapon();
+        assertFalse(shot.fullDraw()); // the recorded draw stays partial, but Quickdraw counts for Overdraw
+        // Quickdraw III starts Overdraw at its 0.5 threshold time (~0.5811 s), earlier than 1.0 s.
+        final var weapon = bow(0, Map.of("Quickdraw", 3, "Overdraw", 3)).weapon();
+        final double threshold = BowBallistics.quickdraw(TUNING).thresholdSeconds(3, 1.0);
+        assertEquals(0.581138830084, threshold, 1e-9);
+        assertTrue(threshold < 1.0);
+        assertTrue(shot.heldSeconds() > threshold); // 0.6 s is past the Quickdraw threshold
+        final var early = BowBallistics.overdrawMultipliers(TUNING, weapon, shot.drawForce(), shot.heldSeconds());
+        assertTrue(early.damage() > 1.0);
+        assertEquals(BowBallistics.overdraw(TUNING).damageMultiplier(3, shot.heldSeconds(), threshold), early.damage(), EPS);
+        // A full draw held to the same second keeps the earlier Quickdraw start (no discontinuity at force 1.0).
+        final var full = BowBallistics.overdrawMultipliers(TUNING, weapon, 1.0, 1.0);
+        assertTrue(full.damage() > 1.0);
+        assertEquals(BowBallistics.overdraw(TUNING).damageMultiplier(3, 1.0, threshold), full.damage(), EPS);
+        // Below the Quickdraw threshold there is no Overdraw ramp, however long it was held.
         assertEquals(BowBallistics.OverdrawMultipliers.ONE,
-                BowBallistics.overdrawMultipliers(TUNING, weapon, shot.drawForce(), shot.heldSeconds() + 5.0));
+                BowBallistics.overdrawMultipliers(TUNING, weapon, 0.4, 5.0));
+        // Without Quickdraw the old full-draw rule still applies.
+        final var plainWeapon = bow(0, Map.of("Overdraw", 3)).weapon();
+        assertEquals(BowBallistics.OverdrawMultipliers.ONE,
+                BowBallistics.overdrawMultipliers(TUNING, plainWeapon, shot.drawForce(), shot.heldSeconds() + 5.0));
+        assertEquals(BowBallistics.OverdrawMultipliers.ONE,
+                BowBallistics.overdrawMultipliers(TUNING, plainWeapon, 1.0, 1.0));
         // Sniper reads the effective force: the shot counts as fully drawn.
         assertEquals(1.0, BowEffects.sniperForce(shot), EPS);
         assertEquals(BowEffects.sniperSettings(TUNING).multiplier(5), BowEffects.sniperMultiplier(TUNING, 5, shot), EPS);

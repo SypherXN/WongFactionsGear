@@ -143,7 +143,7 @@ public record CompareSpec(String name, DuelPolicy policy, int trials, int baseli
             throw invalid(where + ".baseline", "unknown build '" + baseline + "'");
         }
 
-        // Fail before any trials if a candidate/opponent (or baseline/opponent) pair mixes melee and bow.
+        // Fail before any trials if a candidate/opponent (or baseline/opponent) pair contains an invalid setup.
         for (final String candidate : candidates) {
             for (final String opponent : opponents) {
                 validatePair(where, space, candidate, builds.get(candidate), opponent, builds.get(opponent));

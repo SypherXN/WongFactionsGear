@@ -115,16 +115,12 @@ public final class SetupSearch {
 
     private static void validateField(final SetupSpace space, final List<Setup> field) {
         if (field.isEmpty()) throw new IllegalArgumentException("field: expected at least one setup");
-        final boolean bow = field.get(0).bow();
         for (int i = 0; i < field.size(); i++) {
             final Setup setup = field.get(i);
             try {
                 space.validate(setup);
             } catch (IllegalArgumentException ex) {
                 throw new IllegalArgumentException("field[" + i + "]: " + ex.getMessage(), ex);
-            }
-            if (setup.bow() != bow) {
-                throw new IllegalArgumentException("field: mixed melee and bow categories are not supported");
             }
         }
     }

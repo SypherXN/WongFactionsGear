@@ -44,7 +44,7 @@ class MeleeCoreTest {
     }
 
     @Test
-    void workedExampleFoldsTo1322AndRollsEveryDeathbringerPiece() {
+    void workedExampleFoldsTo1437AndRollsEveryDeathbringerPiece() {
         final var attacker = equipSet(weapon(SWORD, Map.of("Assassin", 5)), "phantom", Map.of("Deathbringer", 3));
         final var defender = equipSet(weapon(SWORD, Map.of()), "yijki", Map.of("Armored", 4, "Valor", 5));
         final Probe probe = new Probe(6, 7, 0, 99);
@@ -56,8 +56,8 @@ class MeleeCoreTest {
         assertEquals(11.496, probe.at(Lane.DEATHBRINGER), EPS);
         assertEquals(11.496, fold.doubleStrikeBase(), EPS);
         assertEquals(14.37, probe.at(Lane.SWORD_MULTIPLIER), EPS);
-        assertEquals(13.2204, probe.at(Lane.GEAR_SET), EPS);
-        assertEquals(13.22, fold.preArmor(), EPS);
+        assertEquals(14.37, probe.at(Lane.GEAR_SET), EPS);
+        assertEquals(14.37, fold.preArmor(), EPS);
         assertEquals(4, probe.draws);
         assertEquals(MeleeResolver.ORDER.subList(4, MeleeResolver.ORDER.size() - 1), probe.order);
 
@@ -149,10 +149,10 @@ class MeleeCoreTest {
         final Probe probe = new Probe(5, 0, 99); // Fast Turn and Thundering Blow proc; Double Strike roll fails.
         final double raw = 10.017;
         final var fold = probe.resolver().highest(hit(attacker, defender, 0, Stance.CROUCHING), raw);
-        final double fast = raw * (1.0 + 1.0 / 3.0);
+        final double fast = raw * (1.0 + 1.0 / 2.0); // Fast Turn Bonus-Damage-Divisor 2 -> x1.5
         final double sword = fast * 1.25 * 1.15;
         final double execute = sword * 1.21;
-        final double geared = (execute + 3.0) * 1.15;
+        final double geared = (execute + 3.0) * 1.25;
         assertEquals(fast, probe.at(Lane.FAST_TURN), EPS);
         assertEquals(sword, probe.at(Lane.SWORD_MULTIPLIER), EPS);
         assertEquals(execute, probe.at(Lane.EXECUTE), EPS);
@@ -163,7 +163,7 @@ class MeleeCoreTest {
 
         final FighterState above = fighter(weapon(SWORD, Map.of()));
         above.damage(13.99);
-        final Probe missed = new Probe(6, 99, 99);
+        final Probe missed = new Probe(25, 99, 99); // Fast Turn chance is 20% at I (10 + 10/lvl); 25 misses
         missed.resolver().highest(hit(fighter(weapon), above, 0, Stance.STANDING), raw);
         assertEquals(raw, missed.at(Lane.FAST_TURN), EPS);
         assertEquals(raw * 1.25, missed.at(Lane.SWORD_MULTIPLIER), EPS);
@@ -245,7 +245,7 @@ class MeleeCoreTest {
     }
 
     @Test
-    void unsupportedGeometryItemsAndDeferredStagesDoNotDrawRng() {
+    void nonMeleeAttackersAndUnsupportedWeaponLanesDoNotDrawRng() {
         final FighterState sword = fighter(weapon(SWORD, Map.of("Rekt", 1, "Blacksmith", 1, "Devour", 4,
                 "Greatsword", 5)));
         final FighterState axe = fighter(weapon(AXE, Map.of("Fast Turn", 1, "Thundering Blow", 1, "Rogue", 1)));
@@ -256,7 +256,6 @@ class MeleeCoreTest {
         resolver.resolve(hit(axe, sword, 0, Stance.STANDING));
         final int traced = probe.order.size();
         resolver.resolve(hit(bow, sword, 0, Stance.STANDING));
-        resolver.resolve(hit(sword, bow, 0, Stance.STANDING));
         assertEquals(traced, probe.order.size());
         assertEquals(List.of("Rogue"), probe.inactive);
         assertEquals(0, probe.draws);

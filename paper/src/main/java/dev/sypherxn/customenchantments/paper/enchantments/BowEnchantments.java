@@ -208,8 +208,8 @@ public class BowEnchantments implements Listener {
 
     /**
      * Overdraw starts its clock when the player begins drawing a bow. The shot
-     * handler reads the elapsed hold time, so Quickdraw's early release cannot
-     * satisfy the fully-drawn requirement.
+     * handler reads the elapsed hold time and compares it against the full-draw
+     * clock, or Quickdraw's earlier threshold time when the draw qualifies.
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onBowDrawStart(final PlayerInteractEvent event) {
@@ -308,7 +308,8 @@ public class BowEnchantments implements Listener {
 
         // Quickdraw ran at LOW and scaled the arrow to full velocity. Its shot
         // counts as fully drawn for Sniper and the extra arrows even though the
-        // event force still reports the original partial draw.
+        // event force still reports the original partial draw. Overdraw also
+        // reads the original force and the Quickdraw flag for its earlier ramp.
         final boolean quickdraw = this.quickdrawShots.remove(arrow.getUniqueId());
         final float shotForce = quickdraw ? 1.0f : event.getForce();
 
@@ -342,18 +343,21 @@ public class BowEnchantments implements Listener {
             }
         }
 
-        applyOverdraw(player, bow, enchants, event.getHand(), event.getForce(), shotArrows);
+        applyOverdraw(player, bow, enchants, event.getHand(), quickdraw, event.getForce(), shotArrows);
         applyStraightShot(player, bow, enchants, shotArrows);
     }
 
     /**
      * Overdraw: multiplies the arrow's speed and base damage by the hold ramp.
-     * The fully-drawn hold is measured from the right-click that started the
-     * draw; the original shot force must also be a full draw, so an early
-     * Quickdraw release cannot earn the ramp from wall-clock time alone.
+     * The hold is measured from the right-click that started the draw. A real
+     * full draw must be held past the full-draw clock; a Quickdraw draw at or
+     * above its threshold counts as fully drawn from the pull curve's time to
+     * that threshold, and a Quickdraw bow held to full draw keeps that earlier
+     * start. Below the threshold, or without available Quickdraw, nothing changes.
      */
     private void applyOverdraw(final Player player, final ItemStack bow, final Map<CEnchantment, Integer> enchantments,
-                               final EquipmentSlot hand, final float originalForce, final List<AbstractArrow> arrows) {
+                               final EquipmentSlot hand, final boolean quickdraw, final float originalForce,
+                               final List<AbstractArrow> arrows) {
         final int level = storedLevel(CEnchantments.OVERDRAW, enchantments);
 
         if (level <= 0 || hand == null) return;
@@ -365,15 +369,25 @@ public class BowEnchantments implements Listener {
         final var settings = TuningConfig.fork().overdraw();
         final double heldSeconds = (nowMillis() - started) / 1000.0;
 
-        // Use the force the shot really had, not Quickdraw's internal full marker:
-        // a partial release remains a partial release even if its velocity was
-        // scaled to full power. A missing/NaN force or hold time is not a draw.
-        if (!Float.isFinite(originalForce) || originalForce < 0.999f || !Double.isFinite(heldSeconds)
-                || heldSeconds <= settings.fullDrawSeconds()) return;
+        // A missing/NaN force or hold time is not a draw.
+        if (!Float.isFinite(originalForce) || !Double.isFinite(heldSeconds)) return;
+
+        // A partial Quickdraw shot already rolled at LOW; a full draw never
+        // rolls or notifies Quickdraw again, so only check availability.
+        final int quickdrawLevel = quickdraw
+                ? storedLevel(CEnchantments.QUICKDRAW, enchantments)
+                : (originalForce >= 0.999f && EnchantUtils.isAvailable(CEnchantments.QUICKDRAW, player, enchantments)
+                    ? storedLevel(CEnchantments.QUICKDRAW, enchantments) : 0);
+        final var quickdrawSettings = TuningConfig.fork().quickdraw();
+        final boolean qualifies = originalForce >= 0.999f
+                || (quickdrawLevel > 0 && quickdrawSettings.reaches(quickdrawLevel, originalForce));
+        final double rampStart = settings.rampStartSeconds(quickdrawSettings, quickdrawLevel, originalForce);
+
+        if (!qualifies || heldSeconds <= rampStart) return;
         if (!EnchantUtils.isEventActive(CEnchantments.OVERDRAW, player, bow, enchantments)) return;
 
-        final double speed = settings.speedMultiplier(level, heldSeconds);
-        final double damage = settings.damageMultiplier(level, heldSeconds);
+        final double speed = settings.speedMultiplier(level, heldSeconds, rampStart);
+        final double damage = settings.damageMultiplier(level, heldSeconds, rampStart);
 
         for (final AbstractArrow arrow : arrows) {
             arrow.setVelocity(arrow.getVelocity().multiply(speed));

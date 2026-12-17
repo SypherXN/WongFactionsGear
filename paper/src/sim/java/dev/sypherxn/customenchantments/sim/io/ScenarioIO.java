@@ -193,7 +193,6 @@ public final class ScenarioIO {
             throw invalid(textPath + ".setups", "expected a non-empty list of setup mappings");
         }
         final var entries = new ArrayList<FieldEntry>();
-        boolean bow = false;
         for (int i = 0; i < list.size(); i++) {
             final String entryPath = textPath + ".setups[" + i + "]";
             final Map<?, ?> entry = requireMapping(list.get(i), entryPath);
@@ -207,10 +206,6 @@ public final class ScenarioIO {
             }
             final Setup setup = parseSetupMap(setupMap, entry.containsKey("setup") ? entryPath + ".setup" : entryPath,
                     tuning, !entry.containsKey("setup"));
-            if (i == 0) bow = setup.bow();
-            else if (bow != setup.bow()) {
-                throw invalid(textPath + ".setups[" + i + "]", "field mixes melee and bow categories");
-            }
             entries.add(new FieldEntry(entryName, setup));
         }
         final DuelPolicy policy = patch.apply(DuelPolicy.DEFAULT);

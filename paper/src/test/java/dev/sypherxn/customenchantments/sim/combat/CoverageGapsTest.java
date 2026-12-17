@@ -90,9 +90,8 @@ class CoverageGapsTest {
             "Aegis",       // needs more than 8 - level distinct recent attackers
             "Anti Gank",   // needs more than 6 - level distinct recent attackers on the wielder
             "Lightning",   // damages only entities near the arrow other than its direct victim and the shooter
-            "Pacify",      // freezes the victim's Rage gain; Rage cannot be carried by a bow
-            "Arrow Break", // an axe held against an incoming arrow; melee-vs-bow matchups are rejected
-            "Greatsword",  // a sword held against a bow; melee-vs-bow matchups are rejected
+            "Pacify",      // accepted but unmodeled; current locked bow loadouts do not carry it
+            "Arrow Break", // accepted but unmodeled; current locked axe loadouts do not carry it
             "Rogue",      // rear attacks are not possible
             "Clarity",    // blindness does not affect fixed targeting
             "Gears"));    // speed does not affect fixed positioning or cadence
@@ -106,7 +105,7 @@ class CoverageGapsTest {
         // The entries that used to be silent gaps are now modeled, so they are not in the inert list.
         for (final String modeled : List.of("Poisoned", "Voodoo", "Blessed", "Overload", "Blood Lust", "Rocket Escape",
                 "Curse", "Nursery", "Protection", "Hell Forged", "Blizzard", "Acid Rain", "Sand Storm", "Radiant",
-                "Intimidate")) {
+                "Intimidate", "Greatsword")) {
             assertTrue(roster.contains(modeled), modeled);
             assertFalse(NATURALLY_INERT.contains(modeled), modeled);
         }
@@ -143,18 +142,32 @@ class CoverageGapsTest {
                 new ArmorPiece(ArmorMaterial.DIAMOND, 0, 0, Map.of()))), 0));
         assertEquals(noAegis.trace.get(Lane.GEAR_SET), withAegis.trace.get(Lane.GEAR_SET), EPS);
 
-        // Pacify needs a Rage victim and Rage cannot sit on a bow; Arrow Break needs melee against arrows.
+        // Pacify cannot sit on a bow, and Pacify and Arrow Break stay inert in mixed matchups.
         assertThrows(IllegalArgumentException.class, () -> SPACE.validate(BowKit.bow(0, Map.of("Rage", 3))));
+        final Setup plainBow = BowKit.bow(0, Map.of());
+        final Setup arrowAxe = axe(Map.of());
         final Setup breaker = axe(Map.of("Arrow Break", 3));
-        assertThrows(IllegalArgumentException.class, () -> new Matchup(TUNING).run(breaker, BowKit.bow(0, Map.of()), 1, 1L));
+        assertEquals(new Matchup(TUNING).run(arrowAxe, plainBow, 8, 1L),
+                new Matchup(TUNING).run(breaker, plainBow, 8, 1L));
+        final Setup rager = SWORD.withWeapon(new Weapon(WeaponType.NETHERITE_SWORD, 0, Map.of("Rage", 3)));
+        final Setup pacifier = BowKit.bow(0, Map.of("Pacify", 3));
+        assertEquals(new Matchup(TUNING).run(plainBow, rager, 8, 1L),
+                new Matchup(TUNING).run(pacifier, rager, 8, 1L));
 
-        // Greatsword needs a target holding a bow; Rogue cannot be behind a facing target.
+        // Greatsword needs a target holding a bow (now reachable in mixed matchups); Rogue cannot be behind a facing target.
         final var plainSword = new Probe(0);
         plainSword.resolver.resolve(hit(fighter(SWORD), fighter(SWORD), 0));
         final var greatsword = new Probe(0);
         greatsword.resolver.resolve(hit(fighter(SWORD.withWeapon(new Weapon(WeaponType.NETHERITE_SWORD, 0,
                 Map.of("Greatsword", 5)))), fighter(SWORD), 0));
         assertEquals(plainSword.trace.get(Lane.SWORD_MULTIPLIER), greatsword.trace.get(Lane.SWORD_MULTIPLIER), EPS);
+        final var plainVsBow = new Probe(0);
+        plainVsBow.resolver.resolve(hit(fighter(SWORD), fighter(plainBow), 0));
+        final var greatVsBow = new Probe(0);
+        greatVsBow.resolver.resolve(hit(fighter(SWORD.withWeapon(new Weapon(WeaponType.NETHERITE_SWORD, 0,
+                Map.of("Greatsword", 5)))), fighter(plainBow), 0));
+        assertTrue(greatVsBow.trace.get(Lane.SWORD_MULTIPLIER) > plainVsBow.trace.get(Lane.SWORD_MULTIPLIER),
+                "Greatsword bonus must apply against a bow holder");
         final var plainRogue = new Probe(0);
         plainRogue.resolver.resolve(hit(fighter(axe(Map.of())), fighter(SWORD), 0));
         final var rogue = new Probe(0);

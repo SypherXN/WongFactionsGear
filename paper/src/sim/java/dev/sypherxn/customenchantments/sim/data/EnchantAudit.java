@@ -4,7 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
 
-/** Explicit dispositions for bundled enchants that cannot affect a straight-on duel. */
+/** Explicit dispositions for bundled enchants that cannot affect or are not modeled in a straight-on duel. */
 public final class EnchantAudit {
     private EnchantAudit() {}
 
@@ -12,9 +12,8 @@ public final class EnchantAudit {
             "Aegis", "needs more than 8 - level distinct recent melee attackers; the duel has one",
             "Anti Gank", "needs more than 6 - level distinct recent attackers; the duel has one",
             "Lightning", "excludes the shooter and direct arrow victim; missed-arrow block impacts are outside the model",
-            "Pacify", "requires Rage on the target; Rage is sword-only and mixed duels are outside the model",
-            "Arrow Break", "requires a held axe against an incoming arrow; mixed duels are outside the model",
-            "Greatsword", "requires a sword against a bow or crossbow; mixed duels are outside the model",
+            "Pacify", "accepted but unmodeled: current locked bow loadouts do not carry it; no bow lane freezes Rage gain",
+            "Arrow Break", "accepted but unmodeled: current locked axe loadouts do not carry it; held-axe arrow cancellation is not modeled",
             "Rogue", "requires a rear attack; both fighters face each other",
             "Clarity", "accepted for explicit loadouts; blindness does not affect fixed targeting or cadence",
             "Gears", "accepted for explicit loadouts; speed does not affect fixed positioning or cadence");

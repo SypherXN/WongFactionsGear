@@ -126,7 +126,9 @@ public final class SimMain {
         final SetupSpace space = new SetupSpace(tuning);
         space.validateMatchup(a.setup(), b.setup());
 
-        final WinRate rate = new Matchup(tuning, policy, new CombatResolver(), threads).run(a.setup(), b.setup(), trials, seed);
+        final var result = new Matchup(tuning, policy, new CombatResolver(), threads)
+                .runDetailed(a.setup(), b.setup(), trials, seed);
+        final WinRate rate = result.rate();
         printHeader(out, "Matchup");
         out.println("A: " + a.name());
         out.println("B: " + b.name());
@@ -144,7 +146,21 @@ public final class SimMain {
                 rate.winsA(), rate.winsB(), rate.draws(), rate.winsB(), rate.winsA(),
                 rate.pWinA(), rate.pWinB(), rate.pDraw(), rate.scoreA(), rate.scoreB());
         printModel(out);
+        out.printf(Locale.ROOT, "Draw split: timeouts=%d doubleKOs=%d%n", result.timeouts(), result.doubleKos());
+        printFighterMetrics(out, "A", result.a());
+        printFighterMetrics(out, "B", result.b());
         return 0;
+    }
+
+    private static void printFighterMetrics(final PrintStream out, final String side, final Matchup.FighterMetrics metrics) {
+        out.printf(Locale.ROOT, "Closeness %s (mean/min/max): minOpponentHp=%s damageDealt=%s timeoutHp=%s killTicks=%s%n",
+                side, formatStats(metrics.minOpponentHp()), formatStats(metrics.damageDealt()),
+                formatStats(metrics.timeoutHp()), formatStats(metrics.killTicks()));
+    }
+
+    private static String formatStats(final Matchup.Stats stats) {
+        return stats.count() == 0 ? "n/a" : String.format(Locale.ROOT, "%.6f/%.6f/%.6f",
+                stats.mean(), stats.min(), stats.max());
     }
 
     private static int balance(final String[] args, final PrintStream out, final SimTuning defaults) throws IOException {

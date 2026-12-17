@@ -140,7 +140,7 @@ class DurabilityTest {
     void anyBrokenPieceEndsTheGearSetBonus() {
         final Setup phantom = armored(SWORD.withGearSet("phantom"), ArmorMaterial.GEAR_SET, 0, Map.of());
         final var wearer = fighter(phantom);
-        assertEquals(15.0, wearer.gearEffects().damageDealtPp(), EPS);
+        assertEquals(25.0, wearer.gearEffects().damageDealtPp(), EPS);
         assertEquals(24.0, wearer.setup().armorPoints(), EPS);
         assertTrue(wearer.damageArmor(ArmorSlot.FEET, 560));
         assertEquals(0.0, wearer.gearEffects().damageDealtPp(), EPS);

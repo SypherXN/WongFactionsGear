@@ -117,7 +117,7 @@ class ScenarioIOTest {
     }
 
     @Test
-    void missingMalformedUnsupportedAndMixedInputsFailClearly(@TempDir final Path temp) throws Exception {
+    void missingMalformedUnsupportedInputsFailClearlyAndMixedFieldsLoad(@TempDir final Path temp) throws Exception {
         final Path missing = temp.resolve("does-not-exist.yml");
         final IOException missingError = assertThrows(IOException.class, () -> ScenarioIO.readSetup(missing, tuning));
         assertTrue(missingError.getMessage().contains("file not found"));
@@ -171,9 +171,12 @@ class ScenarioIOTest {
                     weapon:
                       type: BOW
                 """);
-        final IllegalArgumentException mixedError = assertThrows(IllegalArgumentException.class,
-                () -> ScenarioIO.readField(mixedField, tuning));
-        assertTrue(mixedError.getMessage().contains("mixes melee and bow"), mixedError.getMessage());
+        final Field loaded = ScenarioIO.readField(mixedField, tuning);
+        assertEquals(2, loaded.entries().size());
+        assertEquals("sword", loaded.entries().get(0).name());
+        assertEquals("bow", loaded.entries().get(1).name());
+        assertFalse(loaded.entries().get(0).setup().bow());
+        assertTrue(loaded.entries().get(1).setup().bow());
     }
 
     static Path resourcesDir() {

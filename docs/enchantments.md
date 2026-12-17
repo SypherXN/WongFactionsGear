@@ -85,7 +85,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Ninja** (`NINJA`) | Elite | 2 | Equipped | Infinite `SPEED`, `HEALTH_BOOST` at `level`. |
 | **Overload** (`OVERLOAD`) | Legendary | 5 | Equipped | Infinite `HEALTH_BOOST` at `level` (+2 hearts/lvl; strongest worn wins). |
 | **Obsidianshield** (`OBSIDIANSHIELD`) | Elite | 1 | Equipped | Infinite `FIRE_RESISTANCE`. |
-| **Cyborg** (`CYBORG`) | Elite | 1 | Equipped | Infinite `SPEED I`, `STRENGTH I`, `JUMP_BOOST I`. |
+| **Cyborg** (`CYBORG`) | Elite | 1 | Equipped | Infinite `SPEED I`, `STRENGTH II`, `JUMP_BOOST I`. |
 | **Clarity** (`CLARITY`) | Elite | 3 | Passive | Cancels `BLINDNESS` effects with level `<= highest(3, wornLevel)`. |
 | **Hardened** (`HARDENED`) | Elite | 3 | On-armor-wear (`HIGH`) | Each remaining durability wear point has `[10, 20, 30]%` chance to be skipped. |
 | **Nursery** (`NURSERY`) | Simple | 5 | On-move (`5% + 5%/lvl`) | Heals `1.0 HP` at most once per `20` ticks. |
@@ -150,7 +150,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
 | **Rage** (`RAGE`) | Legendary | 6 | On-hit | Stacks multiplier by `level * 0.1` per hit, hard-capped at `MaxRageLevel` (`4.0x`); resets after `2s` without a hit (or on taking damage if `Break-Rage-On-Damage: true`). (`Sword`) |
-| **Fast Turn** (`FASTTURN`) | Legendary | 2 | On-hit (`5% + 5%/lvl`) | Multiplies hit by `1 + 1/3` (`1.333×`). |
+| **Fast Turn** (`FASTTURN`) | Legendary | 2 | On-hit (`10% + 10%/lvl`) | Multiplies hit by `1 + 1/2` (`1.5×`). |
 | **Execute** (`EXECUTE`) | Elite | 7 | Direct melee | `+3.0% * level` damage to targets at `<= 30%` max HP. |
 | **Assassin** (`ASSASSIN`) | Ultimate | 5 | Direct melee | `<= 2.0` blocks: `+5.0% * level` damage; `> 2.0` blocks: `0.9×` damage. |
 | **Enrage** (`ENRAGE`) | Elite | 3 | Direct melee | `+10.0% * level * (1 - health/maxHealth)` damage. |
@@ -171,8 +171,9 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Poison** (`POISON`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `POISON` (II–IV, `5s`). |
 | **Blind** (`BLIND`) | Elite | 2 | On-hit (`5% + 1%/lvl`) | `BLINDNESS` (`level`, `3s`). |
 | **Famished** (`FAMISHED`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `HUNGER II` (`10s`). |
+| **Featherweight** (`FEATHERWEIGHT`) | Unique | 3 | On-hit (`15% + 5%/lvl`) | Grants wielder `HASTE` at `level` for `5s`. |
 | **Insomnia** (`INSOMNIA`) | Simple | 1 | Direct PvP (`10% + 5%/lvl`) | `SLOWNESS II`, `MINING_FATIGUE II`, `NAUSEA I` (`3s`); `6s` per-attacker cooldown on the whole proc. |
-| **Blight** (`BLIGHT`) | Legendary | 3 | On-hit (`15% + 5%/lvl`) | Reduces victim's healing by `25%` (capped) for `3 + (level - 1)s`. |
+| **Blight** (`BLIGHT`) | Legendary | 3 | On-hit (`15% + 5%/lvl`) | Reduces victim's healing by `35%` (capped) for `3 + (level - 1)s`. |
 | **Bounty** (`BOUNTY`) | Ultimate | 3 | On-mob-kill (`5% + 5%/lvl`) | Pays `$2–$8` Vault currency. |
 | **Inquisitive** (`INQUISITIVE`) | Legendary | 5 | On-kill (`50% + 25%/lvl`) | Multiplies dropped XP by `level + 1`. |
 | **Headless** (`HEADLESS`) | Simple | 5 | On-kill (`10% + 10%/lvl`) | Drops player head or eligible mob head. |
@@ -240,10 +241,10 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 | **Virus** (`VIRUS`) | Unique | 4 | On-hit, melee or projectile (`8% + 4%/lvl`) | Extends active timed Poison/Wither by `[25, 50, 75, 100]%` (cap `20s`) and strips `REGENERATION`. |
 | **Teleportation** (`TELEPORTATION`) | Unique | 5 | On-ally-arrow-hit (`8% + 4%/lvl`) | Teleports shooter to safe spot within `2` blocks of hit ally if within `30` blocks (`10s` CD). |
 | **Farcast** (`FARCAST`) | Unique | 5 | On-melee (`8% + 4%/lvl`) | Defensive; while held, pushes attacker away (`vel 2.0`); `1.5×` chance at `<= 40%` HP (`3s` CD). |
-| **Overdraw** (`OVERDRAW`) | Legendary | 3 | On-shoot, projectile-only | Holding full draw past `1s` ramps over `3s` up to `+25% * level` damage (cap `75%`) and `+5% * level` speed (cap `20%`). |
+| **Overdraw** (`OVERDRAW`) | Legendary | 3 | On-shoot, projectile-only | A tracked bow draw ramps over `3s` up to `+25% * level` damage (cap `75%`) and `+5% * level` speed (cap `20%`). Normally the ramp starts at `1s` and requires full draw; with available Quickdraw it starts at the threshold's draw time, including on a later full-draw release. Partial releases must proc Quickdraw. |
 | **Straight Shot** (`STRAIGHT_SHOT`) | Elite | 1 | On-shoot | Disables arrow gravity and removes arrow after `10s`. |
 | **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR`, melee or projectile (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). Per-attacker cooldown is twice the effect duration (default `[2, 4]s`). |
-| **Quickdraw** (`QUICKDRAW`) | Ultimate | 3 | On-shoot | Releasing at `>= 70% - 10% * (level - 1)` draw (min `30%`) fires at full-draw velocity and counts as full draw for Sniper. |
+| **Quickdraw** (`QUICKDRAW`) | Ultimate | 3 | On-shoot | A partial release at `>= 70% - 10% * (level - 1)` draw (min `30%`) fires at full-draw velocity, counts as full draw for Sniper, and enables Overdraw's earlier ramp. A full-draw release does not roll Quickdraw but can still use its earlier Overdraw ramp. |
 
 ---
 

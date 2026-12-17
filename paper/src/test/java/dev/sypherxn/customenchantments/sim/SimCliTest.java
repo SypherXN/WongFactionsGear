@@ -96,6 +96,10 @@ class SimCliTest {
         assertEquals(0, cap.status, cap.err);
         assertTrue(cap.out.contains("pDraw=1.000000"), cap.out);
         assertTrue(cap.out.contains("pWinA=0.000000"), cap.out);
+        assertTrue(cap.out.contains("Draw split: timeouts=30 doubleKOs=0"), cap.out);
+        assertTrue(cap.out.contains("Closeness A (mean/min/max): minOpponentHp="), cap.out);
+        assertTrue(cap.out.contains("Closeness B (mean/min/max): minOpponentHp="), cap.out);
+        assertTrue(cap.out.contains("killTicks=n/a"), cap.out);
         assertNotEquals(cap.out, fromFile.out);
     }
 
@@ -141,13 +145,6 @@ class SimCliTest {
                 examplesDir().resolve("axe-yeti.yml").toString(), "--trials", "10", "--seed", "1");
         assertNotEquals(0, unsupportedResult.status);
         assertTrue(unsupportedResult.err.contains("Vein Miner"), unsupportedResult.err);
-
-        final Path bow = temp.resolve("bow.yml");
-        Files.writeString(bow, "weapon:\n  type: BOW\n");
-        final Result mixed = run("matchup", "--a", bow.toString(), "--b",
-                examplesDir().resolve("sword-phantom.yml").toString(), "--trials", "10", "--seed", "1");
-        assertNotEquals(0, mixed.status);
-        assertTrue(mixed.err.contains("melee-vs-bow"), mixed.err);
 
         final Result unknownOption = run("matchup", "--a", "x", "--nope", "1");
         assertNotEquals(0, unknownOption.status);

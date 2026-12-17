@@ -7,8 +7,10 @@ import dev.sypherxn.customenchantments.sim.data.SimTuning;
  * One fighter's escape state, shared by the melee and bow resolvers: the pause that Rocket Escape or
  * Feign Death starts, the healing the escaper gets while it lasts, and Rocket Escape's own cooldown.
  *
- * <p>A proc at tick {@code T} pauses new attack windows (both sides) for ticks {@code T} to
- * {@code T + PAUSE_TICKS - 1}. The escaper heals {@link #HEAL_PER_TICK} on ticks {@code T + 1} to
+ * <p>A proc at tick {@code T} pauses new attack windows for ticks {@code T} to
+ * {@code T + PAUSE_TICKS - 1}. In a same-weapon duel the shared window is paused for both sides; in a
+ * mixed melee-vs-bow duel only this fighter's own windows are paused, while the opponent keeps acting.
+ * The escaper heals {@link #HEAL_PER_TICK} on ticks {@code T + 1} to
  * {@code T + PAUSE_TICKS} (10 HP in total), capped by {@link FighterState#heal}. A second proc inside the
  * window keeps the original heal start and extends the end to the later of the two. Nothing else is
  * paused: DoTs, cooldowns and arrows in flight keep ticking. Owned by one {@link FighterState}, so it

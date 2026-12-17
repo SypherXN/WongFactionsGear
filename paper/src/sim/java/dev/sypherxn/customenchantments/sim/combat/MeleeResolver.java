@@ -13,7 +13,7 @@ import java.util.WeakHashMap;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 
-/** Straight-on sword/axe hits. Matchup owns the 10-tick cadence for both weapons. */
+/** Straight-on sword/axe hits. Matchup owns the 10-tick melee cadence in same-weapon and mixed duels. */
 public final class MeleeResolver implements HitResolver {
 
     public static final double RANGE_BLOCKS = 2.0;
@@ -172,7 +172,6 @@ public final class MeleeResolver implements HitResolver {
     }
 
     private static boolean melee(final Hit hit) {
-        return !hit.attacker().setup().bow() && !hit.defender().setup().bow()
-                && hit.attacker().alive() && hit.defender().alive();
+        return !hit.attacker().setup().bow() && hit.attacker().alive() && hit.defender().alive();
     }
 }

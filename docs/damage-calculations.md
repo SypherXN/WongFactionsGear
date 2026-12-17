@@ -53,15 +53,15 @@ On first enable without `strength.yml`, the legacy `CosmicEnchants.DamageModifie
 
 ### Worked Example (Sword vs. Armored Player)
 
-- **Attacker**: Netherite Sword (`8` base) + Sharpness VII (`+4.0` flat) + Strength II (`+2.0` after `StrengthDamageListener` trim) + crit (`1.5x`), no Rage stacks yet, `Assassin V` (`<=2` blocks, `1.25x`), wearing `Deathbringer III` (procs, `1.5x`), full `Phantom` GearSet (`+15%` dealt).
+- **Attacker**: Netherite Sword (`8` base) + Sharpness VII (`+4.0` flat) + Strength II (`+2.0` after `StrengthDamageListener` trim) + crit (`1.5x`), no Rage stacks yet, `Assassin V` (`<=2` blocks, `1.25x`), wearing `Deathbringer III` (procs, `1.5x`), full `Phantom` GearSet (`+25%` dealt).
 - **Victim**: Full `Yijki` GearSet (`-20%` taken, `24` armor, `16` toughness), Protection VI on all 4 pieces (`24` EPF -> `80%` EPF cap), `Armored IV` x4 (`29.6 pp`) + `Valor V` x4 while holding a sword (`22.5 pp`).
 - **Step-by-step**:
   1. Vanilla pre-CE base (crit): `(8 + 4) * 1.5 + 2 = 20.0`? *(Note: in Java Edition, Strength adds before crit, or in Paper `(8 + 2) * 1.5 + 4 = 19.0`; `StrengthDamageListener` trims `4.0` excess Strength II at `NORMAL` -> `15.0` or `16.0`; assume `raw = 16.0` entering `HIGHEST`.)*
   2. Incoming CE reduction: `29.6 + 22.5 = 52.1 pp` (under `80.0` cap) -> `16.0 * (1 - 0.521) = 7.664`.
   3. Deathbringer (`1.5x`): `7.664 * 1.5 = 11.496`.
   4. Assassin V (`1.25x`): `11.496 * 1.25 = 14.37`.
-  5. GearSets: Phantom (`1.15x`) * Yijki (`0.80x`): `14.37 * 1.15 * 0.80 = 13.2204`.
-  6. Finalizer rounds to `13.22` base damage, then vanilla armor (`24` armor, `16` toughness) and `80%` EPF cap reduce `13.22` to final HP lost.
+  5. GearSets: Phantom (`1.25x`) * Yijki (`0.80x`): `14.37 * 1.25 * 0.80 = 14.37`.
+  6. Finalizer rounds to `14.37` base damage, then vanilla armor (`24` armor, `16` toughness) and `80%` EPF cap reduce `14.37` to final HP lost.
 
 ---
 
@@ -71,7 +71,7 @@ Sources: `config.yml`, `Enchantment-Types.yml`, `CustomManager.java`, `Enchantme
 
 - **CE Slot & Level Limits**: `Settings.EnchantmentOptions.Limit.Default-Limit: 12` and `Default-Base-Limit: 9` (an item starts at 9 CE enchant slots; Slot Crystals raise it by 1 each up to the max of 12; `Check-Perms: false` uses permission nodes if granted; `IncludeVanillaEnchantments: false` means vanilla enchants do **not** consume CE's slot cap, though `TransmogScroll.Count-Vanilla-Enchantments: true` counts them for lore). `UnSafe-Enchantments: true` allows CE books/enchants above `MaxPower`.
 - **Vanilla +2 Over Max Assumption**: CustomEnchantments has no anvil/enchant-table override raising vanilla caps. Vanilla enchants listed at `+2` over vanilla max (e.g., Sharpness VII, Power VII, Protection VI) assume server-provided kits/anvils/items.
-- **Proc Chance Formula** (`CEnchantment.chanceSuccessful`): `chance% = Base + Increase * (level - 1)`. Standard enchants pass when `roll(0..100) <= scaledChance`; `Deathbringer` uses exact `roll < scaledChance`.
+- **Proc Chance Formula** (`CEnchantment.chanceSuccessful`): `chance% = Base + Increase * (level - 1)`. Standard enchants pass when `roll(0..99) <= scaledChance`; `Deathbringer` uses exact `roll < scaledChance`.
 - **Melee activation vs. application**: In the Rage, Sword, Axe and cross-delivery Bow combat stages, `WeaponHit.fromDamage` resolves the attacker's main-hand enchant map; the Sword, Axe and Bow headings below are not runtime material restrictions. For example, command-applied Execute on an axe, Rekt on a sword, or a melee swing with a bow carrying `Pull`/`Piercing`/`Longbow` can proc (with `Sniper`/`Eagle Eye`/`Overdraw` remaining projectile-data only). This does not supply projectile data such as draw force or shot origin, or remove an effect's requirements for its victim, damage cause or landed damage.
 - **Projectile activation vs. application**: For projectile hits, `WeaponHit.fromDamage` resolves the projectile's player shooter and recorded firing weapon (`AbstractArrow#getWeapon`, `Trident#getItemStack`, else the defensive `BowUtils` shot snapshot) and reads stored enchants with `EnchantmentBookSettings`; there is no carrier-material gate. Generic cross-delivery bow effects (`Longbow`, `Pull`, `Piercing`, `Snare`, `Poison Shot`, `Venom`, `Virus`, `Tether`, `Unfocus` application, `Pacify`, `Arrow Lifesteal`, entity-hit `Infernal`/`Explosive`/`Hellfire`) work on melee and projectile hits whenever the held/fired weapon carries them, including a crossbow, trident, or command-enchanted item. `Unfocus`'s damage reduction still scales only the unfocused entity's projectile/arrow hits, never their melee hit, and preserves mob-shooter arrows; `Longbow`'s victim condition (target holding `BOW` or `CROSSBOW`) still applies. Mechanic-locked bow enchants keep their own events and never activate from the wrong delivery: draw/shot (`Quickdraw`, `Overdraw`, `Multi Arrow`, `Straight Shot`), projectile shot-data (`Sniper` needs captured shot force plus impact; `Eagle Eye` needs a real arrow shot origin in the impact world), projectile-impact (`Sticky Shot`, `Boom`, `Lightning`, `Healing`, `Teleportation`) and defensive (`Farcast`, `Arrow Break`, `Arrow Deflect`). `onLand`/`onBowBlockImpact` remain projectile-impact handlers on `WeaponHit.arrow`. The two `HIGHEST` bow damage lanes are explicitly ordered (`onArrowDamage` then `onBowDamageModifiers`, with a cancellation guard between them).
 - **Tool / utility activation vs. application**: `Reforged`, `Telepathy`, `Haste`, `Oxygenate`, `Magnet`, `Obsidian Destroyer`, `Auto Sell`, `Skilling`, `Training`, and `Hell Forged` read stored enchants from the item actually used or held; there is no `Enchantment-Type`/`canEnchantItem`/carrier-material activation gate. Remaining guards are mechanics or missing data, not carrier type: the block/drop/wear event must exist, `Hell Forged` needs positive item damage to repair (`getDurability(item) > 0`), `Skilling`/`Training` route by mcMMO skill family (gathering vs combat), and `Overdraw` draw tracking still requires a real `BOW` draw. Death-credit enchants (`Headless`, `Revenge`, `Inquisitive`, `Bounty`, `Charge`, `Decapitation`, `Self Destruct`, `Recover`) read the killer's or wearer's stored enchants directly without material filters. `Enchantment-Types.yml`, `EnchantmentBookSettings`, and book-application checks still restrict how an enchant is applied.
@@ -90,7 +90,7 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Sword`, `Sword-with-Coppe
 | Enchant | Max | Kind | Exact Modifier (per level / at max) | Lane / Conditions | Proc Chance (`Base + Inc*(L-1)`) |
 | --- | --- | --- | --- | --- | --- |
 | Rage | VI | Multiplier (stacking) | Hit 1: `1.0x`; follow-ups add `+0.1 * L` per hit, hard-capped at `MaxRageLevel: 4` (max `4.0x`) | `RageEnchantments` (`HIGHEST`, `multiply`, after shared layer and before weapon lanes; `Sword` application type). Resets after 2s without hit; `Break-Rage-On-Damage: false`. | Always-on |
-| Fast Turn | II | Multiplier | `1.3333x` (`+1/3`, `1 + 1/3.0`) | `SwordEnchantments` (`HIGHEST`, `multiply`) | `5%` / `10%` (`5 + 5*(L-1)`) |
+| Fast Turn | II | Multiplier | `1.5x` (`+1/2`, `1 + 1/2.0`) | `SwordEnchantments` (`HIGHEST`, `multiply`) | `10%` / `20%` (`10 + 10*(L-1)`) |
 | Assassin | V | Budgeted bonus / Penalty | `<= 2.0` blocks: `1 + 0.05*L` (`1.05x`..`1.25x`); `> 2.0` blocks: `0.90x` | Direct melee. Close bonus via `addBonus` (multiplies with Enrage & Greatsword); far penalty via `multiply`. | Always-on |
 | Enrage | III | Budgeted bonus | `1 + 0.10 * L * (1 - HP/MaxHP)` (up to `+30%` at III at 0 HP; `+15%` at 50% HP) | Direct melee. Combined with Assassin & Greatsword via `addBonus`. | Always-on |
 | Greatsword | V | Budgeted bonus | `1 + 0.04*L` (`1.04x`..`1.20x`) | Direct melee vs target holding `BOW` or `CROSSBOW`. Combined via `addBonus`. | Always-on |
@@ -150,7 +150,7 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Bow`, `Weapons`, `Sword-A
 | Enchant | Max | Kind | Exact Modifier (per level / at max) | Lane / Conditions | Proc Chance (`Base + Inc*(L-1)`) |
 | --- | --- | --- | --- | --- | --- |
 | Venom | V | Flat HP burst + Poison | `+1.25 * L` HP (`+1.25`..`+6.25` HP) + Poison `I`–`V` (`2s`) | Melee or projectile hit via `WeaponHit.fromDamage`: burst at `LOWEST` via `applyOutgoingBonus` (becomes part of `raw` base); Poison at `MONITOR`, deferred `Virus` after it. | `10% + 5%*(L-1)` (`10%`..`30%`) |
-| Overdraw | III | Multiplier | Up to `+25% * L` damage (hard cap `+75%`, `1.75x`) & `+5% * L` speed (cap `+20%`) | Projectile-only: needs a tracked bow draw and full draw (`>=0.999f`) held `> 1.0s`, ramps over `3.0s`; missing/NaN force or hold time does not activate or roll. Applied at `HIGHEST` (`multiply`). | Always-on |
+| Overdraw | III | Multiplier | Up to `+25% * L` damage (hard cap `+75%`, `1.75x`) & `+5% * L` speed (cap `+20%`) | Projectile-only: needs a tracked bow draw; normally full draw (`>=0.999f`) held past `1.0s`, then ramps over `3.0s`. Available Quickdraw moves the ramp start to its threshold draw time, including a full-draw release; partial releases must proc Quickdraw. Missing/NaN force or hold time does not activate or roll. Applied at `HIGHEST` (`multiply`). | Always-on |
 | Piercing | III | Multiplier | `2.0x` | Any melee or projectile hit whose weapon carries it (resolved via `WeaponHit.fromDamage`, any item); `BowEnchantments` (`HIGHEST`, `multiply`) | `5% + 5%*(L-1)` (`5%`/`10%`/`15%`) |
 | Sniper | V | Budgeted bonus | `1.5x` / `2.0x` / `2.5x` / `3.0x` / `3.5x` | Projectile-only: needs captured arrow shot force and impact: draw `>= 0.9` (or Quickdraw) & impact in top `25%` of target bounding box (`addBonus`). | Always-on |
 | Longbow | IV | Budgeted bonus | `+5% * L` (`1.05x`..`1.20x`) | Any melee or projectile hit whose weapon carries it (resolved via `WeaponHit.fromDamage`, any item); target holding `BOW` or `CROSSBOW` (`addBonus`). | Always-on |
@@ -169,9 +169,9 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Bow`, `Weapons`, `Sword-A
 | --- | --- | --- | --- | --- |
 | Bow | Power | V | VII | `+25% * (L + 1)` of base arrow damage: `+150%` (`2.5x`) at V, `+200%` (`3.0x`) at VII |
 | Bow | Flame / Punch | I / II | III / IV | Flame ignites target (5s burn = ~4 HP DoT); Punch adds knockback (utility) |
-| Crossbow | Piercing / Multishot / Quick Charge | IV / I / III | VI / III / V | No CE enchants apply to Crossbow (`Enchantment-Types.yml`). |
-| Trident | Impaling | V | VII | `+2.5 * L` melee/thrown vs aquatic mobs (`+12.5` at V, `+17.5` at VII). No CE enchants. |
-| Mace | Density / Breach | V / IV | VII / VI | Density `+0.5 * L` HP/block fallen; Breach `-15% * L` armor effectiveness. No CE enchants. |
+| Crossbow | Piercing / Multishot / Quick Charge | IV / I / III | VI / III / V | CE Bow books do not normally apply to crossbows; force-applied effects can activate as described above. |
+| Trident | Impaling | V | VII | `+2.5 * L` melee/thrown vs aquatic mobs (`+12.5` at V, `+17.5` at VII). Force-applied CE effects can activate as described above. |
+| Mace | Density / Breach | V / IV | VII / VI | Density `+0.5 * L` HP/block fallen; Breach `-15% * L` armor effectiveness. Force-applied CE effects can activate as described above. |
 
 ---
 
@@ -245,18 +245,18 @@ Requires all 4 matching pieces equipped. Applied in `GearSetsListeners` at the e
 
 | Set | PvP `damage-dealt` | `damage-taken` | `mob-damage-dealt` | `bow-damage-dealt` | Other Combat Effects |
 | --- | --- | --- | --- | --- | --- |
-| Yeti | `+10%` (`1.10x`) | `-7.5%` (`0.925x`) | `0%` | `0%` | None |
-| Phantom | `+15%` (`1.15x`) | `0%` | `0%` | `0%` | `SPEED:4` |
+| Yeti | `+15%` (`1.15x`) | `-7.5%` (`0.925x`) | `0%` | `0%` | None |
+| Phantom | `+25%` (`1.25x`) | `0%` | `0%` | `0%` | `SPEED:4` |
 | Yijki | `0%` | `-20%` (`0.80x`) | `0%` | `0%` | None |
-| Traveller | `+20%` (`1.20x`) | `0%` | `0%` | `0%` | None |
+| Traveller | `+35%` (`1.35x`) | `0%` | `0%` | `0%` | None |
 | Grinder | `0%` | `0%` | `+25%` (`1.25x`) | `0%` | `2.0x` mob XP & eligible drops |
-| Ranger | `0%` | `-5%` (`0.95x`) | `0%` | `+30%` (`1.30x`, plain `BOW` only) | `SPEED:4` |
+| Ranger | `0%` | `-5%` (`0.95x`) | `0%` | `+40%` (`1.40x`, plain `BOW` only) | `SPEED:4` |
 
 ---
 
 ## 6. Durability Vulnerabilities (Not HP Damage)
 
-See [durability-modifier.md](file:///C:/Users/mattg/projects/WongFactionsGear/docs/durability-modifier.md) for the base durability scaling pipeline. These three enchants do **not** add HP damage; on a landed player hit (`MONITOR`), they apply a timed `DurabilityModifier` vulnerability debuff (`1.0 + tier * Multiplier-Per-Tier`). Disintegrate and Demon Forged scale their tier from the finalized pre-armor damage (`event.getDamage()` after `HitAccumulator` finalization, before vanilla armor/Protection mitigation):
+See [durability-modifier.md](durability-modifier.md) for the base durability scaling pipeline. These three enchants do **not** add HP damage; on a landed player hit (`MONITOR`), they apply a timed `DurabilityModifier` vulnerability debuff (`1.0 + tier * Multiplier-Per-Tier`). Disintegrate and Demon Forged scale their tier from the finalized pre-armor damage (`event.getDamage()` after `HitAccumulator` finalization, before vanilla armor/Protection mitigation):
 
 | Enchant | Item | Max | Tier Formula (`1..4` cap) | Multiplier Range (Tier 1..4) | Duration | Proc Chance |
 | --- | --- | --- | --- | --- | --- | --- |

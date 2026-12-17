@@ -197,8 +197,14 @@ class BowProjectileHitTest {
 
         final String overdraw = method(source, "private void applyOverdraw(");
         assertTrue(overdraw.contains("started == null"));
-        assertTrue(overdraw.indexOf("originalForce < 0.999f") < overdraw.indexOf("isEventActive(CEnchantments.OVERDRAW"));
+        final int overdrawRoll = overdraw.indexOf("isEventActive(CEnchantments.OVERDRAW");
+        assertTrue(overdraw.indexOf("originalForce >= 0.999f") > 0
+                && overdraw.indexOf("originalForce >= 0.999f") < overdrawRoll);
+        assertTrue(overdraw.indexOf("!qualifies || heldSeconds <= rampStart") < overdrawRoll);
         assertTrue(overdraw.contains("Double.isFinite(heldSeconds)"));
+        assertTrue(overdraw.contains("EnchantUtils.isAvailable(CEnchantments.QUICKDRAW")
+                && overdraw.indexOf("EnchantUtils.isAvailable(CEnchantments.QUICKDRAW") < overdrawRoll,
+                "a full draw checks Quickdraw availability without rerolling or notifying it");
 
         final String shoot = method(source, "public void onBowShoot(");
         assertTrue(shoot.contains("Float.isFinite(shotForce)"), "missing shot force is not stored as Sniper data");

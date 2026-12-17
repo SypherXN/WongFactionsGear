@@ -17,14 +17,15 @@ import dev.sypherxn.customenchantments.sim.data.SimTuning;
 import dev.sypherxn.customenchantments.sim.data.SimTuning.Values;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 
-/** Save checkpoints and trial-local cooldowns; a new FighterState has no prior claims. */
+/**
+ * Save checkpoints and trial-local cooldowns; the state belongs to the {@link FighterState}, so it is
+ * shared by the melee and bow resolvers in mixed duels and starts fresh with every trial's fighters.
+ */
 final class MeleeSaves {
 
     private static final int TICKS_PER_SECOND = 20;
@@ -33,7 +34,7 @@ final class MeleeSaves {
 
     private enum Cooldown { INVERSION, BULWARK, FEIGN, LAST_STAND, UNDYING }
 
-    private static final class State {
+    static final class State {
         final Map<Cooldown, Long> readyAt = new EnumMap<>(Cooldown.class);
         long hiddenUntil;
         int feignLevel;
@@ -46,15 +47,12 @@ final class MeleeSaves {
         }
     }
 
-    private final Map<FighterState, State> states = Collections.synchronizedMap(new WeakHashMap<>());
-
     boolean hidden(final FighterState fighter) {
-        final State state = states.get(fighter);
-        return state != null && fighter.alive() && fighter.tick() < state.hiddenUntil;
+        return fighter.alive() && fighter.tick() < fighter.saves().hiddenUntil;
     }
 
     private State state(final FighterState fighter) {
-        return states.computeIfAbsent(fighter, ignored -> new State());
+        return fighter.saves();
     }
 
     Attempt begin(final Hit hit, final ToIntFunction<Hit> roll, final ToDoubleFunction<Hit> combinedRoll) {
@@ -241,8 +239,8 @@ final class MeleeSaves {
         }
 
         void resolved(final double finalDamage) {
-            final State attacker = states.get(hit.attacker());
-            if (finalDamage > 0.0 && attacker != null && hit.tick() < attacker.hiddenUntil
+            final State attacker = hit.attacker().saves();
+            if (finalDamage > 0.0 && hit.tick() < attacker.hiddenUntil
                     && FeignDeathSettings.endsAfter(attacker.feignLevel, ++attacker.feignHits)) {
                 attacker.hiddenUntil = 0;
             }

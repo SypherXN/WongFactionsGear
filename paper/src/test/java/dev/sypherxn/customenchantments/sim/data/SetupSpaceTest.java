@@ -85,8 +85,10 @@ class SetupSpaceTest {
         for (int i = 0; i <= tuning.ceSlotCap(); i++) overCap.put("enchant " + i, 1);
         rejected("weapon.enchants: exceeds configured CE slot cap", () ->
                 space.validate(new Setup(new Weapon(WeaponType.DIAMOND_SWORD, 0, overCap))));
-        rejected("matchup.weapon", () -> space.validateMatchup(new Setup(new Weapon(WeaponType.NETHERITE_AXE)),
-                new Setup(new Weapon(WeaponType.BOW))));
+        space.validateMatchup(new Setup(new Weapon(WeaponType.NETHERITE_AXE)),
+                new Setup(new Weapon(WeaponType.BOW)));
+        space.validateMatchup(new Setup(new Weapon(WeaponType.BOW)),
+                new Setup(new Weapon(WeaponType.NETHERITE_SWORD)));
     }
 
     @Test

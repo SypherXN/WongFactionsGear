@@ -99,9 +99,9 @@ Enchantments:
     Info:
       Name: '&e&lPiercing &7(&bI-&bIII&7)'
       Description:
-        - '&7Has a chance to deal'
-        - '&7double damage to your enemy.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Arrow hits or melee strikes with'
+        - '&7this bow can deal double damage.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
@@ -138,8 +138,9 @@ Enchantments:
         - '&7When a player kills you in'
         - '&7a combat area, your death'
         - '&7blast damages and knocks'
-        - '&7back enemies and destroys'
-        - '&7unprotected drops.'
+        - '&7back nearby enemies and clears'
+        - '&7nearby items already on the ground.'
+        - '&7It does not delete your death drops.'
         - '&7Stacking: Each worn piece triggers a separate blast.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -244,9 +245,9 @@ Enchantments:
     Rarity: 'Unique'
     Tuning:
       # DOC Cosmic's Vampire heals up to 3 HP a few seconds after a strike (III = 3 HP).
-      # FORK Chance stays the existing 5% + 5% per level. HP healed at levels I-III, never above 3.
+      # FORK HP healed at levels I-III, capped at 3.
       Heal: [1.0, 2.0, 3.0]
-      # FORK Seconds between the strike and the heal. One heal may be pending per wielder, and a death cancels it.
+      # FORK Seconds from the proc to the heal. Death, quitting or changing worlds cancels the one pending heal.
       Delay-Seconds: 3.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Vampire'
@@ -260,7 +261,7 @@ Enchantments:
       Description:
         - '&7A strike has a chance to heal you'
         - '&c1 HP&7 per level after &c3 seconds&7.'
-        - '&7By default, only one heal can be pending.'
+        - '&7Only one heal can be pending.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -299,9 +300,9 @@ Enchantments:
     Info:
       Name: '&e&lHealing &7(&bI-&bIII&7)'
       Description:
-        - '&7Arrow hits restore health to allies.'
-        - '&7Higher levels heal more; the arrow'
-        - '&7can still deal damage.'
+        - '&7An arrow that reaches an ally heals'
+        - '&71 HP plus 1 HP per level a tick later.'
+        - '&7Works even when friendly fire is blocked.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -327,7 +328,8 @@ Enchantments:
       Name: '&e&lBoom &7(&bI-&bIII&7)'
       Description:
         - '&7Arrow impacts can damage and knock'
-        - '&7back nearby enemies and clear drops.'
+        - '&7back nearby enemies, clear drops,'
+        - '&7and remove the arrow.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -347,10 +349,11 @@ Enchantments:
     Info:
       Name: '&e&lVenom &7(&bI-&bV&7)'
       Description:
-        - '&7Arrow hits can deal bonus damage and'
-        - '&7briefly poison enemies.'
-        - '&7Higher levels hit harder and poison more.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Arrow hits or melee strikes with'
+        - '&7this bow can add &c1.25 HP&7 per level'
+        - '&7and poison enemies for &c2 seconds&7.'
+        - '&7Poison strength matches the enchant level.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
@@ -445,7 +448,7 @@ Enchantments:
   #Do not change this line.
   Fast Turn:
     Tuning:
-      Bonus-Damage-Divisor: 3.0 # Final damage is original + original / divisor.
+      Bonus-Damage-Divisor: 2.0 # Running base damage is multiplied by 1 + 1 / divisor.
     Enabled: true
     Rarity: 'Legendary'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -453,13 +456,13 @@ Enchantments:
     MaxPower: 2
     Enchantment-Type: 'Sword'
     Chance-System:
-      Base: 5
-      Increase: 5
+      Base: 10
+      Increase: 10
     Info:
       Name: '&e&lFast Turn &7(&bI-&bII&7)'
       Description:
         - '&7Hits have a chance to deal extra'
-        - '&7damage: by default, an extra third'
+        - '&7damage: by default, an extra half'
         - '&7of the hit.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
@@ -540,11 +543,13 @@ Enchantments:
     Info:
       Name: '&e&lBleed &7(&bI-&bVI&7)'
       Description:
-        - '&7Hits stack bleeding up to &c5 stacks&7 by'
+        - '&7Landed hits can add one Bleed stack,'
+        - '&7up to &c5 stacks&7 on a target by'
         - '&7default. Each deals &c0.5 HP/s&7 before'
-        - '&7armor and slows &c5%&7. Stacks refresh'
-        - '&7and fade after &c5 seconds&7 without a hit.'
-        - '&7Stacking: Main hand only; hits can build Bleed stacks up to its cap.'
+        - '&7armor and slows movement by &c5%&7.'
+        - '&7All stacks expire &c5 seconds&7 after'
+        - '&7the last successful Bleed proc.'
+        - '&7Stacking: Main hand only; successful procs add stacks up to the cap.'
         - ''
         - '&6Enchantable Items: &aAxes'
     Categories:
@@ -555,9 +560,8 @@ Enchantments:
     Rarity: 'Unique'
     Tuning:
       # DOC Always-on (no chance system). Only the wielder's own main-hand weapon counts.
-      # DOC The normal Bleed roll is unchanged; a failed roll makes one extra roll at
-      # DOC boostedChance - baseChance, where boostedChance is capped at 100%.
-      # FORK Bleed-chance multiplier at levels I-III: 8% becomes 10/12/14%.
+      # DOC Bleed rolls once with the boosted threshold, rounded to the nearest integer and capped at 100.
+      # FORK Multiplies the chance threshold from the Bleed level on this weapon (before rolling).
       Factors: [1.25, 1.50, 1.75]
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Deep Wounds'
@@ -604,7 +608,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Elite'
     Tuning:
-      # DOC Chance-based (Enchantments.yml). A proc slows the victim and every enemy around it; allies and the wielder are skipped.
+      # DOC Chance-based (Enchantments.yml). A proc slows the victim and up to 31 nearby enemies; allies and the wielder are skipped.
       # FORK Block radius around the victim (the victim is always included).
       Radius: 3.0
       # FORK Slowness amplifier (1 = Slowness II).
@@ -636,7 +640,7 @@ Enchantments:
     Rarity: 'Ultimate'
     Tuning:
       # DOC Chance-based (Enchantments.yml). A proc splashes part of the primary hit's final damage to nearby enemies.
-      # DOC Splash damage is attributed to the wielder, respects protections and never triggers any enchant (no chaining).
+      # DOC Splash damage is attributed to the wielder, respects protections and does not trigger another Cleave.
       # FORK Share of the primary hit's final damage dealt to each splash target (0.35 = 35%).
       Splash-Share: 0.35
       # FORK Most other enemies one proc may hit; the nearest are picked first. The primary victim is never hit again.
@@ -724,8 +728,8 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # DOC Always-on (no chance system). Direct melee only. Counts distinct players who damaged the wielder recently,
-      # DOC excluding the current victim. The bonus needs more than (6 - level) of them (2 at IV, so 3 attackers give the first bonus).
+      # DOC No chance roll. While held, counts distinct hostile players whose damage landed recently,
+      # DOC including the current target if they attacked. The bonus starts above (6 - level) attackers (3 total at IV).
       # FORK Seconds an attacker stays counted after hitting the wielder.
       Window-Seconds: 5.0
       # FORK Extra damage fraction per attacker over the threshold (0.10 = +10% each).
@@ -739,10 +743,12 @@ Enchantments:
     Info:
       Name: '&e&lAnti Gank &7(&bI-&bIV&7)'
       Description:
-        - '&7When more than &c6&7 minus level enemies'
-        - '&7(&c3&7 at IV) hit you within &c5 seconds&7,'
-        - '&7your melee hits deal &c10%&7 more damage'
-        - '&7per extra enemy, up to &c50%&7 by default.'
+        - '&7While held, counts distinct enemy players'
+        - '&7who damage you within &c5 seconds&7.'
+        - '&7Your melee hits gain &c10%&7 damage per'
+        - '&7attacker beyond &c6 minus level&7,'
+        - '&7up to &c50%&7 by default (3 attackers'
+        - '&7start the bonus at level IV).'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
@@ -845,11 +851,10 @@ Enchantments:
     Info:
       Name: '&e&lBlood Lust &7(&bI-&bVI&7)'
       Description:
-        - '&7Your landed hits and Bleed'
-        - '&7ticks on nearby enemies can'
-        - '&7heal you 0.5 HP, at most'
-        - '&7once per second, within'
-        - '&73 blocks per axis.'
+        - '&7Your landed melee hits can heal you'
+        - '&70.5 HP. So can any Bleed tick that'
+        - '&7damages an enemy within 3 blocks per axis.'
+        - '&7Both share a 1-second cooldown.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplate'
@@ -869,9 +874,8 @@ Enchantments:
     Info:
       Name: '&e&lRavenous &7(&bI-&bV&7)'
       Description:
-        - '&7Your hits while not full restore'
-        - '&c2 hunger&7 per level, up to a full'
-        - '&7bar. It never lowers your hunger.'
+        - '&7If you are not full, hits can restore'
+        - '&c2 food points&7 per level, up to a full bar.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
@@ -989,7 +993,7 @@ Enchantments:
         - '&7Breaking a log can fell logs linked'
         - '&7by logs or leaves. Higher levels cut'
         - '&7more: up to &c5 extra logs per level + 1&7'
-        - '&7by default, within a limited reach.'
+        - '&7by default, within 5 blocks on each horizontal axis.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
@@ -1150,7 +1154,10 @@ Enchantments:
       Description:
         - '&7Mining ore can turn raw metal drops'
         - '&7into ingots and grant extra drops.'
-        - '&7Higher levels can give more items.'
+        - '&7On a proc, each eligible ore drop'
+        - '&7can gain up to 1 item per level.'
+        - '&7With Detonate, only the mined block'
+        - '&7itself can trigger Auto Smelt.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aPickaxes'
@@ -1170,8 +1177,8 @@ Enchantments:
     Info:
       Name: '&e&lExperience &7(&bI-&bIII&7)'
       Description:
-        - '&7Blocks that drop XP can give extra XP.'
-        - '&7Higher levels give more bonus XP.'
+        - '&7Blocks that already drop XP can grant'
+        - '&7bonus XP equal to 2 plus the enchant level.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aPickaxes'
@@ -1237,7 +1244,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Elite'
     Tuning:
-      # FORK Block radius the pull reaches from the holder.
+      # FORK Number of blocks the pull reaches on each axis from the holder.
       Radius: 5.0
       # FORK Ticks between pulls (20 = once per second).
       Interval-Ticks: 20
@@ -1251,8 +1258,8 @@ Enchantments:
       Name: '&e&lMagnet &7(&bI&7)'
       Description:
         - '&7While this tool is in your main hand,'
-        - '&7nearby dropped items and XP orbs'
-        - '&7are pulled toward you once per second.'
+        - '&7dropped items and XP orbs within 5 blocks'
+        - '&7per axis are pulled in once per second.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes, Pickaxes, and Shovels'
@@ -1272,10 +1279,10 @@ Enchantments:
     Info:
       Name: '&e&lSnare &7(&bI&7)'
       Description:
-        - '&7Arrow hits can inflict Slowness II'
-        - '&7for 5 seconds.'
+        - '&7Arrow hits or melee strikes with this'
+        - '&7bow can inflict Slowness II for 5 seconds.'
         - '&7Cooldown: &c10 seconds&7.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
@@ -1284,7 +1291,7 @@ Enchantments:
   Lightning:
     Enabled: true
     Tuning:
-      # FORK Radius of the impact burst, in blocks.
+      # FORK Number of blocks the impact burst reaches on each axis.
       Radius: 2.0
       # FORK Damage dealt to each nearby enemy; the arrow's own target is skipped.
       Damage-HP: 5.0
@@ -1299,9 +1306,9 @@ Enchantments:
     Info:
       Name: '&e&lLightning &7(&bI&7)'
       Description:
-        - '&7Arrow impacts can call down lightning'
-        - '&7that damages nearby enemies, but not'
-        - '&7the enemy hit directly by the arrow.'
+        - '&7Arrow impacts can call down lightning,'
+        - '&7dealing &c5 HP&7 to enemies within &c2 blocks&7'
+        - '&7per axis, excluding the direct target.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -1412,8 +1419,8 @@ Enchantments:
     Info:
       Name: '&e&lInsomnia &7(&bI&7)'
       Description:
-        - '&7Hits have a chance to give'
-        - '&7an enemy player Slowness II,'
+        - '&7Damaging strikes (not sweeps) can'
+        - '&7give an enemy player Slowness II,'
         - '&7Mining Fatigue II and'
         - '&7Nausea for &c3 seconds&7.'
         - '&7Cooldown: &c6 seconds&7.'
@@ -1436,8 +1443,8 @@ Enchantments:
     Info:
       Name: '&e&lNutrition &7(&bI-&bIII&7)'
       Description:
-        - '&7Hits can raise your saturation.'
-        - '&7They do not add hunger points.'
+        - '&7Hits can add &c2 saturation&7 per level,'
+        - '&7up to &c20&7. Hunger points are unchanged.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -1573,10 +1580,10 @@ Enchantments:
     Info:
       Name: '&e&lRage &7(&bI-&bVI&7)'
       Description:
-        - '&7Follow-up hits build bonus damage,'
-        - '&7up to a limit. By default, &c+10%&7 per'
-        - '&7level, and it resets after &c2 seconds&7'
-        - '&7without a hit.'
+        - '&7Follow-up hits add &c+10%&7 damage per'
+        - '&7level each, up to &c4x&7 total damage.'
+        - '&7By default, Rage resets after'
+        - '&c2 seconds&7 without a qualifying hit.'
         - '&7Stacking: Main hand only; builds across hits, not from extra weapons.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -1587,7 +1594,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Ultimate'
     Tuning:
-      # DOC Cosmic's Valor reduces incoming damage by up to 22.5% at V while a sword is held, and stacks per piece.
+      # DOC Four Valor V pieces reduce incoming entity damage by 22.5% with a sword in the main hand, before the shared cap.
       # DOC Always-on (no chance system).
       # FORK Percentage points of incoming damage removed per level, per worn piece, only while the wearer holds a
       # FORK sword. A full set of V pieces is 22.5. Sums with the other armor reductions under the shared cap.
@@ -1736,8 +1743,7 @@ Enchantments:
         - '&7A direct enemy hit can'
         - '&7deal 1 HP per level back'
         - '&7to the attacker (6%, 13% or'
-        - '&720% per piece). Your Protection'
-        - '&7and Resistance reduce it.'
+        - '&720% chance per piece at I-III).'
         - '&7Stacking: Each piece can trigger its own retaliation.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -1762,12 +1768,12 @@ Enchantments:
     Info:
       Name: '&e&lRocket Escape &7(&bI-&bIII&7)'
       Description:
-        - '&7A direct hit at low health'
-        - '&7launches you up before'
-        - '&7damage, heals you 10 HP over'
-        - '&72.5 seconds and prevents fall'
-        - '&7damage. Higher levels launch'
-        - '&7higher and cool down faster.'
+        - '&7A direct enemy hit while you are at'
+        - '&c30%&7 health or less launches you up'
+        - '&7after the hit. Heals up to &c10 HP&7 over'
+        - '&c2.5s&7 and blocks fall damage for &c10s&7.'
+        - '&7Higher levels launch you higher.'
+        - '&7Default cooldown at I-III: &c30/25/20s&7.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBoots'
@@ -1799,11 +1805,10 @@ Enchantments:
     Info:
       Name: '&e&lEnder Shift &7(&bI-&bIII&7)'
       Description:
-        - '&7At low health you gain max'
-        - '&7hearts, Speed and'
-        - '&7Regeneration. The highest'
-        - '&7worn level counts and it'
-        - '&7ends once you recover.'
+        - '&7At &c35%&7 health or less, gain Health'
+        - '&7Boost I (+2 max hearts), Speed and'
+        - '&7Regeneration where not already active.'
+        - '&7Ends above &c40%&7 health by default.'
         - '&7Stacking: Highest level across helmet and boots; no added boost.'
         - ''
         - '&6Enchantable Items: &aHelmets, Boots'
@@ -1820,11 +1825,11 @@ Enchantments:
     Info:
       Name: '&e&lProtection &7(&bI-&bV&7)'
       Description:
-        - '&7Moving can give you and'
-        - '&7nearby allies Regeneration I'
-        - '&7for 3s. Range: 4 blocks plus'
-        - '&7level, at most once per'
-        - '&7second.'
+        - '&7Cross a block edge horizontally to'
+        - '&7give yourself and nearby allies'
+        - '&7Regeneration I for &c3 seconds&7.'
+        - '&7Range: 4 blocks plus level per axis.'
+        - '&7Cooldown: &c1 second&7.'
         - '&7Stacking: Pieces share one cooldown; only one proc at a time.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -1844,10 +1849,10 @@ Enchantments:
     Info:
       Name: '&e&lHell Forged &7(&bI-&bIV&7)'
       Description:
-        - '&7Moving can repair an'
-        - '&7enchanted held or worn'
-        - '&7item, 1 durability per level,'
-        - '&7at most once per second.'
+        - '&7Crossing a block edge horizontally'
+        - '&7can repair a worn item or an item in'
+        - '&7either hand by 1 durability per level.'
+        - '&7At most once per second.'
         - '&7Stacking: Held and worn items share one repair cooldown.'
         - ''
         - '&6Enchantable Items: &aArmor, Swords, Bows, Axes, Pickaxes, and Shovels'
@@ -1864,11 +1869,11 @@ Enchantments:
     Info:
       Name: '&e&lCommander &7(&bI-&bV&7)'
       Description:
-        - '&7Moving can give you and'
-        - '&7nearby allies Haste II for 3s.'
-        - '&7Range: 4 blocks plus'
-        - '&7level, at most once per'
-        - '&7second.'
+        - '&7Cross a block edge horizontally to'
+        - '&7give yourself and nearby allies'
+        - '&7Haste II for &c3 seconds&7.'
+        - '&7Range: 4 blocks plus level per axis.'
+        - '&7Cooldown: &c1 second&7.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aHelmets'
@@ -1911,10 +1916,10 @@ Enchantments:
     Info:
       Name: '&e&lLeadership &7(&bI-&bV&7)'
       Description:
-        - '&7On a direct hit against a'
-        - '&7player, each worn piece can'
-        - '&7deal +0.5 HP per nearby ally.'
-        - '&7Range grows with level.'
+        - '&7On a direct hit against a player,'
+        - '&7each worn piece can add &c0.5 HP&7 per'
+        - '&7allied player in range (4 blocks plus'
+        - '&7the enchant level, per axis).'
         - '&7Stacking: Successful procs from several pieces add up.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -1960,9 +1965,10 @@ Enchantments:
     Info:
       Name: '&e&lWings &7(&bI&7)'
       Description:
-        - '&7Flight in any world that is'
-        - '&7not blacklisted. A visible'
-        - '&7nearby enemy can ground you.'
+        - '&7Grants flight while worn in allowed'
+        - '&7worlds. A nearby enemy who sees you'
+        - '&7can ground you outside whitelisted'
+        - '&7or limitless-flight worlds.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBoots'
@@ -1982,9 +1988,9 @@ Enchantments:
     Info:
       Name: '&e&lVein Miner &7(&bI-&bVI&7)'
       Description:
-        - '&7Mining ore also breaks ore blocks'
-        - '&7that share a face. Higher levels reach'
-        - '&7farther along the vein.'
+        - '&7Mining ore also breaks eligible ores'
+        - '&7connected face to face, up to one'
+        - '&7block farther along the vein per level.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aPickaxes'
@@ -2023,9 +2029,9 @@ Enchantments:
     Info:
       Name: '&e&lExcavator &7(&bI-&bIII&7)'
       Description:
-        - '&7Digging dirt, sand, gravel, clay'
-        - '&7or soul sand also breaks the 3x3'
-        - '&7around it, with one layer deeper'
+        - '&7Digging eligible blocks (such as dirt,'
+        - '&7sand or snow) also breaks a &c3x3&7 area'
+        - '&7on the face you dig, &c1 layer&7 deep'
         - '&7per enchant level.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
@@ -2047,11 +2053,10 @@ Enchantments:
     Info:
       Name: '&e&lBlizzard &7(&bI&7)'
       Description:
-        - '&7When you or a nearby enemy'
-        - '&7player crosses a block edge,'
-        - '&7that enemy gets Slow I for'
-        - '&75s by default. Range: 3'
-        - '&7blocks per axis by default.'
+        - '&7Gives a visible enemy player Slowness I'
+        - '&7for &c5s&7 when either of you crosses a'
+        - '&7block edge and the aura is ready.'
+        - '&7Default range: &c3 blocks&7 per axis.'
         - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -2075,10 +2080,10 @@ Enchantments:
     Info:
       Name: '&e&lAcid Rain &7(&bI-&bIII&7)'
       Description:
-        - '&7When you or a nearby enemy'
-        - '&7player crosses a block edge,'
-        - '&7a chance to poison them'
-        - '&7(Poison II for 4s by default).'
+        - '&7Can give a visible enemy player Poison II'
+        - '&7for &c4s&7 when either of you crosses'
+        - '&7a block edge.'
+        - '&7Default range: &c3 blocks&7 per axis.'
         - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -2102,10 +2107,9 @@ Enchantments:
     Info:
       Name: '&e&lSand Storm &7(&bI&7)'
       Description:
-        - '&7When you or a nearby enemy'
-        - '&7player crosses a block edge,'
-        - '&7a chance to blind them for'
-        - '&710s by default.'
+        - '&7Can blind a visible enemy player for'
+        - '&c10s&7 when either of you crosses a block edge.'
+        - '&7Default range: &c3 blocks&7 per axis.'
         - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -2125,10 +2129,9 @@ Enchantments:
     Info:
       Name: '&e&lRadiant &7(&bI-&bIII&7)'
       Description:
-        - '&7When you or a nearby enemy'
-        - '&7player crosses a block edge,'
-        - '&7the enemy ignites for 5s'
-        - '&7by default.'
+        - '&7Can ignite a visible enemy player for'
+        - '&c5s&7 when either of you crosses a block edge.'
+        - '&7Default range: &c3 blocks&7 per axis.'
         - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -2149,11 +2152,10 @@ Enchantments:
     Info:
       Name: '&e&lIntimidate &7(&bI-&bII&7)'
       Description:
-        - '&7When you or a nearby enemy'
-        - '&7player crosses a block edge,'
-        - '&7the enemy gets Weakness I'
-        - '&7(stronger with level) for 3s'
-        - '&7by default.'
+        - '&7Gives a visible enemy player Weakness I-II'
+        - '&7for &c3s&7 when either of you crosses a'
+        - '&7block edge and the aura is ready.'
+        - '&7Default range: &c3 blocks&7 per axis.'
         - '&7Stacking: Pieces share one aura cooldown; one trigger at a time.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -2175,8 +2177,9 @@ Enchantments:
     Info:
       Name: '&e&lPull &7(&bI-&bIII&7)'
       Description:
-        - '&7Arrow hits can pull enemies toward you.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Arrow hits or melee strikes with this'
+        - '&7bow can pull enemies toward you.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
@@ -2331,12 +2334,10 @@ Enchantments:
     Info:
       Name: '&e&lCrouch &7(&bI-&bIII&7)'
       Description:
-        - '&7While sneaking, a direct'
-        - '&7enemy hit can be reduced.'
-        - '&7The reduction applies after'
-        - '&7armor, which then applies'
-        - '&7again.'
-        - '&7Stacking: Each successful piece applies another reduction.'
+        - '&7While sneaking, each piece can cut'
+        - '&7a direct enemy hit before armor.'
+        - '&7Default reduction: &c15/20/25%&7 at I-III.'
+        - '&7Stacking: Each successful piece reduces the remaining damage.'
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
@@ -2426,7 +2427,7 @@ Enchantments:
       Description:
         - '&7Killing a player grants you and'
         - '&7nearby allies &cSpeed II&7 for &c10 seconds&7.'
-        - '&7The range grows with the level.'
+        - '&7Range: 4 blocks plus level per axis.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -2448,7 +2449,7 @@ Enchantments:
         - '&7When an ally dies near you while'
         - '&7you hold this, you gain &cSpeed II&7,'
         - '&cRegeneration I&7 and &cHaste II&7 for'
-        - '&c5 seconds&7. Radius: 10 blocks.'
+        - '&c5 seconds&7. Range: 10 blocks per axis.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -2504,9 +2505,9 @@ Enchantments:
     Info:
       Name: '&e&lDemon Forged &7(&bI-&bIV&7)'
       Description:
-        - '&7Landed axe hits on players can inflict an'
-        - '&7armor vulnerability debuff that scales'
-        - '&7with damage, increasing durability wear.'
+        - '&7Landed hits on enemy players can raise'
+        - '&7armor wear for &c4s&7, from &c1.25x&7 to &c2x&7.'
+        - '&7Harder hits cause more wear.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxe'
@@ -2605,9 +2606,10 @@ Enchantments:
     Info:
       Name: '&e&lPlanter &7(&bI&7)'
       Description:
-        - '&7Right-click farmland or soul sand to'
-        - '&7plant, or plant while tilling. Uses the'
-        - '&7off-hand first, then hotbar left to right.'
+        - '&7Right-click dirt, grass or farmland to'
+        - '&7plant crops (soul sand for nether wart),'
+        - '&7or plant in a 3x3 area with Tiller.'
+        - '&7Uses the off-hand first, then the hotbar.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aHoe'
@@ -2645,9 +2647,9 @@ Enchantments:
     Info:
       Name: '&e&lPoison Shot &7(&bI-&bIII&7)'
       Description:
-        - '&7Arrow hits can inflict Poison I-III'
-        - '&7for 5 seconds.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Arrow hits or melee strikes with this'
+        - '&7bow can inflict Poison I-III for 5 seconds.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -2897,7 +2899,7 @@ Enchantments:
     Rarity: 'Ultimate'
     Tuning:
       # DOC Chance-based (Enchantments.yml). A proc negates the incoming melee hit and reflects a share of its
-      # DOC pre-mitigation damage to the attacker. Reflected hits never roll Block or any CE enchant.
+      # DOC pre-mitigation damage to the attacker. Reflected hits cannot proc Block again.
       # FORK Percent of the blocked hit's damage reflected at level I.
       Level-I: 25.0
       # FORK Percent reflected at level II.
@@ -2954,8 +2956,8 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # DOC Chance-based (Enchantments.yml). Direct melee only. An accepted proc deals a second attributed hit equal to
-      # DOC the first hit's pre-multiplier damage, so it can never re-roll any enchant or trigger Cleave splash.
+      # DOC Chance-based (Enchantments.yml). On a landed hit, adds the damage from before Rage and sword
+      # DOC bonuses to the same damage event; it does not create a second hit or re-roll hit enchants.
       # FORK Seconds before the same attacker can proc Double Strike again.
       Cooldown-Seconds: 1.0
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2968,10 +2970,10 @@ Enchantments:
     Info:
       Name: '&e&lDouble Strike &7(&bI-&bIII&7)'
       Description:
-        - '&7On a proc, the same hit deals extra'
-        - '&7damage based on its damage before'
-        - '&7sword enchant bonuses. At most once'
-        - '&7per second by default.'
+        - '&7A landed hit can add a second share'
+        - '&7of its damage from before Rage and'
+        - '&7sword bonuses to the same hit.'
+        - '&7Cooldown: &c1 second&7 by default.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -3031,9 +3033,9 @@ Enchantments:
     Info:
       Name: '&e&lDisintegrate &7(&bI-&bIV&7)'
       Description:
-        - '&7Landed player hits can inflict an'
-        - '&7armor vulnerability debuff that scales'
-        - '&7with damage, increasing durability wear.'
+        - '&7Landed hits on enemy players can raise'
+        - '&7armor wear for &c5s&7, from &c1.25x&7 to &c2x&7.'
+        - '&7Harder hits cause more wear.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -3056,7 +3058,7 @@ Enchantments:
       Description:
         - '&7Deals &c4%&7 more melee damage per level'
         - '&7to enemies holding a bow or crossbow'
-        - '&7by default.'
+        - '&7in their main hand.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSword'
@@ -3076,11 +3078,12 @@ Enchantments:
     Info:
       Name: '&e&lShackle &7(&bI-&bIII&7)'
       Description:
-        - '&7Hits have a chance not to knock back'
-        - '&7mobs spawned by spawners.'
+        - '&7Can prevent knockback from your'
+        - '&7attacks on spawner-spawned mobs,'
+        - '&7including knockback from Obliterate.'
         - '&7Stacking: Only the attacking weapon counts.'
         - ''
-        - '&6Enchantable Items: &aSwords'
+        - '&6Enchantable Items: &aSwords (including copper)'
     Categories:
       - 'Elite'
   #Do not change this line.
@@ -3088,8 +3091,8 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # FORK Healing reduction percentage points at level I, plus this much per extra level. Capped at 25%.
-      Base-Reduction-PP: 25
+      # FORK Healing reduction percentage points at level I, plus this much per extra level. Capped at 35%.
+      Base-Reduction-PP: 35
       Reduction-Per-Level-PP: 0
       # FORK Window length in seconds at level I, plus this much per extra level (3/4/5s at I-III).
       Base-Duration-Seconds: 3
@@ -3104,11 +3107,9 @@ Enchantments:
     Info:
       Name: '&e&lBlight &7(&bI-&bIII&7)'
       Description:
-        - '&7Struck enemies heal 25% less for'
-        - '&7a few seconds. Higher levels'
-        - '&7last longer.'
-        - '&7Default: 25% for 3-5s.'
-        - '&7Stacking: Main hand only; repeat hits extend the window.'
+        - '&7Hits can make enemies heal &c35%&7 less.'
+        - '&7Default duration at I-III: &c3/4/5s&7.'
+        - '&7Stacking: Main hand only; a new proc replaces the active effect.'
         - ''
         - '&6Enchantable Items: &aSwords'
     Categories:
@@ -3134,6 +3135,7 @@ Enchantments:
         - '&7Killing a mob can pay out a small'
         - '&7Vault reward. Player kills never pay.'
         - '&7Default: $2-$8 per proc.'
+        - '&7Extra mobs from Kill Aura can roll separately.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -3154,10 +3156,10 @@ Enchantments:
     Info:
       Name: '&e&lKill Aura &7(&bI-&bV&7)'
       Description:
-        - '&7While holding this sword, a stacked mob'
-        - '&7you hit within &c5 seconds&7 can lose up'
-        - '&7to &c1 extra mob&7 per level. Requires'
-        - '&7WildStacker.'
+        - '&7When you unstack a WildStacker mob'
+        - '&7you hit in the last &c5 seconds&7, this'
+        - '&7sword can remove up to &c1 extra mob&7'
+        - '&7per level from the stack.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aSwords'
@@ -3178,7 +3180,7 @@ Enchantments:
       Name: '&e&lReforged &7(&bI-&bX&7)'
       Description:
         - '&7Has a chance to prevent durability loss'
-        - '&7on the held weapon or tool.'
+        - '&7on this weapon or tool in either hand.'
         - '&7Stacking: Only the item losing durability counts.'
         - ''
         - '&6Enchantable Items: &aSwords, Bows, Axes, Pickaxes, and Shovels'
@@ -3254,7 +3256,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # DOC Always-on (no chance system), Pickaxe, Mythical. Requires EconomyShopGUI or EconomyShopGUI-Premium; without it every drop is kept.
+      # DOC No chance roll. Requires EconomyShopGUI or EconomyShopGUI-Premium; without it every drop is kept.
       # DOC Sells the drops of the block that was broken (never the inventory) at EconomyShopGUI's sell price for that player, after Vault confirms payment. Unpriced or unpaid drops are kept.
       # DOC Only a single positive price in the default Vault currency is sold; other prices keep the drop.
       # DOC Known limitation: no shop transaction runs, so EconomyShopGUI's Pre/PostTransactionEvent and its transaction log do not see these sales. Stock, sell limits and dynamic pricing are still updated.
@@ -3296,8 +3298,9 @@ Enchantments:
     Info:
       Name: '&e&lProspector &7(&bI-&bIII&7)'
       Description:
-        - '&7Mining ores or stone can drop'
-        - '&7bonus XP and a small Vault reward.'
+        - '&7Breaking eligible ores, stone, deepslate'
+        - '&7or netherrack can give bonus XP and'
+        - '&7a Vault reward, even via Detonate.'
         - '&7Default: 1-3 XP and $1-$3 per proc.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
@@ -3343,10 +3346,12 @@ Enchantments:
     Info:
       Name: '&e&lUnfocus &7(&bI-&bV&7)'
       Description:
-        - '&7Arrow hits can weaken the target''s'
-        - '&7bow and crossbow damage. Higher levels'
-        - '&7weaken it more and last longer.'
-        - '&7Stacking: Fired bow only; repeat hits extend the effect, not add copies.'
+        - '&7Landed arrows or melee strikes with'
+        - '&7this bow can weaken the target''s'
+        - '&7arrow and trident hits, not melee hits.'
+        - '&7Default: &c10%&7 less damage per level'
+        - '&7for &c2 seconds&7 per level.'
+        - '&7Stacking: Repeat procs keep the strongest reduction and latest expiry.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3356,7 +3361,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # FORK Share of arrow damage actually dealt, capped in HP per proc.
+      # FORK Share of health damage dealt by an eligible landed hit, capped in HP per proc.
       Damage-Share: 0.20
       Cap-HP: 3.0
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -3369,10 +3374,11 @@ Enchantments:
     Info:
       Name: '&e&lArrow Lifesteal &7(&bI-&bV&7)'
       Description:
-        - '&7Hitting an enemy with an arrow can heal'
-        - '&7you for a share of the health it removes.'
+        - '&7Landed arrows or melee strikes with'
+        - '&7this bow can heal you for a share'
+        - '&7of the health the enemy loses.'
         - '&7Default: 20%, up to 3 HP per hit.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3394,10 +3400,12 @@ Enchantments:
     Info:
       Name: '&e&lPacify &7(&bI-&bIV&7)'
       Description:
-        - '&7Arrow hits can stop enemy players'
-        - '&7from building Rage. Higher levels'
-        - '&7keep them from building it longer.'
-        - '&7Stacking: Fired bow only; repeat hits extend the effect, not add copies.'
+        - '&7Landed arrows or melee strikes with'
+        - '&7this bow can stop an enemy player'
+        - '&7gaining Rage. Existing Rage cannot'
+        - '&7time out while Pacify is active.'
+        - '&7Default duration: &c1/1.7/2.3/3s&7 at I-IV.'
+        - '&7Stacking: Repeat procs keep the latest expiry; durations do not add.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3416,10 +3424,11 @@ Enchantments:
     Info:
       Name: '&e&lLongbow &7(&bI-&bIV&7)'
       Description:
-        - '&7Arrows deal more damage to enemies'
-        - '&7with a bow or crossbow in their main'
-        - '&7hand. Default: 5% more per level.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Arrows or melee strikes with this'
+        - '&7bow deal &c5%&7 more damage per level'
+        - '&7to enemies holding a bow or crossbow'
+        - '&7in their main hand.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3445,9 +3454,10 @@ Enchantments:
     Info:
       Name: '&e&lEagle Eye &7(&bI-&bV&7)'
       Description:
-        - '&7Arrow hits can inflict an armor'
-        - '&7vulnerability debuff. Longer shots'
-        - '&7apply a stronger debuff, up to tier 4.'
+        - '&7Landed arrows on enemy players can'
+        - '&7increase armor wear for &c6 seconds&7.'
+        - '&7Starts at tier I, adding one tier every'
+        - '&c15 blocks&7 of travel, up to tier IV.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBow'
@@ -3471,10 +3481,11 @@ Enchantments:
     Info:
       Name: '&e&lInfernal &7(&bI-&bIII&7)'
       Description:
-        - '&7Arrow impacts can damage and ignite'
-        - '&7nearby enemies. Higher levels make'
-        - '&7them burn longer.'
-        - '&7Stacking: Fired bow only; these three can add to the same blast.'
+        - '&7Arrow impacts or melee strikes with'
+        - '&7this bow can blast enemies within'
+        - '&c2 blocks&7 for &c1 HP&7 and ignite them'
+        - '&7for &c3/4/5s&7 at levels I-III.'
+        - '&7Stacking: Blast damage adds with Explosive and Hellfire.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3497,10 +3508,11 @@ Enchantments:
     Info:
       Name: '&e&lExplosive &7(&bI-&bV&7)'
       Description:
-        - '&7Arrow impacts can explode and damage'
-        - '&7nearby enemies. Higher levels deal'
-        - '&7more blast damage.'
-        - '&7Stacking: Fired bow only; these three can add to the same blast.'
+        - '&7Arrow impacts or melee strikes with'
+        - '&7this bow can blast enemies within'
+        - '&c3 blocks&7 for &c3 HP&7 at level I, plus'
+        - '&c0.5 HP&7 per level above I.'
+        - '&7Stacking: Blast damage adds with Infernal and Hellfire.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3522,11 +3534,13 @@ Enchantments:
     Info:
       Name: '&e&lHellfire &7(&bI-&bV&7)'
       Description:
-        - '&7Arrow impacts blast nearby enemies'
-        - '&7and set the direct target on fire.'
-        - '&7Higher levels deal more blast damage.'
-        - '&7Up to 5 blasts per second per shooter.'
-        - '&7Stacking: Fired bow only; these three can add to the same blast.'
+        - '&7Arrow impacts or melee strikes with'
+        - '&7this bow blast enemies within &c2 blocks&7.'
+        - '&7Default: &c1.5 HP&7 at I, plus &c0.25 HP&7'
+        - '&7per extra level. Only the direct target'
+        - '&7burns for &c3 seconds&7.'
+        - '&7Limit: &c5&7 Hellfire blasts per second per player.'
+        - '&7Stacking: Blast damage adds with Infernal and Explosive.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3536,8 +3550,8 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # DOC Always-on (no chance system). Only the shooter's own bow arrows, only above the draw-force floor,
-      # DOC and only when the arrow lands in the top of the victim's bounding box.
+      # DOC No chance roll. Needs recorded draw force at or above the floor and a hit at the top of the target's hitbox.
+      # DOC A successful Quickdraw counts as full draw.
       # FORK Damage multiplier at levels I-V.
       Multipliers: [1.5, 2.0, 2.5, 3.0, 3.5]
       # FORK Minimum bow draw force (0-1) that can headshot; a weaker shot is a normal hit.
@@ -3553,9 +3567,9 @@ Enchantments:
     Info:
       Name: '&e&lSniper &7(&bI-&bV&7)'
       Description:
-        - '&7Headshots deal extra damage with a'
-        - '&7nearly full draw or better (90% by default).'
-        - '&7Higher levels deal more headshot damage.'
+        - '&7Arrows hitting the top &c25%&7 of an enemy'
+        - '&7deal &c1.5x-3.5x&7 damage at levels I-V.'
+        - '&7Requires &c90%&7 draw force or Quickdraw.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBow'
@@ -3567,10 +3581,10 @@ Enchantments:
     Rarity: 'Unique'
     Tuning:
       # DOC Chance-based (Enchantments.yml). A proc extends the victim's Wither and Poison and strips Regeneration.
-      # DOC With neither debuff present the proc does nothing, Regeneration included.
+      # DOC At least one timed Poison or Wither effect must be running, or Regeneration is left alone.
       # FORK Share of the remaining duration added at levels I-IV (100 = the effect lasts twice as long).
       Extension-PP: [25.0, 50.0, 75.0, 100.0]
-      # FORK Hard ceiling on the total remaining duration of either effect.
+      # FORK Cap on the extended duration; a longer existing effect is not shortened.
       Max-Remaining-Seconds: 20.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Virus'
@@ -3582,11 +3596,13 @@ Enchantments:
     Info:
       Name: '&e&lVirus &7(&bI-&bIV&7)'
       Description:
-        - '&7Arrow hits can extend active Poison'
-        - '&7and Wither and remove Regeneration.'
-        - '&7At least one timed debuff must be active.'
-        - '&7Higher levels add more time.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Arrow hits or melee strikes with this'
+        - '&7bow can extend timed Poison and Wither'
+        - '&7by &c25%&7 of remaining time per level,'
+        - '&7up to &c20 seconds&7 by default.'
+        - '&7At least one must be active; a proc'
+        - '&7also strips Regeneration.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBow'
     Categories:
@@ -3628,7 +3644,7 @@ Enchantments:
     Tuning:
       # DOC Chance-based (Enchantments.yml). A direct melee hit on a bow-holding player pushes the attacker away.
       # FORK Horizontal velocity magnitude given to the attacker (2.0, matching the PULL/BATTLECRY convention).
-      # FORK This is a velocity, not a measured displacement: the real distance travelled is larger than 2 blocks.
+      # FORK This sets velocity, not distance travelled.
       Push-Strength: 2.0
       # FORK Seconds before the same bow holder can proc Farcast again.
       Cooldown-Seconds: 3.0
@@ -3649,7 +3665,8 @@ Enchantments:
         - '&7With this bow in your main hand, melee'
         - '&7hits can push attackers away. Triggers'
         - '&7more often at low health.'
-        - '&7Default: 40% health or less, 3s cooldown.'
+        - '&7Default: &c1.5x&7 chance at &c40%&7 health'
+        - '&7or less, with a &c3s&7 cooldown.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBow'
@@ -3704,9 +3721,9 @@ Enchantments:
     Info:
       Name: '&e&lCreeper Armor &7(&bI-&bIII&7)'
       Description:
-        - '&7Explosion protection stacks'
-        - '&7across pieces (default'
-        - '&733%/67%/100% at I-III).'
+        - '&7Cuts blast damage, including bow'
+        - '&7splash: &c33/67/100%&7 per piece at I-III,'
+        - '&7up to &c100%&7 total by default.'
         - '&7A level III piece blocks'
         - '&7blast knockback and can'
         - '&7heal 1 HP per 3s when an'
@@ -3762,7 +3779,7 @@ Enchantments:
         - '&7pushes you away from the'
         - '&7attacker. The highest worn'
         - '&7level pushes harder.'
-        - '&7Not arrows or hazards.'
+        - '&7Not arrows or hazards. Cooldown: &c1s&7.'
         - '&7Stacking: Highest worn level counts; copies do not add.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -3811,10 +3828,10 @@ Enchantments:
     Info:
       Name: '&e&lAngelic &7(&bI-&bV&7)'
       Description:
-        - '&7Enemy hits can heal you for &c0.5 HP'
-        - '&7per second for &c5 seconds&7.'
+        - '&7Damage from living enemies can heal'
+        - '&7you for &c0.5 HP&7 per second for &c5 seconds&7.'
         - '&7Cannot refresh while already healing.'
-        - '&7Stacking: Pieces improve the odds of one proc; highest level sets the effect.'
+        - '&7Stacking: Pieces improve the odds, not the size of the heal.'
         - ''
         - '&6Enchantable Items: &aArmor'
     Categories:
@@ -3847,9 +3864,10 @@ Enchantments:
         - '&7Damage from living enemies'
         - '&7can summon healing blazes.'
         - '&7Nearby allies and you heal'
-        - '&7near each. More at IV, VII'
-        - '&7and X. Default: 1 HP every'
-        - '&72s, 30s cooldown.'
+        - '&7each blaze within &c4 blocks&7.'
+        - '&7More blazes at IV, VII and X.'
+        - '&7Default: &c1 HP&7 every &c2s&7 for &c10s&7,'
+        - '&7with a &c30s&7 cooldown.'
         - '&7Stacking: Pieces improve the odds of one proc; highest level sets the effect.'
         - ''
         - '&6Enchantable Items: &aArmor'
@@ -3916,11 +3934,11 @@ Enchantments:
     Rarity: 'Unique'
     Tuning:
       # DOC Always-on (no chance system). Chestplate only. While health is at or below the cut the wearer keeps Strength I, Slowness I and Resistance I (II at V).
-      # DOC Effects are only ever added into a gap: a present effect of the same type is never overwritten, refreshed or removed, because potion effects carry no source tag. The buff can therefore lapse for up to 2 seconds after leaving the cut or taking the chestplate off.
+      # DOC An existing effect is never overwritten or refreshed. Curse effects can linger for up to 2 seconds after recovery or removal.
       # DOC Above the cut nothing is removed; the enchant only re-arms Hysteresis-PP above the cut, so health hovering on the line cannot flicker.
       # FORK Health cut in percent of max health at levels I-V.
       Trigger-PP: [20.0, 25.0, 30.0, 35.0, 40.0]
-      # FORK Percentage points of max health above the level's cut needed before the enchant arms again.
+      # FORK Rearms at the level's health cut plus this many percentage points, or higher.
       Hysteresis-PP: 5.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Curse'
@@ -3929,11 +3947,11 @@ Enchantments:
     Info:
       Name: '&e&lCurse &7(&bI-&bV&7)'
       Description:
-        - '&7At low health, fills in'
-        - '&7missing Strength I, Slowness'
-        - '&7I and Resistance I; II at V.'
-        - '&7Briefly lingers after'
-        - '&7recovery, then re-arms.'
+        - '&7At low health, fills in missing'
+        - '&7Strength I, Slowness I and Resistance I'
+        - '&7(Resistance II at V). Triggers at or below'
+        - '&c20/25/30/35/40%&7 health at I-V.'
+        - '&7Rearms &c5 percentage points&7 above that cut.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplate'
@@ -3978,16 +3996,17 @@ Enchantments:
     Enabled: true
     Rarity: 'Unique'
     Tuning:
-      # DOC Always-on (no chance system). Leggings only. One combined trigger when health is at or below Trigger-PP, re-armed only strictly above Rearm-PP. Health is read on the wearer's tick, so equipping at low health or a max-health change also fires it.
+      # DOC No chance roll. Leggings only. Triggers at or below Trigger-PP; rearmed above Rearm-PP or after the latch times out.
+      # DOC Health is read on the wearer's tick, so equipping at low health or a max-health change can trigger it.
       # DOC Creepers are tagged, passive and removed when they burst, or on death, quit, disable or reload. The poison is applied even when no creeper could be spawned, and only when the target has no Poison of its own: an existing Poison is never overwritten or extended.
       # DOC The "triggered, waiting for recovery" latch survives a reconnect but expires after 10 minutes without a recovery, and a recovery still requires the leggings to be worn.
       # FORK Health cut in percent of max health that fires the enchant.
       Trigger-PP: 30.0
-      # FORK Health in percent of max health needed before the enchant can fire again.
+      # FORK Health must rise above this percent to rearm early.
       Rearm-PP: 50.0
       # FORK Seconds between two triggers for the same wearer.
       Cooldown-Seconds: 60.0
-      # FORK Seconds a summoned creeper waits before its visual-only burst.
+      # FORK Seconds until the visual explosion and its separate enemy damage.
       Fuse-Seconds: 4.0
       # FORK Blocks around a bursting creeper that take Explosion-Damage-HP.
       Explosion-Radius: 3.0
@@ -4004,13 +4023,12 @@ Enchantments:
     Info:
       Name: '&e&lPlague Carrier &7(&bI-&bVIII&7)'
       Description:
-        - '&7At low health, poisons'
-        - '&7unpoisoned enemies around you'
-        - '&7and may summon creepers that'
-        - '&7blast enemies after a delay.'
-        - '&7More at higher levels;'
-        - '&7re-arms after recovery or'
-        - '&7timeout.'
+        - '&7At &c30%&7 health or less, gives nearby'
+        - '&7unpoisoned enemies Poison I for &c4s&7.'
+        - '&7Summons creepers that burst after &c4s&7'
+        - '&7for &c4 HP&7 to enemies within &c3 blocks&7.'
+        - '&7More creepers at IV and VII. Cooldown: &c60s&7.'
+        - '&7Rearms above &c50%&7 health or after &c10m&7.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aLeggings'
@@ -4038,13 +4056,11 @@ Enchantments:
     Info:
       Name: '&e&lFeign Death &7(&bI-&bIV&7)'
       Description:
-        - '&7A direct hit that would'
-        - '&7leave you at 25% health or'
-        - '&7below can be cancelled,'
-        - '&7hiding you from other'
-        - '&7players. No heal or'
-        - '&7teleport. Ends after 1 hit'
-        - '&7per level on players.'
+        - '&7Damage that would leave you at &c25%&7'
+        - '&7health or below can be cancelled,'
+        - '&7hiding you from other players.'
+        - '&7No heal or teleport. Ends early after'
+        - '&7you land 1 damaging hit per level on players.'
         - '&7Default: 6s, 120s cooldown.'
         - '&7Stacking: Pieces improve the odds of one proc; highest level sets the effect.'
         - ''
@@ -4060,7 +4076,7 @@ Enchantments:
       Trigger-Percent: 20
       # FORK Seconds before the same wearer can trigger it again.
       Cooldown-Seconds: 75
-      # FORK Absorption length and amplifier (1 = Absorption II, 4 HP).
+      # FORK Absorption length and amplifier (1 = Absorption II, 8 HP).
       Absorption-Seconds: 5
       Absorption-Amplifier: 1
       # FORK Resistance length and amplifier (0 = Resistance I).
@@ -4074,8 +4090,8 @@ Enchantments:
       Name: '&e&lLast Stand &7(&bI&7)'
       Description:
         - '&7When a hit would leave you at'
-        - '&720% health or below, briefly gain'
-        - '&7Absorption II and Resistance I.'
+        - '&720% health or below, gain Absorption II'
+        - '&7for &c5s&7 and Resistance I for &c4s&7.'
         - '&7Default: 75s cooldown.'
         - '&7Stacking: Chestplate only; copies do not stack.'
         - ''
@@ -4087,7 +4103,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # FORK Seconds a bow must be held before Overdraw starts ramping.
+      # FORK Normal full-draw timing. A qualifying Quickdraw starts the ramp earlier, at its threshold time.
       Full-Draw-Seconds: 1.0
       # FORK Seconds of extra holding needed for the ramp to reach its cap.
       Ramp-Seconds: 3.0
@@ -4105,9 +4121,12 @@ Enchantments:
     Info:
       Name: '&e&lOverdraw &7(&bI-&bIII&7)'
       Description:
-        - '&7Hold a fully drawn bow to ramp'
-        - '&7arrow damage and speed over &c3 seconds&7.'
-        - '&7Up to &c+25% damage&7 per level (max &c75%&7).'
+        - '&7Hold past full draw to ramp arrow'
+        - '&7damage and speed over &c3 seconds&7.'
+        - '&7Quickdraw starts the ramp earlier.'
+        - '&7At full ramp, each level adds &c25%&7'
+        - '&7damage and &c5%&7 speed (up to &c75%&7'
+        - '&7damage and &c15%&7 speed at III).'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -4156,11 +4175,12 @@ Enchantments:
     Info:
       Name: '&e&lTether &7(&bI-&bII&7)'
       Description:
-        - '&7Arrow hits can stop a player'
-        - '&7sprinting for &c1-2 seconds&7 by level.'
-        - '&7Mobs receive Slowness instead.'
+        - '&7Landed arrows or melee strikes with'
+        - '&7this bow can stop players sprinting'
+        - '&7and block sprinting for &c1-2 seconds&7.'
+        - '&7Mobs get Slowness II for that duration.'
         - '&7Cooldown: twice the effect duration.'
-        - '&7Stacking: Fired bow only; copies do not stack.'
+        - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBows'
     Categories:
@@ -4183,10 +4203,11 @@ Enchantments:
     Info:
       Name: '&e&lQuickdraw &7(&bI-&bIII&7)'
       Description:
-        - '&7Release at &c70%&7 draw, less per level,'
-        - '&7to launch at full draw speed.'
-        - '&7Counts as fully drawn for Sniper.'
-        - '&7Overdraw still needs a real fully drawn hold.'
+        - '&7Release early at or above &c70/60/50%&7'
+        - '&7draw force at levels I-III to fire'
+        - '&7at full draw speed and qualify for Sniper.'
+        - '&7Overdraw ramps from this earlier'
+        - '&7threshold even on a full-draw release.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -4212,9 +4233,10 @@ Enchantments:
     Info:
       Name: '&e&lBulwark &7(&bI-&bIII&7)'
       Description:
-        - '&7The first hit after a &c9 second&7'
-        - '&7cooldown is &c30%&7 absorbed.'
-        - '&7Higher levels absorb more.'
+        - '&7Reduces the next damaging hit by'
+        - '&c30/40/50%&7 at levels I-III.'
+        - '&7Cooldown: &c9 seconds&7, spent only'
+        - '&7when a damaging hit lands.'
         - '&7Stacking: Chestplate only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplates'
@@ -4264,8 +4286,8 @@ Enchantments:
       Name: '&e&lTenacity &7(&bI-&bIII&7)'
       Description:
         - '&7Below &c60%&7 health, incoming damage'
-        - '&7is reduced, growing as health drops.'
-        - '&7Default: up to &c10%&7 per level, cap &c35%&7.'
+        - '&7is reduced as your pre-hit health drops.'
+        - '&7Default: up to &c10/20/30%&7 at I-III.'
         - '&7Stacking: Chestplate only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplates'
@@ -4292,8 +4314,9 @@ Enchantments:
       Name: '&e&lStripper &7(&bI-&bIII&7)'
       Description:
         - '&7Right-click a log to strip up to'
-        - '&c4&7 connected logs, &c+2&7 per level.'
-        - '&7Costs &c1&7 durability by default.'
+        - '&c4/6/8&7 connected logs of that type'
+        - '&7at levels I-III, including the first.'
+        - '&7Costs &c1&7 durability per use by default.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
