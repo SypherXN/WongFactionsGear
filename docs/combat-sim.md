@@ -62,7 +62,7 @@ matchup --a paper/sim-examples/sword-phantom.yml --b paper/sim-examples/axe-yeti
   Wins A: 92, Wins B: 106, Draws: 2
 
 matchup --a paper/sim-examples/bow-sniper.yml --b paper/sim-examples/bow-tank.yml --trials 200 --seed 1 --bow-aim HEAD
-  Wins A: 196, Wins B: 4, Draws: 0
+  Wins A: 194, Wins B: 6, Draws: 0
 ```
 
 The output also prints the effective policy, which conditional effects are inactive, `Model:` and `Roster:`.
@@ -367,7 +367,7 @@ The enchants that used to be silent gaps are now modeled:
 - **Blight** reduces healing, including enchanted healing, for its configured window. It does not change direct health assignments for Death God or Undying. **Angelic** combines piece chances into one roll on a landed hostile hit and schedules its heal pulses without restarting an active run.
 - **Destruction** hits the sole hostile fighter if inside the configured radius; default 2-block melee is in range, default 10-block bows are not. **Plague Carrier** models its separate low-health poison, cooldown and rearm threshold; the creeper spawn/fuse damage is outside the arena.
 - **Bow defenses:** Tank and Armored require the matching melee weapon; Marksman and Deathbringer affect bow damage and are covered by lane tests. Creeper Armor does nothing to plain arrows, but reduces folded splash and Boom. Boom uses the explosion in place of the removed direct-hit arrow; missed-arrow impacts remain outside the model.
-- **Curse** ticks for both fighters every tick in melee and bow duels (refreshing on the plugin's 20-tick cadence, not only on hit or arrow-impact ticks) so a low-health bow holder still receives the Strength/Slowness/Resistance fill-in. **Arrow Lifesteal** heals 20% of the arrow's health loss (capped at the tuned HP cap) and, as in the plugin, still pays out on a lethal arrow using the target's remaining health before the hit.
+- **Curse** ticks for both fighters every tick in melee and bow duels (refreshing on the plugin's 20-tick cadence, not only on hit or arrow-impact ticks) so a low-health bow holder still receives the Strength/Slowness/Resistance fill-in. **Arrow Lifesteal** defaults to a 15% chance at level I, increasing by 5 percentage points per level, and heals the shooter for 50% of the target's actual health loss, up to the shooter's max health. Lethal hits count only the target's remaining health before impact.
 - **Movement-triggered armor effects** are modeled as periodic pulses while both fighters are treated as moving, using the plugin's configured cadence, chance, shared piece cooldown and range rules: **Nursery** heals its configured HP every `Interval-Ticks` below max health (first successful piece only); **Protection** grants the wearer Regeneration I (3 s, 1 HP per 50 ticks) once per second (no allies exist); **Hell Forged** rolls each worn Hell Forged piece once per second and repairs the first successful piece by its level (weapons do not wear); **Blizzard**, **Acid Rain**, **Sand Storm**, **Radiant** and **Intimidate** pulse on their 3-second aura cooldown against an enemy within their configured radius, applying their Slowness, Poison, Blindness, Fire and Weakness effects respectively. Blizzard and Sand Storm only apply statuses that do not change the fixed cadence or targeting in this model; the other four affect damage, healing or armor wear.
 
 Rocket Escape (boots) is modeled for direct melee hits only; see the escape rules above, and it never triggers from arrows.

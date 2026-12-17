@@ -1310,8 +1310,8 @@ public class BowEnchantments implements Listener {
         if (maxHealth == null) return;
 
         final double health = player.getHealth();
-        final double dealt = Math.min(finalDamage, target.getHealth());
-        final double healed = TuningConfig.arrowLifesteal().healedHealth(health, maxHealth.getValue(), dealt);
+        final double healthDamage = Math.min(finalDamage, target.getHealth());
+        final double healed = TuningConfig.arrowLifesteal().healedHealth(health, maxHealth.getValue(), healthDamage);
         if (healed > health) player.setHealth(health + BlightState.reduced(player, healed - health));
     }
 

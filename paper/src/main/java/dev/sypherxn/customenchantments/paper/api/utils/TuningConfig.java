@@ -748,8 +748,7 @@ public final class TuningConfig {
                 values.table("Unfocus.Reduction-PP", unfocusDefaults.reductionPp(), 0.0, 100.0),
                 values.table("Unfocus.Duration-Seconds", unfocusDefaults.durationSeconds(), 0.001, 600.0));
         arrowLifesteal = new ArrowLifestealSettings(
-                values.number("ArrowLifesteal.Damage-Share", lifestealDefaults.damageShare(), 0.0, 1.0),
-                values.number("ArrowLifesteal.Cap-HP", lifestealDefaults.capHp(), 0.0, 100.0));
+                values.number("ArrowLifesteal.Damage-Share", lifestealDefaults.damageShare(), 0.0, 1.0));
         pacify = new PacifySettings(
                 values.table("Pacify.Duration-Seconds", PacifySettings.DEFAULTS.durationSeconds(), 0.001, 600.0));
         longbow = new LongbowSettings(

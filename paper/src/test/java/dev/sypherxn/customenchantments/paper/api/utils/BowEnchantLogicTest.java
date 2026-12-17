@@ -60,14 +60,13 @@ class BowEnchantLogicTest {
     }
 
     @Test
-    void arrowLifestealHealsTwentyPercent() {
-        assertEquals(12.0, ArrowLifestealSettings.DEFAULTS.healedHealth(10.0, 20.0, 10.0), EPS);
+    void arrowLifestealHealsFiftyPercent() {
+        assertEquals(15.0, ArrowLifestealSettings.DEFAULTS.healedHealth(10.0, 20.0, 10.0), EPS);
     }
 
     @Test
-    void arrowLifestealCapsBothPerProcAndAtMaxHealth() {
+    void arrowLifestealDoesNotOverheal() {
         final var settings = ArrowLifestealSettings.DEFAULTS;
-        assertEquals(13.0, settings.healedHealth(10.0, 20.0, 30.0), EPS);
         assertEquals(20.0, settings.healedHealth(19.0, 20.0, 30.0), EPS);
         assertEquals(20.0, settings.healedHealth(20.0, 20.0, 30.0), EPS);
     }
@@ -398,15 +397,15 @@ class BowEnchantLogicTest {
                 "CosmicEnchants.Unfocus.Reduction-PP", List.of(10, "20", 30, 40, 50),
                 "CosmicEnchants.Longbow.Bonus-Per-Level-PP", 7);
         final var values = new TuningConfig.BowValues(raw::get, warnings::add);
-        assertEquals(0.2, values.number("ArrowLifesteal.Damage-Share", 0.2, 0.0, 1.0), EPS);
+        assertEquals(0.5, values.number("ArrowLifesteal.Damage-Share", 0.5, 0.0, 1.0), EPS);
         assertEquals(2.0, values.number("Hellfire.Radius", 2.0, 0.5, 16.0), EPS);
         assertEquals(UnfocusSettings.DEFAULTS.reductionPp(),
                 values.table("Unfocus.Reduction-PP", UnfocusSettings.DEFAULTS.reductionPp(), 0.0, 100.0));
-        assertEquals(3.0, values.number("ArrowLifesteal.Cap-HP", 3.0, 0.0, 100.0), EPS);
+        assertEquals(0.5, values.number("Infernal.Radius", 0.5, 0.5, 16.0), EPS);
         assertEquals(7.0, values.number("Longbow.Bonus-Per-Level-PP", 5.0, 0.0, 100.0), EPS);
         assertEquals(4, warnings.size());
         assertTrue(warnings.getFirst().contains("CosmicEnchants.ArrowLifesteal.Damage-Share"));
-        assertTrue(warnings.getLast().contains("CosmicEnchants.ArrowLifesteal.Cap-HP"));
+        assertTrue(warnings.getLast().contains("CosmicEnchants.Infernal.Radius"));
     }
 
     @Test
@@ -426,7 +425,7 @@ class BowEnchantLogicTest {
     static Stream<Registry> registry() {
         return Stream.of(
                 new Registry("Unfocus", "Unfocus", 5, "Simple", 8, 3),
-                new Registry("Arrow Lifesteal", "ArrowLifesteal", 5, "Legendary", 5, 3),
+                new Registry("Arrow Lifesteal", "ArrowLifesteal", 5, "Legendary", 15, 5),
                 new Registry("Pacify", "Pacify", 4, "Unique", 10, 5),
                 new Registry("Longbow", "Longbow", 4, "Ultimate", null, null),
                 new Registry("Eagle Eye", "EagleEye", 5, "Ultimate", 6, 3),
@@ -464,6 +463,12 @@ class BowEnchantLogicTest {
         for (final Object key : config.keySet()) {
             assertTrue(tuning.contains("\"" + expected.block() + "." + key + "\""), "Unwired tuning key: " + key);
         }
+    }
+
+    @Test
+    void arrowLifestealShipsOnlyTheDamageShareTuning() throws IOException {
+        final Map<?, ?> enchant = section(section(yaml("Enchantments.yml"), "Enchantments"), "Arrow Lifesteal");
+        assertEquals(Map.of("Damage-Share", ArrowLifestealSettings.DEFAULTS.damageShare()), section(enchant, "Tuning"));
     }
 
     @Test

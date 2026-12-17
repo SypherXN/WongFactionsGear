@@ -1,5 +1,6 @@
 package dev.sypherxn.customenchantments.sim.combat;
 
+import dev.sypherxn.customenchantments.paper.api.utils.ArrowLifestealSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.sim.combat.BowKit.Probe;
 import dev.sypherxn.customenchantments.sim.combat.BowResolver.Lane;
@@ -250,20 +251,33 @@ class BowHitLanesTest {
     }
 
     @Test
-    void arrowLifestealHealsAShareCappedAndUsesTheTargetsRemainingHealth() {
+    void arrowLifestealLoadsSwordChanceAndDefaultTuning() {
+        final var arrow = TUNING.enchant("Arrow Lifesteal");
+        final var sword = TUNING.enchant("Lifesteal");
+        assertEquals(15, arrow.chanceBase());
+        assertEquals(5, arrow.chanceIncrease());
+        assertEquals(sword.chanceBase(), arrow.chanceBase());
+        assertEquals(sword.chanceIncrease(), arrow.chanceIncrease());
+        assertEquals(ArrowLifestealSettings.DEFAULTS, BowEffects.arrowLifestealSettings(TUNING));
+    }
+
+    @Test
+    void arrowLifestealHealsHalfOfActualHealthLostIncludingLethalHits() {
         final var attacker = fighter(bow(0, Map.of("Arrow Lifesteal", 3)));
         final var probe = new Probe();
         probe.ints(0);
         BowKit.health(attacker, 5.0);
-        probe.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(false));
-        assertEquals(5.0 + ARROW * 0.20, attacker.health(), EPS);
+        final var shielded = fighter(bow(0, Map.of()));
+        shielded.applyStatus(Status.ABSORPTION, 1, LAND + 1);
+        probe.land(POLICY, attacker, shielded, LAND, fullShot(false));
+        assertEquals(5.0 + (ARROW - 4.0) * 0.50, attacker.health(), EPS);
 
         final var strong = fighter(bow(7, Map.of("Arrow Lifesteal", 3)));
         final var big = new Probe();
         big.ints(0);
         BowKit.health(strong, 5.0);
         big.land(POLICY, strong, fighter(bow(0, Map.of())), LAND, fullShot(false));
-        assertEquals(8.0, strong.health(), EPS); // 20% of 18 is 3.6, capped at 3
+        assertEquals(14.0, strong.health(), EPS); // 50% of 18 HP
 
         final var killer = fighter(bow(7, Map.of("Arrow Lifesteal", 3)));
         final var kill = new Probe();
@@ -273,7 +287,18 @@ class BowHitLanesTest {
         BowKit.health(dying, 5.0);
         kill.land(POLICY, killer, dying, LAND, fullShot(false));
         assertFalse(dying.alive());
-        assertEquals(6.0, killer.health(), EPS); // a lethal arrow still heals: 20% of the 5 HP it removed
+        assertEquals(7.5, killer.health(), EPS); // a lethal arrow still heals: 50% of the 5 HP it removed
+    }
+
+    @Test
+    void arrowLifestealLimitsHealingToMissingHealthBeforeBlight() {
+        final var attacker = fighter(bow(7, Map.of("Arrow Lifesteal", 3)));
+        BowKit.health(attacker, 18.0);
+        attacker.blight(0.50, LAND + 1);
+        final var probe = new Probe();
+        probe.ints(0);
+        probe.land(POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertEquals(19.0, attacker.health(), EPS); // Paper applies Blight to the 2 HP that fit.
     }
 
     @Test

@@ -32,7 +32,7 @@ public enum CEnchantments {
     STICKY_SHOT("Sticky Shot", "Bow", 10, 10),
     POISON_SHOT("Poison Shot", "Bow", 25, 5),
     UNFOCUS("Unfocus", "Bow", 8, 3),
-    ARROW_LIFESTEAL("Arrow Lifesteal", "Bow", 5, 3),
+    ARROW_LIFESTEAL("Arrow Lifesteal", "Bow", 15, 5),
     PACIFY("Pacify", "Bow", 10, 5),
     LONGBOW("Longbow", "Bow"),
     EAGLE_EYE("Eagle Eye", "Bow", 6, 3),

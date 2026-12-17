@@ -72,7 +72,7 @@ class CombatSimDocSnippetsTest {
                 new BowPolicy(10.0, 25, 20, 5, AimMode.HEAD, MainArrowHit.ALWAYS_HIT), 1200, 4);
         final WinRate bowRate = new Matchup(tuning, headshots, new CombatResolver()).run(sniper, tank, 200, 1L);
         // ----------------------------------------------------------------------------------------
-        assertEquals(new WinRate(196, 4, 0), bowRate);
+        assertEquals(new WinRate(194, 6, 0), bowRate);
     }
 
     @Test

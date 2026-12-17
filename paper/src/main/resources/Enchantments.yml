@@ -3358,23 +3358,23 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # FORK Share of health damage dealt by an eligible landed hit, capped in HP per proc.
-      Damage-Share: 0.20
-      Cap-HP: 3.0
+      # FORK Share of actual health damage dealt by an eligible landed hit.
+      Damage-Share: 0.50
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Arrow Lifesteal'
     MaxPower: 5
     Enchantment-Type: 'Bow'
     Chance-System:
-      Base: 5
-      Increase: 3
+      Base: 15
+      Increase: 5
     Info:
       Name: '&e&lArrow Lifesteal &7(&bI-&bV&7)'
       Description:
         - '&7Landed arrows or melee strikes with'
         - '&7this bow can heal you for a share'
         - '&7of the health the enemy loses.'
-        - '&7Default: 20%, up to 3 HP per hit.'
+        - '&7Chance: 15% at I, +5% per level.'
+        - '&7Default: 50% of health lost.'
         - '&7Stacking: Only the attacking weapon counts.'
         - ''
         - '&6Enchantable Items: &aBow'

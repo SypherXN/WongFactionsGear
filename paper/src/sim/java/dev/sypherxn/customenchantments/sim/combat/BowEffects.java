@@ -35,7 +35,7 @@ final class BowEffects {
 
     static ArrowLifestealSettings arrowLifestealSettings(final SimTuning tuning) {
         final var t = tuning.enchant("Arrow Lifesteal").tuning();
-        return new ArrowLifestealSettings(t.number("Damage-Share"), t.number("Cap-HP"));
+        return new ArrowLifestealSettings(t.number("Damage-Share", 0.0, 1.0));
     }
 
     static VirusSettings virusSettings(final SimTuning tuning) {
@@ -111,12 +111,6 @@ final class BowEffects {
 
     static double boomRadius(final SimTuning tuning) {
         return tuning.enchant("Boom").tuning().number("Radius");
-    }
-
-    static double arrowLifestealHeal(final SimTuning tuning, final double damageDealt) {
-        if (!(damageDealt > 0.0) || !Double.isFinite(damageDealt)) return 0.0;
-        final var settings = arrowLifestealSettings(tuning);
-        return Math.min(settings.capHp(), settings.damageShare() * damageDealt);
     }
 
     static int virusExtendedTicks(final SimTuning tuning, final int remainingTicks, final int level) {

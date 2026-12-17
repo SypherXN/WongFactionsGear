@@ -369,7 +369,11 @@ public final class BowResolver implements HitResolver {
 
             final int lifestealLevel = weapon.enchants().getOrDefault("Arrow Lifesteal", 0);
             if (healthLoss > 0.0 && lifestealLevel > 0 && procs(hit, "Arrow Lifesteal", lifestealLevel, 1.0)) {
-                attacker.heal(BowEffects.arrowLifestealHeal(tuning, Math.min(healthLoss, healthBefore)));
+                final double health = attacker.health();
+                final double healthDamage = Math.min(healthLoss, healthBefore);
+                final double healed = BowEffects.arrowLifestealSettings(tuning)
+                        .healedHealth(health, attacker.maxHealth(), healthDamage);
+                attacker.heal(healed - health);
                 trace(hit, Lane.ARROW_LIFESTEAL, healthLoss);
             }
 
