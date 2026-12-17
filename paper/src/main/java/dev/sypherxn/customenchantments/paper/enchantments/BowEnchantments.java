@@ -244,17 +244,28 @@ public class BowEnchantments implements Listener {
 
     @EventHandler
     public void onQuit(final PlayerQuitEvent event) {
-        this.debuffCooldown.clear(event.getPlayer().getUniqueId());
+        final UUID id = event.getPlayer().getUniqueId();
+        this.debuffCooldown.clear(id);
+        clearDrawStarts(id);
     }
 
     @EventHandler
     public void onWorldChange(final PlayerChangedWorldEvent event) {
-        this.debuffCooldown.clear(event.getPlayer().getUniqueId());
+        final UUID id = event.getPlayer().getUniqueId();
+        this.debuffCooldown.clear(id);
+        clearDrawStarts(id);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCombatDeath(final PlayerDeathEvent event) {
-        this.debuffCooldown.clear(event.getEntity().getUniqueId());
+        final UUID id = event.getEntity().getUniqueId();
+        this.debuffCooldown.clear(id);
+        clearDrawStarts(id);
+    }
+
+    private void clearDrawStarts(final UUID id) {
+        this.overdrawDrawStarts.remove(new DrawKey(id, EquipmentSlot.HAND));
+        this.overdrawDrawStarts.remove(new DrawKey(id, EquipmentSlot.OFF_HAND));
     }
 
     /**
@@ -359,12 +370,10 @@ public class BowEnchantments implements Listener {
                                final EquipmentSlot hand, final boolean quickdraw, final float originalForce,
                                final List<AbstractArrow> arrows) {
         final int level = storedLevel(CEnchantments.OVERDRAW, enchantments);
+        final DrawKey key = hand == null ? null : new DrawKey(player.getUniqueId(), hand);
+        final Long started = key == null ? null : this.overdrawDrawStarts.remove(key);
 
-        if (level <= 0 || hand == null) return;
-
-        final Long started = this.overdrawDrawStarts.remove(new DrawKey(player.getUniqueId(), hand));
-
-        if (started == null) return;
+        if (level <= 0 || hand == null || started == null) return;
 
         final var settings = TuningConfig.fork().overdraw();
         final double heldSeconds = (nowMillis() - started) / 1000.0;
@@ -1323,10 +1332,10 @@ public class BowEnchantments implements Listener {
             this.teleportCooldowns.values().removeIf(last -> now - last >= TuningConfig.teleportation().cooldownMillis());
             this.farcastCooldowns.values().removeIf(last -> now - last >= TuningConfig.farcast().cooldownMillis());
             this.tetherSprintBlockedUntil.values().removeIf(until -> now >= until);
-            final var overdraw = TuningConfig.fork().overdraw();
-            final long drawTtl = Math.min(60_000L, Math.max(1_000L,
-                    (long) Math.ceil((overdraw.fullDrawSeconds() + overdraw.rampSeconds()) * 1000.0)));
-            this.overdrawDrawStarts.values().removeIf(start -> now - start >= drawTtl);
+            // A legitimate bow draw can be held indefinitely, even past the ramp's cap, so
+            // age is not an expiry: only an offline player's draw is abandoned. Active
+            // entries are consumed by the shot or cleared by the reset/quit/death handlers.
+            this.overdrawDrawStarts.keySet().removeIf(key -> Bukkit.getPlayer(key.player()) == null);
             // Keep a recent window even across logout so reconnecting does not reset the limit.
             this.hellfireWindows.values().removeIf(window -> window.expired(now));
         }

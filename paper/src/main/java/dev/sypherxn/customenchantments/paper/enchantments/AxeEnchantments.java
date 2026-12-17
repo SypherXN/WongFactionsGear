@@ -138,13 +138,16 @@ public class AxeEnchantments implements Listener {
         if (!event.isDropItems() || EventUtils.isIgnoredEvent(event)) return;
 
         Player player = event.getPlayer();
+        final Block origin = event.getBlock();
+        if (!Tag.LOGS.isTagged(origin.getType())) return;
+
         ItemStack currentItem = methods.getItemInHand(player);
 
         Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(currentItem);
-        if (!EnchantUtils.isMassBlockBreakActive(player, CEnchantments.TREEFELLER, enchantments)) return;
+        if (!EnchantUtils.isEventActive(CEnchantments.TREEFELLER, player, currentItem, enchantments)) return;
 
         final var settings = TuningConfig.fork().treeFeller();
-        Set<Block> blockList = getTree(event.getBlock(), settings.logLimitPerLevel()
+        Set<Block> blockList = getTree(origin, settings.logLimitPerLevel()
                 * enchantments.get(CEnchantments.TREEFELLER.getEnchantment()), settings.horizontalRadius());
         boolean damage = FileKeys.CONFIG.getConfiguration().getBoolean("Settings.EnchantmentOptions.TreeFeller-Full-Durability", true);
 

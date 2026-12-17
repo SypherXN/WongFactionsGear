@@ -9,10 +9,6 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
   - `Incoming-Reduction-Cap-PP`: `80.0%` additive cap across `Valor`, `Armored`, `Heavy`, and `Tank`.
   - `Bonus-Damage-Cap-HP`: `0.0` (uncapped by default; when positive, caps total outgoing bonus HP across `Venom` + `HIGHEST` bonus lanes).
 - **Heal reduction (`BlightState`):** `Blight` scales all CE heals and `EntityRegainHealthEvent`.
-- **Known broken / no-op enchants:**
-  - **Harvester** (`Hoe`): returns early when the crop is grown (`HoeEnchantments.java:158`).
-  - **Green Thumb** (`Hoe`): consumes durability and spawns particles, but `VanillaCropSupport.growCrop()` checks `instanceof Farmland` instead of `Ageable`, so crops never grow (`VanillaCropSupport.java:31-37`).
-
 ---
 
 ## Boots
@@ -279,8 +275,8 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 ### Hoes
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Green Thumb** (`GREENTHUMB`) | Elite | 3 | Right-click (`10% + 10%/lvl`) | **[NO-OP BUG]** Consumes `1` durability + particles, but `growCrop()` checks `Farmland` instead of `Ageable`. |
-| **Harvester** (`HARVESTER`) | Simple | 1 | On-mine | **[NO-OP BUG]** Returns early if crop is already grown. |
+| **Green Thumb** (`GREENTHUMB`) | Elite | 3 | Right-click (`10% + 10%/lvl`) | Right-clicking a young crop grows it to full maturity (with particles), costing configured durability. |
+| **Harvester** (`HARVESTER`) | Simple | 1 | On-mine | Breaking a mature crop harvests nearby mature crops around it. |
 | **Tiller** (`TILLER`) | Simple | 1 | Right-click soil | Tills 3×3 dirt/grass to farmland, hydrates if water within `4` blocks, triggers Planter if present. |
 | **Planter** (`PLANTER`) | Simple | 1 | Right-click farmland | Plants seeds from offhand then hotbar (also supports soul sand). |
 

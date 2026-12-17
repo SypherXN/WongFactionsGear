@@ -144,18 +144,17 @@ public class HoeEnchantments implements Listener {
             Block plant = event.getBlock();
 
             if (!this.harvesterCrops.contains(plant.getType())) return;
+            if (!this.cropSupport.isCropGrown(plant.getState(false))) return;
 
             ItemStack hoe = this.methods.getItemInHand(player);
             Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(hoe);
-            if (!this.blocks.containsKey(player.getUniqueId())) return;
+            final HashMap<Block, BlockFace> faces = this.blocks.remove(player.getUniqueId());
+            if (faces == null) return;
 
             if (!EnchantUtils.isEventActive(CEnchantments.HARVESTER, player, hoe, enchantments)) return;
 
-            final BlockFace blockFace = this.blocks.get(player.getUniqueId()).get(plant);
-
-            this.blocks.remove(player.getUniqueId());
-
-            if (this.cropSupport.isCropGrown(plant.getState(false))) return;
+            final BlockFace blockFace = faces.get(plant);
+            if (blockFace == null) return;
 
             getAreaCrops(plant, blockFace).forEach(block -> this.methods.playerBreakBlock(player, block, hoe, true));
         }
@@ -234,6 +233,7 @@ public class HoeEnchantments implements Listener {
         List<Block> blockList = new ArrayList<>();
 
         for (Block crop : getAreaBlocks(block, blockFace, 1)) { // Radius of 1 is 3x3
+            if (crop.equals(block)) continue; // The broken origin crop drops from its own event.
             // Each crop's own age decides, not the block that was clicked.
             if (this.harvesterCrops.contains(crop.getType()) && this.cropSupport.isCropGrown(crop.getState(false))) {
                 blockList.add(crop);

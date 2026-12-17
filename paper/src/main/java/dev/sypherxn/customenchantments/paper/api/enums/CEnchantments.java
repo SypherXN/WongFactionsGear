@@ -157,7 +157,7 @@ public enum CEnchantments {
     DECAPITATION("Decapitation", "Axe", 10, 10),
     BATTLECRY("Battle Cry", "Axe", 10, 5),
     DEMONFORGED("Demon Forged", "Axe", 10, 5),
-    TREEFELLER("Tree Feller", "Axe"),
+    TREEFELLER("Tree Feller", "Axe", 5, 1),
     PUMMEL("Pummel", "Axe", 8, 4),
     CLEAVE("Cleave", "Axe", 12, 2),
     ARROW_BREAK("Arrow Break", "Axe", 10, 5),

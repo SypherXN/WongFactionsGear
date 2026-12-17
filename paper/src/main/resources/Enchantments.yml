@@ -2553,8 +2553,8 @@ Enchantments:
     Info:
       Name: '&e&lGreen Thumb &7(&bI-&bIII&7)'
       Description:
-        - '&7Right-clicking a young crop can wear'
-        - '&7down the hoe without growing the crop.'
+        - '&7Right-clicking a young crop grows it'
+        - '&7to full maturity.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aHoe'
@@ -2571,7 +2571,8 @@ Enchantments:
     Info:
       Name: '&e&lHarvester &7(&bI&7)'
       Description:
-        - '&7Currently does not harvest nearby crops.'
+        - '&7Breaking a mature crop harvests nearby'
+        - '&7mature crops.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aHoe'
