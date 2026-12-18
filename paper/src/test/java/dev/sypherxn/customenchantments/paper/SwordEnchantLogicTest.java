@@ -131,6 +131,67 @@ class SwordEnchantLogicTest {
         assertThrows(IllegalArgumentException.class, () -> new IceAspectSettings(Double.NaN));
     }
 
+    @Test
+    void paralyzeTrapAndIceAspectKeepDistinctOutgoingEffects() throws IOException {
+        final String sword = read(SWORD_SOURCE);
+        final String damage = method(sword, "onPlayerDamage");
+
+        final String paralyze = between(damage, "isDebuffActive(CEnchantments.PARALYZE",
+                "final int iceAspectLevel =");
+        final String iceAspect = between(damage, "final int iceAspectLevel =",
+                "en instanceof Player trapVictim");
+        final String trap = between(damage, "en instanceof Player trapVictim",
+                "EnchantUtils.isEventActive(CEnchantments.POISON");
+
+        assertTrue(paralyze.contains("en.getWorld().strikeLightningEffect(en.getLocation());"),
+                "Paralyze keeps its lightning visual");
+        assertTrue(paralyze.contains("PotionEffectType.MINING_FATIGUE, shortDebuffTicks, 2"),
+                "Paralyze keeps Mining Fatigue III");
+        assertTrue(paralyze.contains("EntityDamageEvent.DamageCause.MAGIC")
+                && paralyze.contains("5D"), "Paralyze keeps its 5 HP magic burst");
+        assertFalse(paralyze.contains("PotionEffectType.SLOWNESS"), "Paralyze no longer applies Slowness");
+
+        assertTrue(iceAspect.contains("PotionEffectType.SLOWNESS, IceAspectSettings.DURATION_TICKS, iceAspectLevel"),
+                "Ice Aspect stays the level-scaled slow");
+        assertFalse(iceAspect.contains("MINING_FATIGUE"), "Ice Aspect never adds Mining Fatigue");
+
+        final int trapPlayerGuard = trap.indexOf("en instanceof Player trapVictim");
+        final int trapRoll = trap.indexOf("isDebuffActive(CEnchantments.TRAP,");
+        assertTrue(trapPlayerGuard >= 0 && trapPlayerGuard < trapRoll,
+                "Trap checks for a player before rolling, so mob hits never spend the PvP proc or cooldown");
+        assertTrue(trap.contains("isDebuffActive(CEnchantments.TRAP, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)"),
+                "Trap keeps its existing chance and 6 second cooldown window");
+        assertTrue(trap.contains("trapVictim.setSprinting(false)"), "Trap stops the player sprinting");
+        assertTrue(trap.contains("TuningConfig.fork().trap().durationTicks("),
+                "Trap uses its level-scaled 1-2s lock duration");
+        assertTrue(trap.contains("this.sprintLock.lockUntil(trapVictim.getUniqueId()"),
+                "Trap shares the plugin-scoped sprint lock");
+        assertFalse(trap.contains("SLOWNESS"), "Trap has no Slowness");
+        assertFalse(trap.contains("addPotionEffect"), "non-player targets have no Slowness fallback");
+    }
+
+    @Test
+    void trapShipsOneSecondPerLevelAndDifferentLore() throws IOException {
+        final var trap = TuningConfig.fork().trap();
+
+        assertEquals(20, trap.durationTicks(1), "1 second at I");
+        assertEquals(40, trap.durationTicks(2), "2 seconds at II");
+
+        final String yaml = read(ENCHANTMENTS_YML);
+        final String trapBlock = entry(yaml, "Trap");
+        assertTrue(trapBlock.contains("Base-Duration-Ticks: 20"));
+        assertTrue(trapBlock.contains("Duration-Per-Level-Ticks: 20"));
+        assertFalse(trapBlock.contains("&cSlowness"), "Trap lore no longer promises Slowness");
+        assertFalse(entry(yaml, "Paralyze").contains("Slowness"), "Paralyze lore no longer promises Slowness");
+        assertTrue(entry(yaml, "Ice Aspect").contains("Slowness"), "Ice Aspect lore stays the slow");
+        assertTrue(trapBlock.contains("1-2 seconds"), "Trap lore states the 1-2s re-sprint lock");
+
+        final String configTrap = read("src/main/java/dev/sypherxn/customenchantments/paper/api/utils/ForkEnchantSettings.java");
+        assertTrue(configTrap.contains("new Trap(read.integer(\"Trap\", \"Base-Duration-Ticks\", 20, 1, 1200),"),
+                "Trap defaults stay compatible with configs that predate its Tuning block");
+        assertTrue(configTrap.contains("read.integer(\"Trap\", \"Duration-Per-Level-Ticks\", 20, 0, 1200))"));
+    }
+
     // ---- Inversion: 4 / +2, heal 1/2/2/3, 2.0 s per wearer ----
 
     @Test
@@ -599,6 +660,16 @@ class SwordEnchantLogicTest {
         assertTrue(line.find(), "Enchantments.yml must define " + enchant + ".Tuning." + key);
 
         return line.group(1);
+    }
+
+    private static String between(final String source, final String from, final String to) {
+        final int start = source.indexOf(from);
+        final int end = source.indexOf(to, start);
+
+        assertTrue(start >= 0, "missing " + from);
+        assertTrue(end > start, "missing " + to + " after " + from);
+
+        return source.substring(start, end);
     }
 
     /**

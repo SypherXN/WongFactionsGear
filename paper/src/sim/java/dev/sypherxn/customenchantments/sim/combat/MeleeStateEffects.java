@@ -102,8 +102,7 @@ final class MeleeStateEffects {
         if (!procs(hit, "Paralyze", level)) return;
         state.paralyzeClaimTick = hit.tick();
 
-        // Slowness is recorded, but the fixed ten-tick cadence ignores movement speed.
-        hit.defender().applyStatus(Status.SLOWNESS, 3, PARALYZE_EFFECT_TICKS);
+        // Paralyze keeps its lightning and 5 HP burst; Mining Fatigue does not change the fixed cadence, and it no longer applies Slowness.
         // In the straight-on 1v1 the primary victim is the only other nearby living entity.
         deal(attributed(hit, hit.attacker(), hit.defender()), "Paralyze", PARALYZE_HP, false);
     }

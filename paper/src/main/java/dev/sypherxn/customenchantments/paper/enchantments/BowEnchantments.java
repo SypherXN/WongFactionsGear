@@ -28,6 +28,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
 import dev.sypherxn.customenchantments.paper.api.utils.InfernalSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.PacifySettings.PacifyState;
 import dev.sypherxn.customenchantments.paper.api.utils.SniperSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.SprintLock;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TeleportationSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
@@ -73,7 +74,6 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
-import org.bukkit.event.player.PlayerToggleSprintEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -126,6 +126,9 @@ public class BowEnchantments implements Listener {
     @NotNull
     private final BowUtils bowUtils = this.starter.getBowUtils();
 
+    @NotNull
+    private final SprintLock sprintLock = this.starter.getSprintLock();
+
     private final Map<UUID, Effect> unfocusEffects = new ConcurrentHashMap<>();
     private final Map<EntityDamageByEntityEvent, PendingLifesteal> pendingLifesteal =
             Collections.synchronizedMap(new IdentityHashMap<>());
@@ -138,7 +141,6 @@ public class BowEnchantments implements Listener {
     private final Map<UUID, SniperSettings.Shot> drawnShots = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<DrawKey, Long> overdrawDrawStarts = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Double> overdrawDamage = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Long> tetherSprintBlockedUntil = new ConcurrentHashMap<>();
     private final Set<UUID> quickdrawShots = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, Long> teleportCooldowns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Long> farcastCooldowns = new ConcurrentHashMap<>();
@@ -266,29 +268,6 @@ public class BowEnchantments implements Listener {
     private void clearDrawStarts(final UUID id) {
         this.overdrawDrawStarts.remove(new DrawKey(id, EquipmentSlot.HAND));
         this.overdrawDrawStarts.remove(new DrawKey(id, EquipmentSlot.OFF_HAND));
-    }
-
-    /**
-     * Tether's re-sprint lock: cancelling the sprint toggle keeps the player at
-     * walking speed for the remaining window. Only new sprint starts are
-     * blocked; the initial stop is applied at the arrow hit.
-     */
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onSprintToggle(final PlayerToggleSprintEvent event) {
-        if (!event.isSprinting()) return;
-
-        final UUID id = event.getPlayer().getUniqueId();
-        final Long until = this.tetherSprintBlockedUntil.get(id);
-
-        if (until == null) return;
-
-        if (nowMillis() < until) {
-            event.setCancelled(true);
-
-            return;
-        }
-
-        this.tetherSprintBlockedUntil.remove(id, until);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -883,7 +862,7 @@ public class BowEnchantments implements Listener {
             player.setSprinting(false);
 
             if (settings.blockReSprint()) {
-                this.tetherSprintBlockedUntil.put(player.getUniqueId(), nowMillis() + ticks * 50L);
+                this.sprintLock.lockUntil(player.getUniqueId(), nowMillis() + ticks * 50L);
             }
 
             return;
@@ -1330,7 +1309,7 @@ public class BowEnchantments implements Listener {
             this.drawnShots.values().removeIf(shot -> shot.expired(now, TuningConfig.sniper().forceTtlMillis()));
             this.teleportCooldowns.values().removeIf(last -> now - last >= TuningConfig.teleportation().cooldownMillis());
             this.farcastCooldowns.values().removeIf(last -> now - last >= TuningConfig.farcast().cooldownMillis());
-            this.tetherSprintBlockedUntil.values().removeIf(until -> now >= until);
+            this.sprintLock.prune(now);
             // A legitimate bow draw can be held indefinitely, even past the ramp's cap, so
             // age is not an expiry: only an offline player's draw is abandoned. Active
             // entries are consumed by the shot or cleared by the reset/quit/death handlers.

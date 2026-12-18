@@ -35,7 +35,7 @@ class TuningConfigTest {
             "Radiant", "Sand Storm", "Tamer", "Battle Cry", "Cursed", "Rekt", "Tree Feller", "Boom", "Pull",
             "Multi Arrow", "Sticky Shot", "Vein Miner", "Green Thumb", "Charge",
             "Famished", "Fast Turn", "Revenge", "Blight", "Last Stand", "Prospector", "Bounty", "Magnet",
-            "Overdraw", "Straight Shot", "Tether", "Quickdraw", "Bulwark", "Undying", "Tenacity",
+            "Overdraw", "Straight Shot", "Tether", "Trap", "Quickdraw", "Bulwark", "Undying", "Tenacity",
             "Stripper", "Wade", "Lightning");
 
     /** The map is hand-written on purpose: a rename that breaks it must fail here, not at runtime. */

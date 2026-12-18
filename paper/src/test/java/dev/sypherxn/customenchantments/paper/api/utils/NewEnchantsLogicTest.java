@@ -83,6 +83,15 @@ class NewEnchantsLogicTest {
     }
 
     @Test
+    void trapDefaultsToOneSecondAtIAndTwoSecondsAtII() {
+        final ForkEnchantSettings.Trap trap = ForkEnchantSettings.DEFAULTS.trap();
+
+        assertEquals(20, trap.durationTicks(1));
+        assertEquals(40, trap.durationTicks(2));
+        assertEquals(1, trap.durationTicks(0), "no level never makes a zero-tick lock");
+    }
+
+    @Test
     void bulwarkAbsorbsAndHonoursItsCooldown() {
         final ForkEnchantSettings.Bulwark bulwark = new ForkEnchantSettings.Bulwark(30.0, 10.0, 75.0, 9);
 

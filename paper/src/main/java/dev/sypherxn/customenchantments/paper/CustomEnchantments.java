@@ -173,6 +173,7 @@ public class CustomEnchantments extends JavaPlugin {
         final PickaxeEnchantments pickaxeEnchantments = new PickaxeEnchantments();
         this.pluginManager.registerEvents(pickaxeEnchantments, this);
         this.pluginManager.registerEvents(new SwordEnchantments(), this);
+        this.pluginManager.registerEvents(this.starter.getSprintLock(), this);
 
         this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, block, EventPriority.HIGHEST, (listener, event) -> {
             if (event instanceof EntityDamageByEntityEvent hit && hit.getEntity() instanceof Player) block.onHitResolved(hit);

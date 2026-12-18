@@ -187,7 +187,7 @@ class MeleeStateEffectsTest {
     }
 
     @Test
-    void paralyzeDealsFiveHpThroughArmorRecordsSlownessAndHasSixSecondCooldown() {
+    void paralyzeDealsFiveHpThroughArmorLeavesNoSlownessAndHasSixSecondCooldown() {
         final Setup attackerSetup = weapon(WeaponType.NETHERITE_SWORD, Map.of("Paralyze", 3));
         final Setup armoredDefender = weapon(WeaponType.NETHERITE_SWORD, Map.of())
                 .withPiece(ArmorSlot.HEAD, armor(ArmorMaterial.DIAMOND, Map.of()))
@@ -201,7 +201,7 @@ class MeleeStateEffectsTest {
 
         probe.swing(attacker, defender, 0, 0);
         assertEquals(15.0, defender.health(), EPS); // 5 generic/magic damage ignores the armor points.
-        assertEquals(3, defender.level(Status.SLOWNESS));
+        assertEquals(0, defender.level(Status.SLOWNESS), "Paralyze no longer applies Slowness");
         assertEquals("Paralyze", probe.retaliations.getFirst().effect);
         assertEquals(attackerSetup, probe.retaliations.getFirst().source);
         assertEquals(5.0, probe.retaliations.getFirst().damage.healthLoss(), EPS);
@@ -211,7 +211,7 @@ class MeleeStateEffectsTest {
         assertEquals(15.0, defender.health(), EPS);
         assertEquals(1, probe.draws); // Cooldown check precedes the roll.
         defender.advanceTo(60);
-        assertEquals(0, defender.level(Status.SLOWNESS)); // 3s = 60 ticks.
+        assertEquals(0, defender.level(Status.SLOWNESS));
         probe.swing(attacker, defender, 119);
         assertEquals(15.0, defender.health(), EPS);
         assertEquals(1, probe.draws);
@@ -355,13 +355,13 @@ class MeleeStateEffectsTest {
         assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns"),
                 forced.retaliations.stream().map(Retaliation::effect).toList());
         assertEquals(16.0, forced.at(Lane.MONITOR), EPS);
-        assertEquals(3, defender.level(Status.SLOWNESS));
+        assertEquals(0, defender.level(Status.SLOWNESS));
         assertEquals(0, attacker.level(Status.STRENGTH));
         assertEquals(11.0, attacker.health(), EPS);
     }
 
     @Test
-    void forcedZeroRngProducesTheExpectedStateTraceAndSlownessExpiresInert() {
+    void forcedZeroRngProducesTheExpectedStateTraceAndParalyzeLeavesNoSlowness() {
         final Setup attackerSetup = weapon(WeaponType.NETHERITE_SWORD, Map.of("Double Strike", 3, "Paralyze", 3));
         final Setup defenderSetup = weapon(WeaponType.NETHERITE_SWORD, Map.of()).withPiece(ArmorSlot.CHEST,
                 new ArmorPiece(ArmorMaterial.NETHERITE, 0, 0, 3, Map.of("Cactus", 1, "Stormcaller", 1)));
@@ -373,10 +373,10 @@ class MeleeStateEffectsTest {
                 probe.retaliations.stream().map(Retaliation::effect).toList());
         assertEquals(6, probe.draws);
         assertEquals(16.0, probe.at(Lane.MONITOR), EPS);
-        assertEquals(3, defender.level(Status.SLOWNESS));
+        assertEquals(0, defender.level(Status.SLOWNESS));
         assertEquals(13.0, attacker.health(), EPS); // Cactus 1 + Stormcaller 5 + Thorns 1 = 7 lost.
         defender.advanceTo(59);
-        assertEquals(3, defender.level(Status.SLOWNESS));
+        assertEquals(0, defender.level(Status.SLOWNESS));
         defender.advanceTo(60);
         assertEquals(0, defender.level(Status.SLOWNESS));
     }

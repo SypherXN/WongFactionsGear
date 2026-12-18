@@ -376,9 +376,9 @@ Enchantments:
     Info:
       Name: '&e&lIce Aspect &7(&bI-&bIII&7)'
       Description:
-        - '&7Hits have a chance to slow your'
-        - '&7enemy with &cSlowness II-IV&7 for'
-        - '&c3 seconds&7 by default.'
+        - '&7Hits can apply &cSlowness II-IV&7'
+        - '&7for &c3 seconds&7. Higher levels'
+        - '&7apply stronger Slowness.'
         - '&7Cooldown: &c6 seconds&7 by default.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
@@ -1483,10 +1483,10 @@ Enchantments:
     Info:
       Name: '&e&lParalyze &7(&bI-&bIII&7)'
       Description:
-        - '&7Hits can flash lightning and give'
-        - '&7your target &cSlowness III&7 and Mining'
-        - '&7Fatigue III for &c3 seconds&7, and damage'
-        - '&7enemies near you.'
+        - '&7Hits can flash lightning and inflict'
+        - '&cMining Fatigue III&7 for &c3 seconds&7.'
+        - '&7Also deals &c5 magic damage&7 to'
+        - '&7nearby enemies within &c2 blocks&7 of you.'
         - '&7Cooldown: &c6 seconds&7.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
@@ -1519,6 +1519,10 @@ Enchantments:
   Trap:
     Enabled: true
     Rarity: 'Elite'
+    Tuning:
+      # FORK Sprint lock at level I, plus this many ticks per extra level. No Slowness.
+      Base-Duration-Ticks: 20
+      Duration-Per-Level-Ticks: 20
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Trap'
     MaxPower: 2
@@ -1529,8 +1533,9 @@ Enchantments:
     Info:
       Name: '&e&lTrap &7(&bI-&bII&7)'
       Description:
-        - '&7Hits have a chance to give your'
-        - '&7enemy &cSlowness III&7 for &c3 seconds&7.'
+        - '&7Hits on players can stop them sprinting'
+        - '&7and prevent sprinting again for'
+        - '&c1-2 seconds&7 by default.'
         - '&7Cooldown: &c6 seconds&7.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''

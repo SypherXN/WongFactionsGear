@@ -13,7 +13,7 @@ public record ForkEnchantSettings(
         VeinMiner veinMiner, int greenThumbDurabilityPoints, Effect famished, double fastTurnBonusDivisor,
         int chargeBaseRadius, int revengeRadius, Blight blight, LastStand lastStand,
         Prospector prospector, Bounty bounty, Magnet magnet, Overdraw overdraw,
-        StraightShot straightShot, Tether tether, Quickdraw quickdraw, Bulwark bulwark,
+        StraightShot straightShot, Tether tether, Trap trap, Quickdraw quickdraw, Bulwark bulwark,
         Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Lightning lightning
 ) {
     static final ForkEnchantSettings DEFAULTS = load(path -> null, warning -> {});
@@ -135,6 +135,13 @@ public record ForkEnchantSettings(
     /** Tether: sprint lock for players, Slowness for mobs. */
     public record Tether(int baseDurationTicks, int durationPerLevelTicks, int mobSlownessAmplifier,
                          boolean blockReSprint) {
+        public int durationTicks(final int level) {
+            return Math.max(1, this.baseDurationTicks + this.durationPerLevelTicks * (level - 1));
+        }
+    }
+
+    /** Trap: a brief player sprint stop and re-sprint lock, with no Slowness. */
+    public record Trap(int baseDurationTicks, int durationPerLevelTicks) {
         public int durationTicks(final int level) {
             return Math.max(1, this.baseDurationTicks + this.durationPerLevelTicks * (level - 1));
         }
@@ -303,6 +310,8 @@ public record ForkEnchantSettings(
                         read.integer("Tether", "Duration-Per-Level-Ticks", 20, 0, 1200),
                         read.integer("Tether", "Mob-Slowness-Amplifier", 1, 0, 10),
                         read.bool("Tether", "Block-Re-Sprint", true)),
+                new Trap(read.integer("Trap", "Base-Duration-Ticks", 20, 1, 1200),
+                        read.integer("Trap", "Duration-Per-Level-Ticks", 20, 0, 1200)),
                 new Quickdraw(read.number("Quickdraw", "Base-Threshold-PP", 70, 1, 100),
                         read.number("Quickdraw", "Decrease-Per-Level-PP", 10, 0, 100),
                         read.number("Quickdraw", "Min-Threshold-PP", 30, 1, 100)),

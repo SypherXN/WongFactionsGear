@@ -12,6 +12,7 @@ import dev.sypherxn.customenchantments.paper.api.managers.BowEnchantmentManager;
 import dev.sypherxn.customenchantments.paper.api.managers.ShopManager;
 import dev.sypherxn.customenchantments.paper.api.managers.WingsManager;
 import dev.sypherxn.customenchantments.paper.api.utils.BowUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.SprintLock;
 import dev.sypherxn.customenchantments.paper.controllers.EnchantmentControl;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import dev.sypherxn.customenchantments.paper.controllers.settings.ProtectionCrystalSettings;
@@ -37,6 +38,7 @@ public class Starter {
 
     // Plugin Utils.
     private BowUtils bowUtils;
+    private final SprintLock sprintLock = new SprintLock();
 
     // Plugin Support.
     private VaultSupport vaultSupport;
@@ -168,5 +170,9 @@ public class Starter {
     // Plugin Utils.
     public BowUtils getBowUtils() {
         return this.bowUtils;
+    }
+
+    public SprintLock getSprintLock() {
+        return this.sprintLock;
     }
 }

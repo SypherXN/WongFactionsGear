@@ -52,8 +52,10 @@ public final class EnchantAudit {
         add(reasons, "no movement, jump, flight or knockback simulation", "Springs", "Anti Gravity", "Wings",
                 "Obliterate", "Pull", "Shockwave", "Farcast", "Ragdoll", "Battle Cry", "Wade");
         add(reasons, "visibility and movement-speed debuffs do not affect fixed targeting or cadence",
-                "Ice Aspect", "Blind", "Pummel", "Confusion", "Cursed", "Frozen", "Snare", "Insomnia", "Trap", "Smoke Bomb",
-                "Metaphysical", "Tether");
+                "Ice Aspect", "Blind", "Pummel", "Confusion", "Cursed", "Frozen", "Snare", "Insomnia", "Smoke Bomb",
+                "Metaphysical");
+        add(reasons, "sprint locks stop sprinting only; the fixed duel has no movement or sprint model",
+                "Trap", "Tether");
         add(reasons, "Haste does not affect fixed attack timing", "Featherweight");
         add(reasons, "no food, saturation or exhaustion simulation", "Ravenous", "Nutrition", "Famished");
         add(reasons, "requires an ally, ally count or ally death", "Healing", "Teleportation", "Commander", "Leadership",

@@ -162,9 +162,9 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Nutrition** (`NUTRITION`) | Simple | 3 | On-hit (`15% + 5%/lvl`) | Adds `2 * level` saturation (cap `20`). |
 | **Skill Swipe** (`SKILLSWIPE`) | Unique | 5 | On-hit PvP (`5% + 5%/lvl`) | Transfers up to `4 + level` XP points from victim to attacker. |
 | **Obliterate** (`OBLITERATE`) | Simple | 3 | On-hit (`15% + 5%/lvl` yml) | Launches victim (`dir * 8, Y = 5.0`) unless Shackle suppresses knockback. |
-| **Paralyze** (`PARALYZE`) | Elite | 3 | On-hit (`15% + 5%/lvl`) | Visual lightning + `SLOWNESS III` & `MINING_FATIGUE III` (`3s`) + `5.0` magic dmg within `2` blocks of attacker. `6s` per-attacker cooldown on the whole proc. |
+| **Paralyze** (`PARALYZE`) | Elite | 3 | On-hit (`15% + 5%/lvl`) | Visual lightning + `MINING_FATIGUE III` (`3s`) + `5.0` magic dmg within `2` blocks of attacker (no Slowness). `6s` per-attacker cooldown on the whole proc. |
 | **Ice Aspect** (`ICE_ASPECT`) | Ultimate | 3 | On-hit (`2% + 3%/lvl`) | `SLOWNESS` (II–IV, `3s`). Configurable per-attacker cooldown, `6s` by default. |
-| **Trap** (`TRAP`) | Elite | 2 | On-hit (`10% + 5%/lvl`) | `SLOWNESS III` (`3s`); `6s` per-attacker cooldown. |
+| **Trap** (`TRAP`) | Elite | 2 | On-hit (`10% + 5%/lvl`) | Stops a player victim sprinting and blocks re-sprint for `20 * level` ticks (`1s` at I, `2s` at II), with no Slowness. `6s` per-attacker cooldown. |
 | **Poison** (`POISON`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `POISON` (II–IV, `5s`). |
 | **Blind** (`BLIND`) | Elite | 2 | On-hit (`5% + 1%/lvl`) | `BLINDNESS` (`level`, `3s`). |
 | **Famished** (`FAMISHED`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `HUNGER II` (`10s`). |
@@ -180,6 +180,8 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Kill Aura** (`KILL_AURA`) | Legendary | 5 | On-kill (`3% + 1%/lvl`) | Kills up to `level` extra mobs in a WildStacker stack if damaged within `5s`. |
 
 ---
+
+> **Upgrading an existing server:** Copy the `Info.Description` lists for `Trap`, `Ice Aspect`, and `Paralyze` from the updated example into your live `Enchantments.yml`. Keep your existing settings and any custom wording that still matches the mechanics.
 
 ## Axes
 

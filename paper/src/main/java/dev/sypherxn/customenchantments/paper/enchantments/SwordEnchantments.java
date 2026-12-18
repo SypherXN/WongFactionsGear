@@ -27,6 +27,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.GreatswordSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
 import dev.sypherxn.customenchantments.paper.api.utils.IceAspectSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.ShackleSupport;
+import dev.sypherxn.customenchantments.paper.api.utils.SprintLock;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.api.utils.VampireSettings;
@@ -95,6 +96,9 @@ public class SwordEnchantments implements Listener {
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
 
     private final BowUtils bowUtils = this.starter.getBowUtils();
+
+    @NotNull
+    private final SprintLock sprintLock = this.starter.getSprintLock();
 
     @NotNull
     private final Methods methods = this.starter.getMethods();
@@ -231,7 +235,6 @@ public class SwordEnchantments implements Listener {
             }
 
             en.getWorld().strikeLightningEffect(en.getLocation());
-            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, shortDebuffTicks, 2));
             en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, shortDebuffTicks, 2));
         }
 
@@ -254,8 +257,13 @@ public class SwordEnchantments implements Listener {
             }
         }
 
-        if (isDebuffActive(CEnchantments.TRAP, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
-            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, shortDebuffTicks, 2));
+        // Trap keeps the 3s window only for its 6s cooldown; its player lock is 1-2s and never Slowness.
+        if (en instanceof Player trapVictim
+                && isDebuffActive(CEnchantments.TRAP, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
+            final int trapTicks = TuningConfig.fork().trap().durationTicks(levelOf(enchantments, CEnchantments.TRAP));
+
+            trapVictim.setSprinting(false);
+            this.sprintLock.lockUntil(trapVictim.getUniqueId(), System.nanoTime() / 1_000_000L + trapTicks * 50L);
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.POISON, damager, item, enchantments)) {
@@ -291,7 +299,7 @@ public class SwordEnchantments implements Listener {
                         () -> EnchantUtils.isEventActive(enchant, attacker, item, enchantments) && targetReady.getAsBoolean());
     }
 
-    /** Insomnia debuff length: three seconds, the same as Ice Aspect, Trap and Paralyze. */
+    /** Insomnia debuff length: three seconds, the same as Ice Aspect and Paralyze. */
     static final int INSOMNIA_TICKS = 3 * 20;
 
     /** Slowness II and Mining Fatigue II; Nausea is level I. */
