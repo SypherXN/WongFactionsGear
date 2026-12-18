@@ -59,7 +59,7 @@ public final class ChestplateDamageLogic {
     ) {
         double current = Math.max(0.0, damage);
 
-        // 1. Tenacity: a passive cut that grows as health drops.
+        // 1. Tenacity: a flat cut below the configured health threshold.
         if (tenacityLevel > 0 && current > 0.0) {
             current *= 1.0 - clampFraction(tenacity.reduction(tenacityLevel, health, maxHealth));
         }

@@ -14,6 +14,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ProcMathTest {
 
     @Test
+    void rektHasExactlyTenFifteenAndTwentyWinningRolls() {
+        assertEquals(10, successes(ProcMath.ruleFor("Rekt"), 10, 5, 1, 1.0));
+        assertEquals(15, successes(ProcMath.ruleFor("Rekt"), 10, 5, 2, 1.0));
+        assertEquals(20, successes(ProcMath.ruleFor("Rekt"), 10, 5, 3, 1.0));
+        assertEquals(LEGACY, ProcMath.ruleFor(null));
+    }
+
+    @Test
     void preservesTheThreeThresholdRulesAcrossAllRolls() {
         // (3 + 2 * (3 - 1)) * 0.5 truncates to 3.
         assertEquals(3, successes(DEATHBRINGER, 3, 2, 3, 0.5));

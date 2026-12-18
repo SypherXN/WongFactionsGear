@@ -30,9 +30,9 @@ import java.util.function.ToIntFunction;
 public final class BowResolver implements HitResolver {
 
     public enum Lane {
-        VENOM, TENACITY, BULWARK, HEAVY, SHARED_OUTGOING, OVERDRAW, PIERCING, POISON_SHOT, SNIPER, VIRUS,
+        BOOM, VENOM, TENACITY, BULWARK, HEAVY, SHARED_OUTGOING, OVERDRAW, PIERCING, POISON_SHOT, SNIPER, VIRUS,
         UNFOCUS, LONGBOW, GEAR_SET, FINALIZER, FEIGN_DEATH, ARROW_DEFLECT, BLAST_FOLD, CREEPER_ARMOR,
-        LAST_STAND, MONITOR, UNFOCUS_APPLY, ARROW_DEFLECT_ARM, FLAME, ARROW_LIFESTEAL, BOOM
+        LAST_STAND, MONITOR, UNFOCUS_APPLY, ARROW_DEFLECT_ARM, FLAME, ARROW_LIFESTEAL
     }
 
     public static final List<Lane> ORDER = List.of(Lane.values());
@@ -195,12 +195,12 @@ public final class BowResolver implements HitResolver {
         final long nowMillis = hit.tick() * 50L;
         final int boomLevel = weapon.enchants().getOrDefault("Boom", 0);
         if (procs(hit, "Boom", boomLevel, 1.0)) {
-            // The impact listener removes the arrow. Model the explosion, not a second arrow hit and its procs.
+            // Boom is a separate impact hit before the arrow's own damage event.
             final double blast = BowEffects.boomDamage(tuning);
             creeperHeal(hit, defenderState);
             attributeDirect(hit, defender, "Boom", BowDefense.reduceFoldedBlast(tuning, defender.setup(), blast));
             trace(hit, Lane.BOOM, blast);
-            return;
+            if (!defender.alive()) return;
         }
 
         final var attempt = saves.begin(hit, roll, doubleRoll);

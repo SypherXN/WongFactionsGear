@@ -96,7 +96,7 @@ Runs independently of `EntityDamageEvent` (vanilla fires up to 4 separate events
 3. **`HIGHEST` — `ToolEnchantments.onReforgedWear` (`Reforged`):** cancels tool wear (discards any prior scaling).
 
 ### Healing & `Blight`
-Healing never modifies `HitAccumulator`. `Lifesteal`, `Vampire`, `Blood Lust`, `Enlightened`, `Arrow Lifesteal`, and `Ender Walker` all scale through `BlightState.reduced(...)`. Vanilla `EntityRegainHealthEvent` is scaled at `HIGH` by `SwordEnchantments.onRegainHealth`.
+Healing never modifies `HitAccumulator`. `Lifesteal`, `Vampire`, `Blood Lust`, `Enlightened`, `Arrow Lifesteal`, and `Ender Walker` all scale through `BlightState.reduced(...)`. Blood Lust reads existing victim Bleed stacks before Axe's `MONITOR` observer applies any new stack; its tick trigger uses the stacks from the landed tick. Vanilla `EntityRegainHealthEvent` is scaled at `HIGH` by `SwordEnchantments.onRegainHealth`.
 
 ### `SyntheticHit` Re-Entry Gating
 Bleed ticks (`BleedSystem`), `Block` reflections (`BlockListener`), and bow lightning (`BowEnchantments`) deal damage through `SyntheticHit.damage(...)`, which sets a thread-local `Provenance` (`COMBAT` / `BLAST`) around `victim.damage(...)`. CE combat listeners check `SyntheticHit.isBleedTick()` / `SyntheticHit.isSynthetic()` (and legacy `EventUtils.isIgnoredEvent`) and exit immediately, so synthetic hits do not re-trigger CE procs while still respecting vanilla armor and protection plugins.

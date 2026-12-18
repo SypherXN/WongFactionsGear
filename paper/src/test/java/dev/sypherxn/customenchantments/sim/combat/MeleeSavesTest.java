@@ -294,7 +294,7 @@ class MeleeSavesTest {
     }
 
     @Test
-    void undyingLeavesOneHpReadiesAtNinetySecondsAndOnlyUnsavedLethalHitsEndTheDuel() {
+    void undyingLeavesOneHpReadiesAtThirtySecondsAndOnlyUnsavedLethalHitsEndTheDuel() {
         final var attacker = fighter(SWORD);
         final var outfit = SWORD.withPiece(ArmorSlot.CHEST, armor(Map.of("Undying", 1)));
         final var wearer = fighter(outfit);
@@ -302,14 +302,14 @@ class MeleeSavesTest {
         health(wearer, 2.0);
         probe.hit(attacker, wearer, 0);
         assertEquals(1.0, wearer.health(), EPS);
-        probe.hit(attacker, wearer, 1799);
+        probe.hit(attacker, wearer, 599);
         assertFalse(wearer.alive());
 
         final var fresh = fighter(outfit);
         health(fresh, 0.5);
         probe.hit(attacker, fresh, 0);
         assertEquals(1.0, fresh.health(), EPS);
-        probe.hit(attacker, fresh, 1800);
+        probe.hit(attacker, fresh, 600);
         assertEquals(1.0, fresh.health(), EPS);
 
         final var overkill = new MeleeResolver(new MeleeResolver.Hooks() {

@@ -4,7 +4,8 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 ## Global Mechanics
 
-- **Chance formula (`CEnchantment.java`):** `chance + chanceIncrease * (level - 1)`, rolled against `0..99` (`<= scaledChance` passes; `DEATHBRINGER` rolls `0..99 < scaledChance`).
+- **Chance formula (`ProcMath.java`):** `chance + chanceIncrease * (level - 1)`, rolled against `0..99` (`<= scaledChance` passes for legacy rolls; Deathbringer and Rekt use `< scaledChance`).
+- Upgrading the plugin does not overwrite a server's installed `Enchantments.yml`. Copy the updated tuning, chance, and lore fields into that file to adopt the new defaults without losing local settings.
 - **Shared damage caps (`config.yml`, `DamageModifiers`, `HitAccumulator`):**
   - `Incoming-Reduction-Cap-PP`: `80.0%` additive cap across `Valor`, `Armored`, `Heavy`, and `Tank`.
   - `Bonus-Damage-Cap-HP`: `0.0` (uncapped by default; when positive, caps total outgoing bonus HP across `Venom` + `HIGHEST` bonus lanes).
@@ -44,7 +45,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Aquatic** (`AQUATIC`) | Simple | 1 | Equipped | Infinite `WATER_BREATHING I`. |
 | **Implants** (`IMPLANTS`) | Ultimate | 3 | Ticking | Every `[6, 5, 4]s`, restores `1.0 HP` and `1` food point if below max. |
 | **Commander** (`COMMANDER`) | Unique | 5 | On-move | Grants wearer and allies within `4 + level` blocks `HASTE II` for `3s`. |
-| **Destruction** (`DESTRUCTION`) | Legendary | 5 | Ticking (`10% + 5%/lvl`) | Every `3s`, rolls to deal `1.5 HP` (`SyntheticHit`) to 1 random enemy within `4` blocks (optional `SLOWNESS I` ships disabled). |
+| **Destruction** (`DESTRUCTION`) | Legendary | 5 | Ticking (`10% + 5%/lvl`) | Every `3s`, rolls to deal `3.0 HP` (`SyntheticHit`) to 1 random enemy within `4` blocks (optional `SLOWNESS I` ships disabled). |
 | **Drunk** (`DRUNK`) | Legendary | 3 | Equipped | Infinite `STRENGTH`, `MINING_FATIGUE`, `SLOWNESS` at `level`. |
 
 ---
@@ -53,13 +54,13 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Blood Lust** (`BLOODLUST`) | Legendary | 6 | On-hit / bleed (`5% + 3%/lvl`) | On landed melee hit or nearby enemy bleed tick within `3` blocks per axis (7×7×7), heals `0.5 HP` (1s shared CD). |
+| **Blood Lust** (`BLOODLUST`) | Legendary | 6 | On-hit / bleed (`5% + 3%/lvl`) | On your landed melee hit or a landed enemy Bleed tick within `3` blocks per axis (7×7×7), heals `0.5 HP` per active Bleed stack on the victim (no stacks, no heal; `1s` shared CD). |
 | **Spirit Link** (`SPIRIT_LINK`) | Elite | 5 | On-damaged (`10% + 5%/lvl`) | Heals allies within `6` blocks (excludes wearer) for `1.0 + 0.25 * (level - 1) HP` (2s CD). |
 | **Curse** (`CURSE`) | Unique | 5 | Ticking | At `<= [20, 25, 30, 35, 40]%` max HP, fills missing `STRENGTH I`, `SLOWNESS I`, and `RESISTANCE` (`I` at I–IV, `II` at V). Disarms above cut; re-arms `+5%` above cut. |
 | **Last Stand** (`LAST_STAND`) | Ultimate | 1 | On-damaged | If hit would leave wearer `<= 20%` max HP, flushes accumulator and grants `ABSORPTION II` (`5s`) + `RESISTANCE I` (`4s`). CD: `75s`. |
 | **Bulwark** (`BULWARK`) | Elite | 3 | On-damaged (`NORMAL`) | Reduces final damage on next uncancelled hit by `30% + 10% * (level - 1)` (cap `75%`); `9s` CD spent at `MONITOR`. |
-| **Undying** (`UNDYING`) | Legendary | 1 | On-damaged (`MONITOR`) | Retargets lethal final damage to leave `1.0 HP` (prevents Totem use). CD: `90s`. |
-| **Tenacity** (`TENACITY`) | Ultimate | 3 | On-damaged (`LOW`) | Below `60%` HP, reduces final damage linearly as HP drops, up to `10% * level` (cap `35%`). |
+| **Undying** (`UNDYING`) | Legendary | 1 | On-damaged (`MONITOR`) | Retargets lethal final damage to leave `1.0 HP` (prevents Totem use). CD: `30s`. |
+| **Tenacity** (`TENACITY`) | Ultimate | 3 | On-damaged (`LOW`) | Strictly below `50%` HP, reduces final damage by a flat `10% * level` (cap `35%`); no reduction at or above `50%`. |
 | **Hulk** (`HULK`) | Legendary | 2 | Equipped | Infinite `STRENGTH`, `RESISTANCE`, `SLOWNESS` at `level`. |
 
 ---
@@ -184,7 +185,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Rekt** (`REKT`) | Legendary | 3 | On-hit (`5% + 1%/lvl`) | Multiplies hit by `2.0×`. |
+| **Rekt** (`REKT`) | Legendary | 3 | On-hit (`10%`/`15%`/`20%`) | Multiplies hit by `2.0×`. |
 | **Confusion** (`CONFUSION`) | Simple | 3 | On-hit (`10% + 5%/lvl`) | `NAUSEA I` for `9 + level` seconds. |
 | **Cursed** (`CURSED`) | Elite | 3 | On-hit (`10% + 5%/lvl`) | `MINING_FATIGUE II` for `9 + level` seconds. |
 | **Ravenous** (`RAVENOUS`) | Unique | 5 | On-hit (`10% + 5%/lvl`) | Restores `2 * level` food points (up to `20`). |
@@ -202,8 +203,8 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Arrow Break** (`ARROW_BREAK`) | Elite | 6 | On-arrow (`10% + 5%/lvl`) | While held, cancels incoming arrow hit and removes arrow. |
 | **Blacksmith** (`BLACKSMITH`) | Legendary | 5 | Direct PvP (`6% + 3%/lvl`) | Keeps the hit's full damage. At `MONITOR` (after Feign Death and Undying, so only a hit that really lands) it asks `[1, 1, 1, 2, 2]` extra wear on each worn enemy armor piece, then moves the wear that actually landed (after durability scaling, Unbreaking and Hardened; never ordinary hit wear or Armor Impact) onto the wearer's damaged worn armor as repair: one point at a time, helmet to boots, at most that level's points per piece. |
 | **Anti Gank** (`ANTI_GANK`) | Legendary | 4 | Direct melee | When `> (6 - level)` distinct players hit wielder in `5s`, `+10%` damage per extra attacker (cap `1.5×`). |
-| **Barbarian** (`BARBARIAN`) | Ultimate | 4 | Direct melee | `+5.0% * level` damage to targets holding an axe. |
-| **Insanity** (`INSANITY`) | Legendary | 8 | Direct melee | `+2.5% * level` damage to targets holding a sword. |
+| **Barbarian** (`BARBARIAN`) | Ultimate | 4 | Direct melee | `+10.0% * level` damage to targets holding an axe (`+40%` at IV). |
+| **Insanity** (`INSANITY`) | Legendary | 8 | Direct melee | `+5.0% * level` damage to targets holding a sword (`+40%` at VIII). |
 | **Rogue** (`ROGUE`) | Ultimate | 3 | Direct melee | Hits from `>= 135°` behind victim deal `[1.10, 1.15, 1.20]×` damage (`2s` CD). |
 | **Demon Forged** (`DEMONFORGED`) | Elite | 4 | Direct PvP (`10% + 5%/lvl`) | Inflicts a `4s` armor vulnerability debuff with tier `clamp(floor(pre-armor damage / 4), 1, 4)` (`1.25x`-`2.0x` durability multiplier). |
 
@@ -215,7 +216,7 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Boom** (`BOOM`) | Ultimate | 3 | On-projectile-land (`20% + 10%/lvl`) | Explodes (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`), clears drops, removes arrow. |
+| **Boom** (`BOOM`) | Ultimate | 3 | On-projectile-land (`20% + 10%/lvl`) | Explodes (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`) and clears drops. Boom leaves the arrow in play and adds to the normal hit. |
 | **Pull** (`PULL`) | Unique | 3 | On-hit, melee or projectile (`25% + 10%/lvl`) | Pulls enemy toward the attacker (`velocity 3.0`); skipped when positions overlap (zero-length direction). |
 | **Venom** (`VENOM`) | Ultimate | 5 | On-hit, melee or projectile (`10% + 5%/lvl`) | Adds `1.25 * level` HP burst at `LOWEST` + `POISON` (`level`, `2s`) at `MONITOR`; deferred `Virus` runs after the poison. |
 | **Healing** (`HEALING`) | Simple | 3 | On-ally-arrow-hit | Heals hit ally `1 + level` HP 1 tick later. |

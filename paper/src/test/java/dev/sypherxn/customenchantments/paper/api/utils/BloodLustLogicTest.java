@@ -16,6 +16,14 @@ class BloodLustLogicTest {
     private static final BloodLustSettings SETTINGS = BloodLustSettings.DEFAULTS;
 
     @Test
+    void healsHalfAnHpPerVictimStack() {
+        assertEquals(0.0, SETTINGS.healForStacks(0));
+        assertEquals(0.5, SETTINGS.healForStacks(1));
+        assertEquals(2.5, SETTINGS.healForStacks(5));
+        assertEquals(4.0, SETTINGS.healForStacks(8));
+    }
+
+    @Test
     void footprintIsSevenBySevenAndIncludesTheExactThreeBlockEdge() {
         assertTrue(SETTINGS.withinFootprint(0, 0, 0));
         assertTrue(SETTINGS.withinFootprint(3, 0, 3));

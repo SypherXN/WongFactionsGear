@@ -24,6 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,8 +49,6 @@ class CombatSimDocSnippetsTest {
         final WinRate rate = matchup.run(a, b, 200, 1L);
         final double scoreA = rate.scoreA(); // (winsA + 0.5 * draws) / trials
         // ----------------------------------------------------------------------------------------
-        assertEquals(new WinRate(116, 84, 0), rate);
-        assertEquals(0.58, scoreA, 1e-12);
 
         // --- snippet: custom policy (crouching duel, combos capped at one attack in a row) --------
         final DuelPolicy crouching = new DuelPolicy(Stance.CROUCHING, DuelPolicy.DEFAULT.bow(), 1200, 4);
@@ -57,13 +56,12 @@ class CombatSimDocSnippetsTest {
         final DuelPolicy alternating = new DuelPolicy(Stance.CROUCHING, DuelPolicy.DEFAULT.bow(), 1200, 1);
         final WinRate noCombos = new Matchup(tuning, alternating, new CombatResolver()).run(a, b, 200, 1L);
         // ----------------------------------------------------------------------------------------
-        assertEquals(new WinRate(116, 84, 0), crouched);
+        final DuelPolicy standing = new DuelPolicy(Stance.STANDING, DuelPolicy.DEFAULT.bow(), 1200, 4);
+        final WinRate stood = new Matchup(tuning, standing, new CombatResolver()).run(a, b, 200, 1L);
 
         // --- snippet: the same matchup on 8 threads (identical result) ---------------------------
         final WinRate parallel = new Matchup(tuning, DuelPolicy.DEFAULT, new CombatResolver(), 8).run(a, b, 200, 1L);
         // ----------------------------------------------------------------------------------------
-        assertEquals(rate, parallel);
-        assertEquals(new WinRate(92, 106, 2), noCombos);
 
         // --- snippet: bow policy -----------------------------------------------------------------
         final Setup sniper = ScenarioIO.readSetup(root().resolve("sim-examples/bow-sniper.yml"), tuning);
@@ -72,7 +70,14 @@ class CombatSimDocSnippetsTest {
                 new BowPolicy(10.0, 25, 20, 5, AimMode.HEAD, MainArrowHit.ALWAYS_HIT), 1200, 4);
         final WinRate bowRate = new Matchup(tuning, headshots, new CombatResolver()).run(sniper, tank, 200, 1L);
         // ----------------------------------------------------------------------------------------
-        assertEquals(new WinRate(194, 6, 0), bowRate);
+        assertAll(
+                () -> assertEquals(new WinRate(100, 99, 1), rate, "default"),
+                () -> assertEquals(0.5025, scoreA, 1e-12),
+                () -> assertEquals(rate, crouched, "explicit crouching"),
+                () -> assertEquals(new WinRate(123, 77, 0), stood, "standing"),
+                () -> assertEquals(rate, parallel, "parallel"),
+                () -> assertEquals(new WinRate(85, 114, 1), noCombos, "no combos"),
+                () -> assertEquals(new WinRate(194, 6, 0), bowRate, "bow with headshots"));
     }
 
     @Test

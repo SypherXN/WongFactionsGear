@@ -238,12 +238,19 @@ class ArmorFixLogicTest {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void bloodLustHealsOnlyFromALandedBleedTick() throws IOException {
+    void bothBloodLustTriggersUseVictimStacksAndTheSharedClampedBlightHeal() throws IOException {
         final String source = read(ARMOR);
         final String landed = method(source, "onBleedTickLanded");
+        final String melee = method(source, "onBloodLustHit");
 
         assertFalse(source.contains("onBleedTick(final BleedTickEvent"), "the pre-damage event no longer heals");
         assertTrue(landed.contains("BleedTickLandedEvent"), "the landed event drives the heal");
+        assertTrue(landed.contains("healForStacks(event.getStacks())"));
+        assertTrue(melee.contains("healForStacks(BleedSystem.stacks(victim))"));
+        for (final String trigger : List.of(landed, melee)) {
+            assertTrue(trigger.contains("settings.claim(this.bloodLustCooldowns"));
+            assertTrue(trigger.contains("Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal))"));
+        }
         assertTrue(landed.contains("bloodLust.isActivated()"), "activation is checked before any scan");
         assertTrue(landed.contains("getNearbyPlayers("), "only players near the victim are scanned");
         assertTrue(landed.indexOf("player.getHealth() >= maxHealth") < landed.indexOf("isEventActive("),

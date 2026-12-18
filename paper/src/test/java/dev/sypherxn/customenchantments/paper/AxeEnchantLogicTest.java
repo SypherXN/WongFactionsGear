@@ -311,23 +311,23 @@ class AxeEnchantLogicTest {
         assertTrue(hits.containsKey(new UUID(0, limit)));
     }
 
-    // ---- Barbarian: always-on, 5% x level vs an axe in the target's main hand ----
+    // ---- Barbarian: always-on, 10% x level vs an axe in the target's main hand ----
 
     @Test
-    void barbarianIsFivePercentPerLevelOnlyAgainstAnAxe() {
+    void barbarianIsTenPercentPerLevelOnlyAgainstAnAxe() {
         final BarbarianSettings settings = BarbarianSettings.DEFAULTS;
 
-        assertEquals(1.05, settings.multiplier(1, true), EPS);
-        assertEquals(1.10, settings.multiplier(2, true), EPS);
-        assertEquals(1.15, settings.multiplier(3, true), EPS);
-        assertEquals(1.20, settings.multiplier(4, true), EPS);
+        assertEquals(1.10, settings.multiplier(1, true), EPS);
+        assertEquals(1.20, settings.multiplier(2, true), EPS);
+        assertEquals(1.30, settings.multiplier(3, true), EPS);
+        assertEquals(1.40, settings.multiplier(4, true), EPS);
 
         for (int level = 1; level <= 4; level++) {
             assertEquals(1.0, settings.multiplier(level, false), EPS, "no axe, no bonus");
         }
 
         assertEquals(1.0, settings.multiplier(0, true), EPS);
-        assertEquals(1.20, settings.multiplier(9, true), EPS);
+        assertEquals(1.40, settings.multiplier(9, true), EPS);
     }
 
     @Test
@@ -342,25 +342,25 @@ class AxeEnchantLogicTest {
         assertFalse(BarbarianSettings.isAxe(null));
     }
 
-    // ---- Insanity: always-on, 2.5% x level vs a sword in the target's main hand ----
+    // ---- Insanity: always-on, 5% x level vs a sword in the target's main hand ----
 
     @Test
-    void insanityIsTwoPointFivePercentPerLevelUpToTwentyOnlyAgainstASword() {
+    void insanityIsFivePercentPerLevelUpToFortyOnlyAgainstASword() {
         final InsanitySettings settings = InsanitySettings.DEFAULTS;
 
-        assertEquals(1.025, settings.multiplier(1, true), EPS);
-        assertEquals(1.05, settings.multiplier(2, true), EPS);
-        assertEquals(1.10, settings.multiplier(4, true), EPS);
-        assertEquals(1.20, settings.multiplier(8, true), EPS);
-        assertEquals(1.20, settings.multiplier(12, true), EPS);
+        assertEquals(1.05, settings.multiplier(1, true), EPS);
+        assertEquals(1.10, settings.multiplier(2, true), EPS);
+        assertEquals(1.20, settings.multiplier(4, true), EPS);
+        assertEquals(1.40, settings.multiplier(8, true), EPS);
+        assertEquals(1.40, settings.multiplier(12, true), EPS);
 
         for (int level = 1; level <= 8; level++) {
             assertEquals(1.0, settings.multiplier(level, false), EPS, "no sword, no bonus");
         }
 
         assertEquals(1.0, settings.multiplier(0, true), EPS);
-        assertEquals(2.5, settings.bonusPp(1), EPS);
-        assertEquals(20.0, settings.bonusPp(8), EPS);
+        assertEquals(5.0, settings.bonusPp(1), EPS);
+        assertEquals(40.0, settings.bonusPp(8), EPS);
     }
 
     @Test
@@ -494,11 +494,13 @@ class AxeEnchantLogicTest {
         assertTrue(source.contains("CLEAVE(\"Cleave\", \"Axe\", 12, 2),"), "Cleave must be 12 / +2");
         assertTrue(source.contains("ARROW_BREAK(\"Arrow Break\", \"Axe\", 10, 5),"), "Arrow Break must be 10 / +5");
         assertTrue(source.contains("BLACKSMITH(\"Blacksmith\", \"Axe\", 6, 3),"), "Blacksmith must be 6 / +3");
+        assertTrue(source.contains("REKT(\"Rekt\", \"Axe\", 10, 5),"), "Rekt must be 10 / +5");
 
         assertChance(yaml, "Pummel", 8, 4);
         assertChance(yaml, "Cleave", 12, 2);
         assertChance(yaml, "Arrow Break", 10, 5);
         assertChance(yaml, "Blacksmith", 6, 3);
+        assertChance(yaml, "Rekt", 10, 5);
 
         // chance + increase x (level - 1) at the maximum level.
         assertEquals(16, 8 + 4 * (3 - 1), "Pummel is 16% at III");
@@ -574,8 +576,8 @@ class AxeEnchantLogicTest {
         assertEquals("0.10", value(yaml, "AntiGank", "Bonus-Per-Extra-Attacker"));
         assertEquals("1.5", value(yaml, "AntiGank", "Cap"));
 
-        assertEquals("5.0", value(yaml, "Barbarian", "Bonus-Per-Level-PP"));
-        assertEquals("2.5", value(yaml, "Insanity", "Bonus-Per-Level-PP"));
+        assertEquals("10.0", value(yaml, "Barbarian", "Bonus-Per-Level-PP"));
+        assertEquals("5.0", value(yaml, "Insanity", "Bonus-Per-Level-PP"));
 
         assertEquals("[1.10, 1.15, 1.20]", value(yaml, "Rogue", "Rear-Multipliers"));
         assertEquals("135.0", value(yaml, "Rogue", "Rear-Angle-Degrees"));

@@ -1,5 +1,6 @@
 package dev.sypherxn.customenchantments.sim.data;
 
+import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,6 +49,31 @@ class SimTuningTest {
         config.save(temp.resolve("config.yml").toFile());
         assertEquals(41.0, SimTuning.load(temp).damageModifiers().incomingReductionCapPp());
         assertEquals(read(SHIPPED, "config.yml").getDouble(CAP), shipped.damageModifiers().incomingReductionCapPp());
+    }
+
+    @Test
+    void retunedDefaultsAgreeWithTheLiveLoader() throws Exception {
+        final SimTuning shipped = SimTuning.load(SHIPPED);
+        TuningConfig.load(read(SHIPPED, "config.yml"), read(SHIPPED, "Enchantments.yml"),
+                warning -> {
+                    if (warning.contains("Barbarian") || warning.contains("Insanity")) throw new AssertionError(warning);
+                });
+        final var barbarian = shipped.enchant("Barbarian").tuning();
+        final var insanity = shipped.enchant("Insanity").tuning();
+        final var tenacity = shipped.enchant("Tenacity").tuning();
+        final var undying = shipped.enchant("Undying").tuning();
+        final var destruction = shipped.enchant("Destruction").tuning();
+        final var rekt = shipped.enchant("Rekt");
+        assertEquals(10.0, TuningConfig.barbarian().bonusPerLevelPp());
+        assertEquals(TuningConfig.barbarian().bonusPerLevelPp(), barbarian.number("Bonus-Per-Level-PP"));
+        assertEquals(5.0, TuningConfig.insanity().bonusPerLevelPp());
+        assertEquals(TuningConfig.insanity().bonusPerLevelPp(), insanity.number("Bonus-Per-Level-PP"));
+        assertEquals(TuningConfig.fork().tenacity().thresholdPercent(), tenacity.number("Threshold-Percent"));
+        assertEquals(TuningConfig.fork().undying().cooldownSeconds(), undying.integer("Cooldown-Seconds", 0, 3600));
+        assertEquals(TuningConfig.destruction().damageHp(), destruction.number("Damage-HP"));
+        assertEquals(10, rekt.chanceBase());
+        assertEquals(5, rekt.chanceIncrease());
+        assertEquals(TuningConfig.fork().rektMultiplier(), rekt.tuning().number("Damage-Multiplier"));
     }
 
     @Test

@@ -16,6 +16,10 @@ public record BloodLustSettings(double heal, double cooldownSeconds, int radius,
 
     public static final BloodLustSettings DEFAULTS = new BloodLustSettings(0.5, 1.0, 3, 1.0);
 
+    public double healForStacks(final int stacks) {
+        return this.heal * Math.max(0, stacks);
+    }
+
     public long cooldownMillis() {
         return Math.max(0L, Math.round(this.cooldownSeconds * 1000.0));
     }

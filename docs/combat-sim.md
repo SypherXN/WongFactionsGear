@@ -52,14 +52,14 @@ Verified runs (output trimmed to the result lines):
 
 ```text
 matchup --a paper/sim-examples/sword-phantom.yml --b paper/sim-examples/axe-yeti.yml --trials 200 --seed 1
-  Wins A: 116, Wins B: 84, Draws: 0
-  Rates: pWinA=0.580000 pWinB=0.420000 pDraw=0.000000 scoreA=0.580000 scoreB=0.420000
+  Wins A: 100, Wins B: 99, Draws: 1
+  Rates: pWinA=0.500000 pWinB=0.495000 pDraw=0.005000 scoreA=0.502500 scoreB=0.497500
 
 ... --stance STANDING              (same pair; Crouch is inactive)
-  Wins A: 119, Wins B: 78, Draws: 3
+  Wins A: 123, Wins B: 77, Draws: 0
 
 ... --max-combo 1                  (same pair; default CROUCHING, the two sides strictly alternate)
-  Wins A: 92, Wins B: 106, Draws: 2
+  Wins A: 85, Wins B: 114, Draws: 1
 
 matchup --a paper/sim-examples/bow-sniper.yml --b paper/sim-examples/bow-tank.yml --trials 200 --seed 1 --bow-aim HEAD
   Wins A: 194, Wins B: 6, Draws: 0
@@ -273,7 +273,7 @@ Setup b = ScenarioIO.readSetup(Path.of("paper/sim-examples/axe-yeti.yml"), tunin
 
 Matchup matchup = new Matchup(tuning, DuelPolicy.DEFAULT, new CombatResolver());
 WinRate rate = matchup.run(a, b, 200, 1L);     // trials, seed
-double scoreA = rate.scoreA();                  // (winsA + 0.5 * draws) / trials  -> 0.580
+double scoreA = rate.scoreA();                  // (winsA + 0.5 * draws) / trials  -> 0.5025
 ```
 
 `DuelPolicy(stance, bow, timeLimitTicks, maxCombo)` keeps the default durability settings; the three-argument constructor also defaults max combo to 4. The full constructor adds `(durability, armorImpactRank, armorImpactChance)` at the end. A crouching duel and a no-combo duel:
@@ -362,11 +362,11 @@ The enchants that used to be silent gaps are now modeled:
 - **Weakness** is a new status with one damage rule: each level removes 4 attack damage from the weapon before Strength's multiplier, never below zero (`CombatMath.WEAKNESS_DAMAGE_PER_LEVEL`). Melee only. This is vanilla's rule; the server jar's own value is not in the repository (see open question 6).
 - **Blessed** (axe): on a chance proc right after Berserk in the axe lane, removes the wielder's timed Poison, Wither, Weakness and Slowness (Bleed is not a potion and is kept).
 - **Overload** (armor): a worn passive, Health Boost at the enchant's level, i.e. +4 max HP per level; the strongest piece counts, pieces never add, and the fighter starts at full (raised) health.
-- **Blood Lust** (chestplate): `heal 0.5 HP`, 1 s cooldown, radius 3 (the plugin's defaults; `config.yml` has no override keys), only below max health, after the enchant's chance roll. It pays on the wearer's own landed melee hit (final damage above zero) and on a landed Bleed tick on the other fighter, both sharing one cooldown. Arrows are not direct melee hits, so it does nothing in bow duels.
+- **Blood Lust** (chestplate): heals `0.5 HP × victim's current Bleed stacks` on the wearer's own landed melee hit or on a landed enemy Bleed tick within radius 3. No stacks means no heal or cooldown claim. Both triggers share one 1 s cooldown; Blight reduces the heal before it is capped at max HP. A melee hit uses the stacks already present before it applies its own Bleed. Arrows are not direct melee hits.
 - **Ninja** contributes Health Boost like the plugin's worn potion map; strongest wins with Overload. **Ender Shift** adds its own Health Boost at low health only if another source is not supplying it, applies its configured Regeneration amplifier while shifted, and polls for its clear threshold once per second. **Implants** uses its configured interval to heal while the helmet is worn; food and Speed are outside the model.
 - **Blight** reduces healing, including enchanted healing, for its configured window. It does not change direct health assignments for Death God or Undying. **Angelic** combines piece chances into one roll on a landed hostile hit and schedules its heal pulses without restarting an active run.
-- **Destruction** hits the sole hostile fighter if inside the configured radius; default 2-block melee is in range, default 10-block bows are not. **Plague Carrier** models its separate low-health poison, cooldown and rearm threshold; the creeper spawn/fuse damage is outside the arena.
-- **Bow defenses:** Tank and Armored require the matching melee weapon; Marksman and Deathbringer affect bow damage and are covered by lane tests. Creeper Armor does nothing to plain arrows, but reduces folded splash and Boom. Boom uses the explosion in place of the removed direct-hit arrow; missed-arrow impacts remain outside the model.
+- **Destruction** deals `3 HP` on proc to the sole hostile fighter if inside the configured radius; default 2-block melee is in range, default 10-block bows are not. **Plague Carrier** models its separate low-health poison, cooldown and rearm threshold; the creeper spawn/fuse damage is outside the arena.
+- **Bow defenses:** Tank and Armored require the matching melee weapon; Marksman and Deathbringer affect bow damage and are covered by lane tests. The sim applies Creeper Armor to folded splash and Boom, not plain arrows. Boom adds a separate explosion on impact, then resolves the normal arrow hit if the target survives. Missed-arrow impacts remain outside the model.
 - **Curse** ticks for both fighters every tick in melee and bow duels (refreshing on the plugin's 20-tick cadence, not only on hit or arrow-impact ticks) so a low-health bow holder still receives the Strength/Slowness/Resistance fill-in. **Arrow Lifesteal** defaults to a 15% chance at level I, increasing by 5 percentage points per level, and heals the shooter for 50% of the target's actual health loss, up to the shooter's max health. Lethal hits count only the target's remaining health before impact.
 - **Movement-triggered armor effects** are modeled as periodic pulses while both fighters are treated as moving, using the plugin's configured cadence, chance, shared piece cooldown and range rules: **Nursery** heals its configured HP every `Interval-Ticks` below max health (first successful piece only); **Protection** grants the wearer Regeneration I (3 s, 1 HP per 50 ticks) once per second (no allies exist); **Hell Forged** rolls each worn Hell Forged piece once per second and repairs the first successful piece by its level (weapons do not wear); **Blizzard**, **Acid Rain**, **Sand Storm**, **Radiant** and **Intimidate** pulse on their 3-second aura cooldown against an enemy within their configured radius, applying their Slowness, Poison, Blindness, Fire and Weakness effects respectively. Blizzard and Sand Storm only apply statuses that do not change the fixed cadence or targeting in this model; the other four affect damage, healing or armor wear.
 

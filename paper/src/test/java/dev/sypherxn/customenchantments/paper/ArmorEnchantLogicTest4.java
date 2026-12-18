@@ -104,13 +104,13 @@ class ArmorEnchantLogicTest4 {
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void destructionRollsEveryThreeSecondsForOneAndAHalfHp() {
+    void destructionRollsEveryThreeSecondsForThreeHp() {
         final DestructionSettings settings = DestructionSettings.DEFAULTS;
 
         assertEquals(3.0, settings.cadenceSeconds());
         assertEquals(60L, settings.cadenceTicks());
         assertEquals(4.0, settings.radiusBlocks());
-        assertEquals(1.5, settings.damageHp());
+        assertEquals(3.0, settings.damageHp());
     }
 
     @Test
@@ -120,7 +120,7 @@ class ArmorEnchantLogicTest4 {
         assertFalse(settings.applySlowness());
         assertEquals(2.0, settings.slownessSeconds());
         assertEquals(40, settings.slownessTicks());
-        assertTrue(new DestructionSettings(3.0, 4.0, 1.5, true, 2.0).applySlowness());
+        assertTrue(new DestructionSettings(3.0, 4.0, 3.0, true, 2.0).applySlowness());
     }
 
     @Test

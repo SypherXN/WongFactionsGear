@@ -203,19 +203,16 @@ public record ForkEnchantSettings(
         }
     }
 
-    /** Tenacity: damage reduction that deepens as health falls below a threshold. */
+    /** Tenacity: flat damage reduction when pre-hit health is below the threshold. */
     public record Tenacity(double thresholdPercent, double reductionPerLevelPp, double maxReductionPp) {
         public double reduction(final int level, final double health, final double maxHealth) {
             if (level <= 0 || maxHealth <= 0.0 || this.thresholdPercent <= 0.0) return 0.0;
 
-            final double healthPercent = 100.0 * health / maxHealth;
+            if (!(health < maxHealth * (this.thresholdPercent / 100.0))) return 0.0;
 
-            if (healthPercent >= this.thresholdPercent) return 0.0;
-
-            final double depth = (this.thresholdPercent - healthPercent) / this.thresholdPercent;
             final double cap = Math.min(this.maxReductionPp, this.reductionPerLevelPp * level);
 
-            return Math.max(0.0, Math.min(1.0, cap * depth / 100.0));
+            return Math.max(0.0, Math.min(1.0, cap / 100.0));
         }
     }
 
@@ -314,8 +311,8 @@ public record ForkEnchantSettings(
                         read.number("Bulwark", "Max-Absorb-PP", 75, 0, 100),
                         read.integer("Bulwark", "Cooldown-Seconds", 9, 0, 600)),
                 new Undying(read.number("Undying", "Leave-Health-HP", 1, .5, 20),
-                        read.integer("Undying", "Cooldown-Seconds", 90, 0, 3600)),
-                new Tenacity(read.number("Tenacity", "Threshold-Percent", 60, 1, 100),
+                        read.integer("Undying", "Cooldown-Seconds", 30, 0, 3600)),
+                new Tenacity(read.number("Tenacity", "Threshold-Percent", 50, 1, 100),
                         read.number("Tenacity", "Reduction-Per-Level-PP", 10, 0, 100),
                         read.number("Tenacity", "Max-Reduction-PP", 35, 0, 100)),
                 new Stripper(read.integer("Stripper", "Base-Limit", 4, 1, 64),

@@ -134,12 +134,11 @@ final class MeleeEffects {
     }
 
     /**
-     * Blood Lust (chestplate): heals {@link BloodLustSettings#heal()} on the wearer's own landed melee hit and on
-     * a landed Bleed tick against the other fighter, at most once per cooldown, only below max health, after the
-     * enchant's chance roll. Both triggers share one cooldown claim. The config has no BloodLust keys, so the
-     * plugin's defaults apply.
+     * Blood Lust heals per victim stack. Landed melee hits and in-range enemy Bleed ticks share one cooldown.
      */
-    void bloodLust(final Hit hit, final FighterState wearer) {
+    private void bloodLust(final Hit hit, final int stacks, final boolean bleedTick) {
+        if (stacks <= 0) return;
+        final FighterState wearer = hit.attacker();
         final var chest = wearer.setup().armor().get(ArmorSlot.CHEST);
         if (chest == null) return;
         final int level = chest.enchants().getOrDefault("Blood Lust", 0);
@@ -147,17 +146,23 @@ final class MeleeEffects {
         final var t = hit.tuning().enchant("Blood Lust").tuning();
         final BloodLustSettings settings = BloodLustSettings.validated(t.number("Heal"),
                 t.number("Cooldown-Seconds"), t.integer("Radius", 0, 16), t.number("Chance-Multiplier"), null);
+        final double heal = settings.healForStacks(stacks);
+        if (!(heal > 0.0)) return;
+        if (bleedTick) {
+            final double range = wearer.setup().bow() ? hit.policy().bow().rangeBlocks() : MeleeResolver.RANGE_BLOCKS;
+            if (range > settings.radius()) return;
+        }
         final State state = wearer.effects();
         final long cooldownTicks = (settings.cooldownMillis() + 49L) / 50L;
         if (state.bloodLustClaimTick != Long.MIN_VALUE && hit.tick() - state.bloodLustClaimTick < cooldownTicks) return;
         if (!MeleeLanes.procs(hit, "Blood Lust", level, settings.chanceMultiplier(), roll)) return;
         state.bloodLustClaimTick = hit.tick();
-        wearer.heal(settings.heal());
+        wearer.heal(heal);
     }
 
     /** The wearer's own landed melee hit: final damage above zero. */
-    void bloodLustHit(final Hit hit, final Result damage) {
-        if (damage.healthLoss() > 0.0) bloodLust(hit, hit.attacker());
+    void bloodLustHit(final Hit hit, final Result damage, final int stacks) {
+        if (damage.healthLoss() > 0.0) bloodLust(hit, stacks, false);
     }
 
     /**
@@ -437,7 +442,7 @@ final class MeleeEffects {
         final Bleed bleed = state.bleed;
         if (bleed == null || !target.alive()) return;
         if (hit.tick() >= bleed.next && hit.tick() <= bleed.expiresAt) {
-            applyTick(hit, bleed.source, Status.BLEED, bleed.settings.tickDamage(bleed.stacks));
+            applyTick(hit, bleed.source, Status.BLEED, bleed.settings.tickDamage(bleed.stacks), bleed.stacks);
             state.bleed = new Bleed(bleed.source, bleed.stacks, (long) hit.tick() + bleed.settings.cadenceTicks(),
                     bleed.expiresAt, bleed.settings);
         }
@@ -465,12 +470,13 @@ final class MeleeEffects {
         final int cadence = Math.max(1, basePeriod >> Math.min(30, potion.level - 1));
         // Vanilla uses remaining duration before decrement, not time since application.
         if (remaining > 0 && remaining % cadence == 0 && (status != Status.POISON || target.health() > 1.0)) {
-            applyTick(hit, potion.source, status, 1.0);
+            applyTick(hit, potion.source, status, 1.0, 0);
         }
         if (hit.tick() >= potion.expiresAt) active.remove(status);
     }
 
-    private void applyTick(final Hit hit, final FighterState source, final Status status, final double base) {
+    private void applyTick(final Hit hit, final FighterState source, final Status status, final double base,
+                           final int bleedStacks) {
         if (!(base > 0.0)) return;
         final FighterState victim = hit.defender();
         final Hit attributed = source == hit.attacker() ? hit : new Hit(hit.trialSeed(), hit.tick(), hit.policy(),
@@ -495,9 +501,10 @@ final class MeleeEffects {
                 : VanillaDamage.mitigate(base, 0.0, 0.0, victim.setup().protection(), 0,
                         false, victim.level(Status.RESISTANCE), beforeAbsorption);
         victim.applyMitigated(result.absorbed(), result.healthLoss());
-        hooks.periodic(attributed, status, new Result(beforeAbsorption - victim.absorption(), beforeHp - victim.health()));
+        final Result landed = new Result(beforeAbsorption - victim.absorption(), beforeHp - victim.health());
+        hooks.periodic(attributed, status, landed);
         // A landed Bleed tick pays the other fighter's Blood Lust (BleedTickLandedEvent), after the damage.
-        if (status == Status.BLEED && result.absorbed() + result.healthLoss() > 0.0) bloodLust(hit, hit.attacker());
+        if (status == Status.BLEED && landed.absorbed() + landed.healthLoss() > 0.0) bloodLust(hit, bleedStacks, true);
     }
 
     private boolean enderWalker(final Hit hit) {

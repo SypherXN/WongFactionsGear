@@ -74,7 +74,7 @@ class MeleeCoreTest {
         final FighterState a = fighter(attacker);
         final FighterState b = fighter(defender);
         a.applyStatus(FighterState.Status.STRENGTH, 2, 10);
-        b.damage(14.0); // 30% HP: half-depth, or 15% final HP reduction.
+        b.damage(14.0); // 30% HP: full 30% final damage reduction at level III.
         final Hit hit = hit(a, b, 0, Stance.STANDING);
         final Probe probe = new Probe();
         probe.critical = true;
@@ -85,8 +85,8 @@ class MeleeCoreTest {
         final double raw = (8.0 * (1.0 + 0.65 * 2)) * 1.5 + 3.0;
         assertEquals(raw, probe.at(Lane.SERVER), EPS);
         final double low = probe.at(Lane.TENACITY);
-        assertNotEquals(raw * 0.85, low, 1e-3);
-        assertEquals(CombatMath.mitigateMelee(hit, raw).healthLoss() * 0.85,
+        assertNotEquals(raw * 0.70, low, 1e-3);
+        assertEquals(CombatMath.mitigateMelee(hit, raw).healthLoss() * 0.70,
                 CombatMath.mitigateMelee(hit, low).healthLoss(), EPS);
         final double normal = StrengthDamage.strengthDamage(low, 2, 1.0);
         assertEquals(normal, probe.at(Lane.STRENGTH), EPS);
@@ -96,7 +96,7 @@ class MeleeCoreTest {
         assertEquals(0, probe.draws);
 
         final FighterState atThreshold = fighter(defender);
-        atThreshold.damage(8.0); // exactly 60%: not eligible.
+        atThreshold.damage(10.0); // exactly 50%: not eligible.
         final Probe healthy = new Probe();
         healthy.resolver().resolve(hit(fighter(attacker), atThreshold, 0, Stance.STANDING));
         assertEquals(11.0, healthy.at(Lane.SERVER));
@@ -173,28 +173,28 @@ class MeleeCoreTest {
 
     @Test
     void axeAppliesRektBeforeWeaponMatchupAndBleedingDevourAndBlacksmithKeepsTheHit() {
-        final Setup axe = weapon(AXE, Map.of("Rekt", 1, "Blacksmith", 1, "Barbarian", 4, "Insanity", 4,
+        final Setup axe = weapon(AXE, Map.of("Rekt", 3, "Blacksmith", 1, "Barbarian", 4, "Insanity", 8,
                 "Devour", 4, "Rogue", 3, "Anti Gank", 4));
         final FighterState attacker = fighter(axe);
         final FighterState axeman = fighter(weapon(AXE, Map.of()));
         axeman.applyStatus(FighterState.Status.BLEED, 5, 10);
-        final Probe versusAxe = new Probe(0, 0);
+        final Probe versusAxe = new Probe(19, 0);
         versusAxe.resolver().highest(hit(attacker, axeman, 0, Stance.STANDING), 10.0);
         assertEquals(20.0, versusAxe.at(Lane.REKT), EPS);
         // Blacksmith procs here but never touches the hit's damage.
         assertEquals(20.0, versusAxe.at(Lane.AXE_MULTIPLIER), EPS);
-        assertEquals(24.0, versusAxe.at(Lane.AXE_MATCHUP), EPS);
-        assertEquals(30.0, versusAxe.at(Lane.DEVOUR), EPS);
+        assertEquals(28.0, versusAxe.at(Lane.AXE_MATCHUP), EPS);
+        assertEquals(35.0, versusAxe.at(Lane.DEVOUR), EPS);
         assertEquals(List.of("Rogue"), versusAxe.inactive);
         assertEquals(2, versusAxe.draws);
 
-        final Probe versusSword = new Probe(99, 99);
+        final Probe versusSword = new Probe(20, 99);
         final FighterState swordsman = fighter(weapon(SWORD, Map.of()));
         versusSword.resolver().highest(hit(attacker, swordsman, 0, Stance.CROUCHING), 10.0);
         assertEquals(10.0, versusSword.at(Lane.REKT), EPS);
         assertEquals(10.0, versusSword.at(Lane.AXE_MULTIPLIER), EPS);
-        assertEquals(11.0, versusSword.at(Lane.AXE_MATCHUP), EPS);
-        assertEquals(11.0, versusSword.at(Lane.DEVOUR), EPS);
+        assertEquals(14.0, versusSword.at(Lane.AXE_MATCHUP), EPS);
+        assertEquals(14.0, versusSword.at(Lane.DEVOUR), EPS);
         assertEquals(List.of("Rogue"), versusSword.inactive);
         assertEquals(2, versusSword.draws);
     }

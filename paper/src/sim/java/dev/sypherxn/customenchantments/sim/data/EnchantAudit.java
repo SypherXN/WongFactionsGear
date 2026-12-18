@@ -29,7 +29,7 @@ public final class EnchantAudit {
             Map.entry("Ender Shift", "Health Boost and Regeneration modeled; Speed does not change the fixed arena"),
             Map.entry("Destruction", "synthetic damage can hit the sole enemy within fixed range"),
             Map.entry("Plague Carrier", "low-health poison modeled; creeper spawn, fuse and blast need the entity/terrain model"),
-            Map.entry("Boom", "on direct impact, the explosion replaces the removed arrow; no block-impact simulation"),
+            Map.entry("Boom", "on direct impact, the explosion adds to the arrow hit; no block-impact simulation"),
             Map.entry("Nursery", "movement trigger modeled as its configured interval tick; self heal with shared cooldown"),
             Map.entry("Protection", "movement trigger modeled as a once-per-second tick; self Regeneration I only (no allies)"),
             Map.entry("Hell Forged", "movement trigger modeled as a once-per-second tick repairing the first eligible worn armor piece; weapons do not wear"),

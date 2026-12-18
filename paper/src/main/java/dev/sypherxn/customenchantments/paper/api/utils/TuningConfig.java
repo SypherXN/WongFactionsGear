@@ -28,6 +28,7 @@ public final class TuningConfig {
     public static final int MAX_ANTI_GANK_HISTORY = 32;
     private static final double MAX_AOE_RADIUS = 10.0;
     private static final double MAX_WEAPON_MATCHUP_BONUS_PP = 20.0;
+    private static final double MAX_AXE_MATCHUP_BONUS_PP = 40.0;
     private static final String LEGACY_PREFIX = "CosmicEnchants.";
 
     /** Canonical rarity names, lowest tier first. Every load agrees on these. */
@@ -499,13 +500,13 @@ public final class TuningConfig {
 
         barbarian = BarbarianSettings.validated(
                 values.number("Barbarian.Bonus-Per-Level-PP", BarbarianSettings.DEFAULTS.bonusPerLevelPp(),
-                        0.0, MAX_WEAPON_MATCHUP_BONUS_PP / BarbarianSettings.MAX_LEVEL),
+                        0.0, MAX_AXE_MATCHUP_BONUS_PP / BarbarianSettings.MAX_LEVEL),
                 warn
         );
 
         insanity = InsanitySettings.validated(
                 values.number("Insanity.Bonus-Per-Level-PP", InsanitySettings.DEFAULTS.bonusPerLevelPp(),
-                        0.0, MAX_WEAPON_MATCHUP_BONUS_PP / InsanitySettings.MAX_LEVEL),
+                        0.0, MAX_AXE_MATCHUP_BONUS_PP / InsanitySettings.MAX_LEVEL),
                 warn
         );
 

@@ -229,6 +229,20 @@ class BowProjectileHitTest {
     }
 
     @Test
+    void boomKeepsTheArrowAndDoesNotSpendItsDirectVictimsHurtWindow() throws IOException {
+        final String land = method(read(JAVA + "enchantments/BowEnchantments.java"), "public void onLand(");
+        assertTrue(land.contains("explode(shooter, entityArrow, hitEntity)"));
+        assertFalse(land.contains("entityArrow.remove()") || land.contains("event.setCancelled("));
+
+        final String blast = method(read(JAVA + "Methods.java"), "@Nullable Entity directVictim)");
+        assertTrue(blast.indexOf("if (event.isCancelled()) continue;") < blast.indexOf("getNoDamageTicks()"));
+        assertTrue(blast.contains("if (livingEntity.equals(directVictim))"));
+        assertTrue(blast.contains("finally"));
+        assertTrue(blast.contains("setNoDamageTicks(hurtTicks)"));
+        assertTrue(blast.contains("setLastDamage(lastDamage)"));
+    }
+
+    @Test
     void stickyShotWaitsForFinalEntityDamageOrAnUncancelledBlockImpact() throws IOException {
         final String source = read(JAVA + "enchantments/BowEnchantments.java");
         final String land = method(source, "public void onLand(");

@@ -105,6 +105,8 @@ public final class MeleeResolver implements HitResolver {
         final double monitoredBase = CombatMath.safeBase(hooks.monitor(hit, fold.preArmor, fold.doubleStrikeBase));
         final double base = stateEffects.foldDoubleStrike(hit, fold.pendingStrike, monitoredBase,
                 () -> attempt.finalHpLoss(monitoredBase));
+        // Armor's Blood Lust observer is registered before Axe's Bleed observer.
+        final int bloodLustStacks = hit.defender().effects().level(FighterState.Status.BLEED, hit.tick());
         // Axe's annotated MONITOR observer precedes the late Feign retry and Undying.
         effects.bleed(hit, () -> attempt.finalHpLoss(base));
         final var outcome = attempt.monitor(base);
@@ -112,7 +114,7 @@ public final class MeleeResolver implements HitResolver {
         if (!outcome.cancelled()) {
             hit.defender().applyMitigated(outcome.damage().absorbed(), outcome.damage().healthLoss());
             effects.fireAspect(hit, outcome.damage());
-            effects.bloodLustHit(hit, outcome.damage());
+            effects.bloodLustHit(hit, outcome.damage(), bloodLustStacks);
             effects.armorVulnerability(hit, outcome.base(), outcome.damage());
             effects.armorWear(hit, outcome.base(), outcome.damage());
             effects.armorImpact(hit, outcome.damage());

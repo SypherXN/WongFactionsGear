@@ -327,9 +327,9 @@ Enchantments:
     Info:
       Name: '&e&lBoom &7(&bI-&bIII&7)'
       Description:
-        - '&7Arrow impacts can damage and knock'
-        - '&7back nearby enemies, clear drops,'
-        - '&7and remove the arrow.'
+        - '&7Arrow impacts can explode, damaging'
+        - '&7and knocking back nearby enemies'
+        - '&7and clearing drops. The arrow still hits.'
         - '&7Stacking: Fired bow only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aBows'
@@ -756,8 +756,8 @@ Enchantments:
     Rarity: 'Ultimate'
     Tuning:
       # DOC Always-on (no chance system). Direct melee only. Applies when the target's main hand is an axe.
-      # FORK Relative bonus percentage points per level (5/10/15/20% at I-IV).
-      Bonus-Per-Level-PP: 5.0
+      # FORK Relative bonus percentage points per level (10/20/30/40% at I-IV).
+      Bonus-Per-Level-PP: 10.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Barbarian'
     MaxPower: 4
@@ -765,7 +765,7 @@ Enchantments:
     Info:
       Name: '&e&lBarbarian &7(&bI-&bIV&7)'
       Description:
-        - '&7Deal &c5%&7 more damage per level to'
+        - '&7Deal &c10%&7 more damage per level to'
         - '&7enemies holding an axe in their'
         - '&7main hand.'
         - '&7Stacking: Main hand only; copies do not stack.'
@@ -779,8 +779,8 @@ Enchantments:
     Rarity: 'Legendary'
     Tuning:
       # DOC Always-on (no chance system). Direct melee only. Applies when the target's main hand is a sword.
-      # FORK Relative bonus percentage points per level (2.5% at I up to 20% at VIII).
-      Bonus-Per-Level-PP: 2.5
+      # FORK Relative bonus percentage points per level (5% at I up to 40% at VIII).
+      Bonus-Per-Level-PP: 5.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Insanity'
     MaxPower: 8
@@ -788,7 +788,7 @@ Enchantments:
     Info:
       Name: '&e&lInsanity &7(&bI-&bVIII&7)'
       Description:
-        - '&7Deal &c2.5%&7 more damage per level to'
+        - '&7Deal &c5%&7 more damage per level to'
         - '&7enemies holding a sword in their'
         - '&7main hand.'
         - '&7Stacking: Main hand only; copies do not stack.'
@@ -829,7 +829,7 @@ Enchantments:
     Enabled: true
     Rarity: 'Legendary'
     Tuning:
-      # FORK HP healed per successful proc.
+      # FORK HP healed per Bleed stack on the victim.
       Heal: 0.5
       # FORK Seconds between heals for one wearer.
       Cooldown-Seconds: 1.0
@@ -847,9 +847,10 @@ Enchantments:
     Info:
       Name: '&e&lBlood Lust &7(&bI-&bVI&7)'
       Description:
-        - '&7Your landed melee hits can heal you'
-        - '&70.5 HP. So can any Bleed tick that'
-        - '&7damages an enemy within 3 blocks per axis.'
+        - '&7Your landed melee hits or Bleed ticks'
+        - '&7on enemies within 3 blocks per axis'
+        - '&7can heal you 0.5 HP per Bleed stack'
+        - '&7on the victim. No stacks, no heal.'
         - '&7Both share a 1-second cooldown.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
@@ -958,13 +959,13 @@ Enchantments:
     MaxPower: 3
     Enchantment-Type: 'Axe'
     Chance-System:
-      Base: 5
-      Increase: 1
+      Base: 10
+      Increase: 5
     Info:
       Name: '&e&lRekt &7(&bI-&bIII&7)'
       Description:
-        - '&7Has a chance to'
-        - '&7deal double the damage.'
+        - '&7Has a &c10/15/20%&7 chance at I-III'
+        - '&7to deal double the damage.'
         - '&7Stacking: Main hand only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aAxes'
@@ -3965,7 +3966,7 @@ Enchantments:
       # FORK Blocks around the wearer a target is picked from.
       Radius: 4.0
       # FORK HP (not hearts) dealt to the chosen target on a proc.
-      Damage-HP: 1.5
+      Damage-HP: 3.0
       # FORK Ships off. When true the same target also gets Slowness I.
       Apply-Slowness: false
       # FORK Seconds Slowness I lasts on the target. Only read when Apply-Slowness is true.
@@ -3981,7 +3982,7 @@ Enchantments:
       Name: '&e&lDestruction &7(&bI-&bV&7)'
       Description:
         - '&7Every &c3 seconds&7 the helmet can hit one'
-        - '&7random enemy within &c4 blocks&7 for &c1.5 HP&7.'
+        - '&7random enemy within &c4 blocks&7 for &c3 HP&7.'
         - '&7Enemies only, never you or your allies.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
@@ -4247,7 +4248,7 @@ Enchantments:
       # FORK Health the wearer is left with when a lethal hit is saved.
       Leave-Health-HP: 1.0
       # FORK Seconds before Undying can save the same wearer again.
-      Cooldown-Seconds: 90
+      Cooldown-Seconds: 30
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Undying'
     MaxPower: 1
@@ -4257,7 +4258,7 @@ Enchantments:
       Description:
         - '&7A lethal hit leaves you at &c1 HP&7'
         - '&7instead of killing you, once every'
-        - '&c90 seconds&7. If it saves you, a'
+        - '&c30 seconds&7. If it saves you, a'
         - '&7Totem of Undying is not consumed.'
         - '&7Stacking: Chestplate only; copies do not stack.'
         - ''
@@ -4269,9 +4270,9 @@ Enchantments:
     Enabled: true
     Rarity: 'Ultimate'
     Tuning:
-      # FORK Health percentage below which the reduction starts to grow.
-      Threshold-Percent: 60.0
-      # FORK Percentage points of reduction per level at the deepest point.
+      # FORK Health percentage strictly below which the full reduction applies.
+      Threshold-Percent: 50.0
+      # FORK Percentage points of reduction per level.
       Reduction-Per-Level-PP: 10.0
       # FORK Hard cap on the reduction, whatever the level.
       Max-Reduction-PP: 35.0
@@ -4282,9 +4283,8 @@ Enchantments:
     Info:
       Name: '&e&lTenacity &7(&bI-&bIII&7)'
       Description:
-        - '&7Below &c60%&7 health, incoming damage'
-        - '&7is reduced as your pre-hit health drops.'
-        - '&7Default: up to &c10/20/30%&7 at I-III.'
+        - '&7Below &c50%&7 health, incoming damage'
+        - '&7is reduced by &c10/20/30%&7 at I-III.'
         - '&7Stacking: Chestplate only; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplates'

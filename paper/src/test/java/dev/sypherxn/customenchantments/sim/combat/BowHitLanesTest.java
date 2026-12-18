@@ -54,7 +54,7 @@ class BowHitLanesTest {
         probe.land(POLICY, attacker, defender, LAND, fullShot(false));
 
         final List<Lane> expected = new ArrayList<>(BowResolver.ORDER);
-        expected.remove(Lane.BOOM); // a replacement for the arrow, not part of its damage lanes
+        expected.remove(Lane.BOOM); // no separate impact blast without Boom
         expected.remove(Lane.ARROW_DEFLECT_ARM); // the victim wears no Arrow Deflect
         assertEquals(expected, probe.order);
         assertTrue(probe.at(Lane.HEAVY) < probe.at(Lane.BULWARK));
@@ -338,15 +338,17 @@ class BowHitLanesTest {
     }
 
     @Test
-    void boomIsOneDirectNonRecursiveHit() {
+    void boomAddsOneSeparateBlastAndStillResolvesTheArrow() {
         final var probe = new Probe();
         probe.ints(0);
         final var attacker = fighter(bow(0, Map.of("Boom", 3)));
         final var defender = fighter(bow(0, Map.of()));
         probe.land(POLICY, attacker, defender, LAND, fullShot(false));
         assertEquals(List.of("Boom"), probe.retaliation);
-        assertEquals(20.0 - BowEffects.boomDamage(TUNING), defender.health(), EPS);
+        assertEquals(20.0 - BowEffects.boomDamage(TUNING) - ARROW, defender.health(), EPS);
         assertEquals(1, probe.order.stream().filter(lane -> lane == Lane.BOOM).count());
+        assertTrue(probe.order.indexOf(Lane.BOOM) < probe.order.indexOf(Lane.VENOM));
+        assertTrue(probe.order.contains(Lane.MONITOR));
     }
 
     @Test

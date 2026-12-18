@@ -426,6 +426,10 @@ public class Methods {
     }
 
     public void explode(@NotNull Entity shooter, @NotNull Entity arrow) {
+        explode(shooter, arrow, null);
+    }
+
+    public void explode(@NotNull Entity shooter, @NotNull Entity arrow, @Nullable Entity directVictim) {
         final var settings = TuningConfig.fork().boom();
         final Location location = arrow.getLocation();
         final Vector vector = location.toVector();
@@ -455,9 +459,26 @@ public class Methods {
             this.pluginManager.callEvent(event);
 
             if (event.isCancelled()) continue;
+            if (!Bukkit.isOwnedByCurrentRegion(livingEntity)) continue;
 
-            livingEntity.damage(settings.damageHp());
+            if (livingEntity.equals(directVictim)) {
+                // Boom lands before the arrow. Let the blast see the existing hurt
+                // window, but don't let it consume or reduce the ensuing arrow hit.
+                final int hurtTicks = livingEntity.getNoDamageTicks();
+                final double lastDamage = livingEntity.getLastDamage();
+                try {
+                    livingEntity.damage(settings.damageHp());
+                } finally {
+                    if (Bukkit.isOwnedByCurrentRegion(livingEntity)) {
+                        livingEntity.setLastDamage(lastDamage);
+                        livingEntity.setNoDamageTicks(hurtTicks);
+                    }
+                }
+            } else {
+                livingEntity.damage(settings.damageHp());
+            }
 
+            if (!Bukkit.isOwnedByCurrentRegion(livingEntity)) continue;
             livingEntity.setVelocity(livingEntity.getLocation().toVector().subtract(vector).normalize()
                     .multiply(settings.knockbackStrength()).setY(settings.knockbackUpward()));
         }

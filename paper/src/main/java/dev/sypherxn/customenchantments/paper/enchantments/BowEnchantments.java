@@ -477,8 +477,7 @@ public class BowEnchantments implements Listener {
         if (!combat) return;
 
         if (EnchantUtils.isEventActive(CEnchantments.BOOM, shooter, hit.weapon(), hit.enchantments())) {
-            this.methods.explode(shooter, entityArrow);
-            entityArrow.remove();
+            this.methods.explode(shooter, entityArrow, hitEntity);
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.LIGHTNING, shooter, hit.weapon(), hit.enchantments())) {

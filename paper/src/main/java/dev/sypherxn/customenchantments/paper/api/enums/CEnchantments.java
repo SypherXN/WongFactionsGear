@@ -146,7 +146,7 @@ public enum CEnchantments {
     UNDYING("Undying", "Chestplate"),
     TENACITY("Tenacity", "Chestplate"),
     //	----------------Axes----------------  \\
-    REKT("Rekt", "Axe", 5, 1),
+    REKT("Rekt", "Axe", 10, 5),
     CONFUSION("Confusion", "Axe", 10, 5),
     CURSED("Cursed", "Axe", 10, 5),
     RAVENOUS("Ravenous", "Axe", 10, 5),

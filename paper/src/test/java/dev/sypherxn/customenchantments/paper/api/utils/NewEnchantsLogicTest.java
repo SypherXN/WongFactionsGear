@@ -97,47 +97,50 @@ class NewEnchantsLogicTest {
     }
 
     @Test
-    void tenacityOnlyReducesBelowItsThresholdAndScalesWithLevel() {
-        final ForkEnchantSettings.Tenacity tenacity = new ForkEnchantSettings.Tenacity(60.0, 10.0, 35.0);
+    void tenacityAppliesTheFullLevelReductionStrictlyBelowHalfHealth() {
+        final ForkEnchantSettings.Tenacity tenacity = ForkEnchantSettings.DEFAULTS.tenacity();
 
         assertEquals(0.0, tenacity.reduction(1, 20.0, 20.0), EPS);
-        assertEquals(0.0, tenacity.reduction(1, 12.0, 20.0), EPS); // Exactly 60%.
-        assertEquals(0.05, tenacity.reduction(1, 6.0, 20.0), EPS); // 30% health, half depth.
-        assertEquals(0.10, tenacity.reduction(1, 0.0, 20.0), EPS);
+        assertEquals(0.0, tenacity.reduction(3, 20.0, 40.0), EPS);
+        assertEquals(0.10, tenacity.reduction(1, Math.nextDown(20.0), 40.0), EPS);
+        assertEquals(0.10, tenacity.reduction(1, 6.0, 20.0), EPS);
+        assertEquals(0.20, tenacity.reduction(2, 9.0, 20.0), EPS);
         assertEquals(0.30, tenacity.reduction(3, 0.0, 20.0), EPS);
         assertEquals(0.35, tenacity.reduction(9, 0.0, 20.0), EPS);
     }
 
     @Test
     void undyingSavesOnlyLethalHitsAndLeavesTheConfiguredHealth() {
-        final ForkEnchantSettings.Undying undying = new ForkEnchantSettings.Undying(1.0, 300);
+        final ForkEnchantSettings.Undying undying = ForkEnchantSettings.DEFAULTS.undying();
 
         assertFalse(undying.saves(20.0, 19.9));
         assertTrue(undying.saves(10.0, 10.0));
         assertEquals(9.0, undying.damageAfterSave(10.0), EPS);
         assertEquals(0.0, undying.damageAfterSave(1.0), EPS);
         assertEquals(0.0, undying.damageAfterSave(0.5), EPS);
-        assertEquals(300_000L, undying.cooldownMillis());
+        assertEquals(30_000L, undying.cooldownMillis());
+        assertFalse(ChestplateDamageLogic.ready(1_000L, 30_999L, undying.cooldownMillis()));
+        assertTrue(ChestplateDamageLogic.ready(1_000L, 31_000L, undying.cooldownMillis()));
     }
 
     @Test
     void chestplateChainRunsTenacityThenBulwarkThenLastStandThenUndying() {
-        final ForkEnchantSettings.Tenacity tenacity = new ForkEnchantSettings.Tenacity(60.0, 10.0, 35.0);
+        final ForkEnchantSettings.Tenacity tenacity = ForkEnchantSettings.DEFAULTS.tenacity();
         final ForkEnchantSettings.Bulwark bulwark = new ForkEnchantSettings.Bulwark(30.0, 10.0, 75.0, 9);
         final ForkEnchantSettings.LastStand lastStand = new ForkEnchantSettings.LastStand(20.0, 75, 5, 1, 4, 0);
-        final ForkEnchantSettings.Undying undying = new ForkEnchantSettings.Undying(1.0, 300);
+        final ForkEnchantSettings.Undying undying = ForkEnchantSettings.DEFAULTS.undying();
 
-        // Tenacity (at 50% health) and Bulwark turn a lethal 12 into 8.26, which
+        // Tenacity (below 50%) and Bulwark turn a lethal 12 into 7.56, which
         // is no longer lethal, so Undying must not fire.
         final ChestplateDamageLogic.Outcome notLethal = ChestplateDamageLogic.resolve(
-                10.0, 20.0, 12.0, 1, 1, 1, 1,
+                9.0, 20.0, 12.0, 1, 1, 1, 1,
                 true, true, true, tenacity, bulwark, lastStand, undying);
 
         assertTrue(notLethal.bulwark());
         assertTrue(notLethal.lastStand());
         assertFalse(notLethal.undying());
-        assertFalse(notLethal.consumesTotem(10.0));
-        assertEquals(8.26, notLethal.damage(), 1.0e-6);
+        assertFalse(notLethal.consumesTotem(9.0));
+        assertEquals(7.56, notLethal.damage(), 1.0e-6);
 
         // At 4 HP the same hit stays lethal, so Undying saves and leaves 1 HP.
         final ChestplateDamageLogic.Outcome saved = ChestplateDamageLogic.resolve(

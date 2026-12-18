@@ -13,7 +13,7 @@ package dev.sypherxn.customenchantments.paper.api.utils;
 public record DestructionSettings(double cadenceSeconds, double radiusBlocks, double damageHp,
                                   boolean applySlowness, double slownessSeconds) {
 
-    public static final DestructionSettings DEFAULTS = new DestructionSettings(3.0, 4.0, 1.5, false, 2.0);
+    public static final DestructionSettings DEFAULTS = new DestructionSettings(3.0, 4.0, 3.0, false, 2.0);
 
     public DestructionSettings {
         cadenceSeconds = TuningConfig.BowValues.checkedNumber(cadenceSeconds, 0.05, 600.0);

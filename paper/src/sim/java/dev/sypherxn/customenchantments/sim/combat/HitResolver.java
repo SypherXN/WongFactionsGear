@@ -24,11 +24,7 @@ public interface HitResolver {
             final var enchant = tuning.enchant(name);
             if (!enchant.enabled()) return false;
             if (!enchant.hasChanceSystem()) return true;
-            final var rule = switch (name) {
-                case "Deathbringer" -> ProcMath.Rule.DEATHBRINGER;
-                case "Blood Lust" -> ProcMath.Rule.BLOODLUST;
-                default -> ProcMath.Rule.LEGACY;
-            };
+            final var rule = ProcMath.ruleFor(name);
             return ProcMath.succeeds(rule, enchant.chanceBase(), enchant.chanceIncrease(), level, multiplier,
                     random.nextInt(100));
         }

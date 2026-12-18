@@ -330,24 +330,40 @@ class CoverageGapsTest {
 
     // ---- Blood Lust ----
 
+    private static FighterState bleedingEnemy(final int stacks) {
+        final var enemy = fighter(SWORD);
+        final var axe = fighter(axe(Map.of("Bleed", 6, "Deep Wounds", 3)));
+        final var effects = new MeleeEffects(new Probe(0), ignored -> 0);
+        for (int i = 0; i < stacks; i++) effects.bleed(hit(axe, enemy, 0), () -> 1.0);
+        return enemy;
+    }
+
     @Test
     void bloodLustHealsOnTheWearersOwnLandedHitOnCooldownAndOnlyBelowMaxHealth() {
         final var wearer = fighter(chest(SWORD, Map.of("Blood Lust", 5)));
-        final var enemy = fighter(SWORD);
         BowKit.health(wearer, 10.0);
         final var probe = new Probe(0);
-        probe.resolver.resolve(hit(wearer, enemy, 0));
+        probe.resolver.resolve(hit(wearer, fighter(SWORD), 0));
+        assertEquals(10.0, wearer.health(), EPS);
+        assertEquals(0, probe.draws); // no stacks: no roll and no cooldown
+        probe.resolver.resolve(hit(wearer, bleedingEnemy(1), 1));
         assertEquals(10.5, wearer.health(), EPS);
         final int draws = probe.draws;
-        probe.resolver.resolve(hit(wearer, fighter(SWORD), 10)); // inside the one second cooldown: no roll at all
+        probe.resolver.resolve(hit(wearer, bleedingEnemy(5), 20)); // inside the one second cooldown
         assertEquals(10.5, wearer.health(), EPS);
         assertEquals(draws, probe.draws);
-        probe.resolver.resolve(hit(wearer, fighter(SWORD), 20));
-        assertEquals(11.0, wearer.health(), EPS);
+        probe.resolver.resolve(hit(wearer, bleedingEnemy(5), 21));
+        assertEquals(13.0, wearer.health(), EPS);
+        wearer.blight(0.5, 50);
+        probe.resolver.resolve(hit(wearer, bleedingEnemy(8), 41));
+        assertEquals(15.0, wearer.health(), EPS); // 4 HP scaled by Blight
+        wearer.restore(4.0); // set up 19 HP without applying Blight to the fixture
+        probe.resolver.resolve(hit(wearer, bleedingEnemy(8), 61));
+        assertEquals(20.0, wearer.health(), EPS); // scaled heal is capped at max HP
 
         final var full = fighter(chest(SWORD, Map.of("Blood Lust", 5)));
         final var fullProbe = new Probe(0);
-        fullProbe.resolver.resolve(hit(full, fighter(SWORD), 0));
+        fullProbe.resolver.resolve(hit(full, bleedingEnemy(1), 0));
         assertEquals(0, fullProbe.draws); // a full-health wearer never rolls
         assertEquals(20.0, full.health(), EPS);
     }
@@ -357,18 +373,18 @@ class CoverageGapsTest {
         final var wearer = fighter(chest(SWORD, Map.of("Blood Lust", 1)));
         BowKit.health(wearer, 10.0);
         final var failing = new Probe(99); // level I is a 5% proc
-        failing.resolver.resolve(hit(wearer, fighter(SWORD), 0));
+        failing.resolver.resolve(hit(wearer, bleedingEnemy(1), 0));
         assertEquals(10.0, wearer.health(), EPS);
         // The failed roll claimed no cooldown: the very next window may still proc.
         final var passing = new Probe(0);
-        passing.resolver.resolve(hit(wearer, fighter(SWORD), 1));
+        passing.resolver.resolve(hit(wearer, bleedingEnemy(1), 1));
         assertEquals(10.5, wearer.health(), EPS);
 
         final var zero = fighter(chest(SWORD, Map.of("Blood Lust", 5)));
         BowKit.health(zero, 10.0);
         final var harmless = new Probe(0);
         harmless.harmless = true; // final damage zero: no payout
-        harmless.resolver.resolve(hit(zero, fighter(SWORD), 0));
+        harmless.resolver.resolve(hit(zero, bleedingEnemy(1), 0));
         assertEquals(10.0, zero.health(), EPS);
 
         final var shooter = BowKit.fighter(chest(BowKit.bow(0, Map.of()), Map.of("Blood Lust", 5)));
@@ -376,8 +392,21 @@ class CoverageGapsTest {
         final var arrows = new BowKit.Probe();
         arrows.fallbackInt = 0;
         arrows.land(BowKit.policy(AimMode.HEAD, MainArrowHit.ALWAYS_HIT), shooter,
-                BowKit.fighter(BowKit.bow(0, Map.of())), 4, BowKit.fullShot(false));
+                bleedingEnemy(1), 4, BowKit.fullShot(false));
         assertEquals(10.0, shooter.health(), EPS); // arrows are not direct melee hits
+    }
+
+    @Test
+    void bloodLustBleedTicksRespectTheConfiguredRange() {
+        final var wearer = fighter(chest(BowKit.bow(0, Map.of()), Map.of("Blood Lust", 5)));
+        final var victim = bleedingEnemy(5);
+        BowKit.health(wearer, 10.0);
+        final var probe = new BowKit.Probe();
+        probe.fallbackInt = 0;
+        probe.resolver.tick(BowKit.hit(BowKit.policy(3.1, 20, 20, AimMode.HEAD), wearer, victim, 20));
+        assertEquals(10.0, wearer.health(), EPS);
+        probe.resolver.tick(BowKit.hit(BowKit.policy(3.0, 20, 20, AimMode.HEAD), wearer, victim, 40));
+        assertEquals(12.5, wearer.health(), EPS);
     }
 
     @Test
@@ -386,23 +415,20 @@ class CoverageGapsTest {
         final var victim = fighter(SWORD);
         BowKit.health(bleeder, 8.0);
         final var probe = new Probe(0);
-        probe.resolver.resolve(hit(bleeder, victim, 0)); // Bleed procs and the own hit heals once
-        final double afterHit = bleeder.health();
-        assertEquals(8.5, afterHit, EPS);
-        double lastHeal = afterHit;
-        int firstHealTick = -1;
-        for (int tick = 1; tick <= 120 && victim.alive(); tick++) {
-            final int before = probe.periodicTicks.size();
-            probe.resolver.tick(hit(bleeder, victim, tick));
-            final boolean bled = probe.periodicTicks.size() > before && probe.periodicStatuses.get(before) == Status.BLEED;
-            if (bled && tick < 20) assertEquals(lastHeal, bleeder.health(), EPS, "tick " + tick + " is on cooldown");
-            if (bled && tick >= 20 && firstHealTick < 0) {
-                firstHealTick = tick;
-                assertEquals(lastHeal + 0.5, bleeder.health(), EPS);
-            }
-            lastHeal = bleeder.health();
-        }
-        assertTrue(firstHealTick >= 20, "a bleed tick after the cooldown must have paid out");
+        probe.resolver.resolve(hit(bleeder, victim, 0));
+        assertEquals(8.0, bleeder.health(), EPS); // own hit cannot use the stack it is about to apply
+        final var effects = new MeleeEffects(probe, ignored -> 0);
+        for (int i = 0; i < 4; i++) effects.bleed(hit(bleeder, victim, 1), () -> 1.0);
+        probe.resolver.resolve(hit(bleeder, bleedingEnemy(1), 10));
+        assertEquals(8.5, bleeder.health(), EPS);
+        probe.resolver.tick(hit(bleeder, victim, 20));
+        assertEquals(8.5, bleeder.health(), EPS); // landed tick, but the melee hit claimed cooldown
+        bleeder.blight(0.5, 100);
+        probe.resolver.tick(hit(bleeder, victim, 40));
+        assertEquals(9.75, bleeder.health(), EPS); // five stacks, halved by Blight
+        assertEquals(List.of(20, 40), probe.periodicTicks);
+        probe.resolver.resolve(hit(bleeder, bleedingEnemy(8), 41));
+        assertEquals(9.75, bleeder.health(), EPS); // tick claims the same cooldown in reverse
     }
 
     // ---- Blessed and Weakness do not leak into bows ----

@@ -4,7 +4,6 @@ import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.CustomManager;
-import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.events.RegisteredCEnchantmentEvent;
 import dev.sypherxn.customenchantments.paper.api.events.UnregisterCEnchantmentEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.enchants.EnchantmentType;
@@ -204,8 +203,7 @@ public class CEnchantment {
 
     public boolean chanceSuccessful(int enchantmentLevel, double multiplier) {
         final int roll = this.methods.getRandomNumber(0, 100);
-        final ProcMath.Rule rule = CEnchantments.DEATHBRINGER.getName().equals(this.name) ? ProcMath.Rule.DEATHBRINGER
-                : CEnchantments.BLOODLUST.getName().equals(this.name) ? ProcMath.Rule.BLOODLUST : ProcMath.Rule.LEGACY;
+        final ProcMath.Rule rule = ProcMath.ruleFor(this.name);
 
         return ProcMath.succeeds(rule, this.chance, this.chanceIncrease, enchantmentLevel, multiplier, roll);
     }

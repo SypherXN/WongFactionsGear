@@ -91,7 +91,7 @@ class EnchantAuditMechanicsTest {
         melee.tick(hit(enemy, destroyer, 59));
         assertEquals(20.0, enemy.health());
         melee.tick(hit(enemy, destroyer, 60));
-        assertEquals(18.5, enemy.health(), EPS);
+        assertEquals(17.0, enemy.health(), EPS);
     }
 
     @Test
@@ -178,7 +178,7 @@ class EnchantAuditMechanicsTest {
     }
 
     @Test
-    void plaguePoisonsAtLowHealthAndBoomDoesNotAlsoDealArrowDamage() {
+    void plaguePoisonsAtLowHealthAndCreeperArmorStopsOnlyTheBoomBlast() {
         final var wearer = wear(SWORD, ArmorSlot.LEGS, "Plague Carrier", 1);
         final var enemy = BowKit.fighter(SWORD);
         wearer.damage(14.0);
@@ -191,7 +191,10 @@ class EnchantAuditMechanicsTest {
         final var protectedBow = wear(BowKit.bow(0, Map.of()), ArmorSlot.HEAD, "Creeper Armor", 3);
         probe.land(policy, BowKit.fighter(bow), protectedBow, 4, BowKit.fullShot(false));
         assertTrue(probe.order.contains(BowResolver.Lane.BOOM));
-        assertFalse(probe.order.contains(BowResolver.Lane.FINALIZER));
-        assertEquals(20.0, protectedBow.health(), EPS);
+        final var arrowOnly = wear(BowKit.bow(0, Map.of()), ArmorSlot.HEAD, "Creeper Armor", 3);
+        new BowKit.Probe().land(policy, BowKit.fighter(BowKit.bow(7, Map.of())), arrowOnly, 4, BowKit.fullShot(false));
+        assertTrue(probe.order.contains(BowResolver.Lane.FINALIZER));
+        assertTrue(protectedBow.health() < 20.0);
+        assertEquals(arrowOnly.health(), protectedBow.health(), EPS);
     }
 }

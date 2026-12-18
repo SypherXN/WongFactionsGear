@@ -6,6 +6,7 @@ import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
+import dev.sypherxn.customenchantments.paper.api.bleed.BleedSystem;
 import dev.sypherxn.customenchantments.paper.api.bleed.BleedTickLandedEvent;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.events.AuraActiveEvent;
@@ -992,6 +993,9 @@ public class ArmorEnchantments implements Listener {
         if (!Bukkit.isOwnedByCurrentRegion(victim)) return;
 
         final BloodLustSettings settings = TuningConfig.bloodLust();
+        final double heal = settings.healForStacks(event.getStacks());
+        if (!(heal > 0.0)) return;
+
         final Location victimLocation = victim.getLocation();
 
         final int victimX = victimLocation.getBlockX();
@@ -1044,14 +1048,13 @@ public class ArmorEnchantments implements Listener {
 
             if (!settings.claim(this.bloodLustCooldowns, player.getUniqueId(), now)) continue;
 
-            player.setHealth(Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, settings.heal())));
+            player.setHealth(Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal)));
         }
     }
 
     /**
-     * Blood Lust also heals from the wearer's own landed melee hit. It used to fire only on
-     * another enchant's Bleed ticks, so a chestplate was dead on any weapon without Bleed and,
-     * with the same 1s cooldown, the two triggers can still only heal once per second.
+     * Blood Lust also heals from a landed melee hit on a bleeding victim, using the
+     * stacks already active when the hit lands. The two triggers share one cooldown.
      *
      * <p>The gate order is the same cost order as the Bleed path: activation, the wearer's
      * chestplate and health, the cooldown, and only then the roll and the cancellable use
@@ -1067,7 +1070,8 @@ public class ArmorEnchantments implements Listener {
 
         if (bloodLust == null || !bloodLust.isActivated()) return;
         if (!(event.getDamager() instanceof Player player) || !Bukkit.isOwnedByCurrentRegion(player)) return;
-        if (!(event.getEntity() instanceof LivingEntity victim) || victim.getUniqueId().equals(player.getUniqueId())) return;
+        if (!(event.getEntity() instanceof LivingEntity victim) || !Bukkit.isOwnedByCurrentRegion(victim)
+                || victim.getUniqueId().equals(player.getUniqueId())) return;
         if (this.support.isFriendly(player, victim)) return;
 
         final ItemStack chestplate = player.getEquipment().getChestplate();
@@ -1088,17 +1092,20 @@ public class ArmorEnchantments implements Listener {
         if (player.getHealth() >= maxHealth) return;
 
         final BloodLustSettings settings = TuningConfig.bloodLust();
+        final double heal = settings.healForStacks(BleedSystem.stacks(victim));
+        if (!(heal > 0.0)) return;
+
         final long now = System.currentTimeMillis();
 
         if (!settings.ready(this.bloodLustCooldowns, player.getUniqueId(), now)) return;
         if (!EnchantUtils.isEventActive(enchant, player, chestplate, enchantments, settings.chanceMultiplier())) return;
         if (!settings.claim(this.bloodLustCooldowns, player.getUniqueId(), now)) return;
 
-        player.setHealth(Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, settings.heal())));
+        player.setHealth(Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal)));
     }
 
     /**
-     * Tenacity: a passive chestplate cut that grows as health falls below the
+     * Tenacity: a flat chestplate cut that applies when health is below the
      * configured threshold. Stage LOW, so the cut applies before Bulwark and
      * before every HIGH/HIGHEST hit modifier. Health is read before the hit.
      */

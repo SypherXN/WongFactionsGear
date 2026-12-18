@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 /**
  * Validated Insanity tuning. Always-on (no chance system). Against a target
  * whose main hand is a sword the outgoing melee hit gains
- * {@code bonusPerLevelPp * level} percent (relative): 2.5% at I up to 20% at
+ * {@code bonusPerLevelPp * level} percent (relative): 5% at I up to 40% at
  * VIII. Any other target gets no bonus. Pure data and math, no Bukkit types.
  *
  * <p>The constructor throws {@link IllegalArgumentException} on a bad value;
@@ -15,7 +15,7 @@ public record InsanitySettings(double bonusPerLevelPp) {
 
     public static final int MAX_LEVEL = 8;
 
-    public static final InsanitySettings DEFAULTS = new InsanitySettings(2.5);
+    public static final InsanitySettings DEFAULTS = new InsanitySettings(5.0);
 
     public InsanitySettings {
         bonusPerLevelPp = check(bonusPerLevelPp);

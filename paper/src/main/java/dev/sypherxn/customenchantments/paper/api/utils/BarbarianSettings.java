@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 /**
  * Validated Barbarian tuning. Always-on (no chance system). Against a target
  * whose main hand is an axe the outgoing melee hit gains
- * {@code bonusPerLevelPp * level} percent (relative): 5/10/15/20% at I-IV.
+ * {@code bonusPerLevelPp * level} percent (relative): 10/20/30/40% at I-IV.
  * Any other target gets no bonus. Pure data and math, no Bukkit types.
  *
  * <p>The constructor throws {@link IllegalArgumentException} on a bad value;
@@ -15,7 +15,7 @@ public record BarbarianSettings(double bonusPerLevelPp) {
 
     public static final int MAX_LEVEL = 4;
 
-    public static final BarbarianSettings DEFAULTS = new BarbarianSettings(5.0);
+    public static final BarbarianSettings DEFAULTS = new BarbarianSettings(10.0);
 
     public BarbarianSettings {
         bonusPerLevelPp = check(bonusPerLevelPp);
