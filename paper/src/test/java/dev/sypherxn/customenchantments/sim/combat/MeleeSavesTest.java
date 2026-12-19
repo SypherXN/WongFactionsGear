@@ -327,44 +327,6 @@ class MeleeSavesTest {
     }
 
     @Test
-    void curseFillsGapsAtTheLevelThresholdAndUsesHysteresisAndTimedLapse() {
-        final var other = fighter(SWORD);
-        final var wearer = fighter(SWORD.withPiece(ArmorSlot.CHEST, armor(Map.of("Curse", 5))));
-        final var probe = new Probe();
-        probe.monitor = ignored -> 0.0;
-        health(wearer, 8.0); // V: exact 40% cutoff.
-        wearer.applyStatus(Status.STRENGTH, 3, 30);
-        probe.hit(wearer, other, 0);
-        assertEquals(3, wearer.level(Status.STRENGTH));
-        assertEquals(1, wearer.level(Status.SLOWNESS));
-        assertEquals(2, wearer.level(Status.RESISTANCE));
-        health(wearer, 8.5); // crossed the cutoff, but not the 45% re-arm threshold.
-        probe.hit(wearer, other, 10);
-        health(wearer, 8.0);
-        probe.hit(wearer, other, 20);
-        assertEquals(2, wearer.level(Status.RESISTANCE));
-        probe.hit(wearer, other, 40);
-        assertEquals(0, wearer.level(Status.RESISTANCE));
-        assertEquals(0, wearer.level(Status.STRENGTH));
-        assertEquals(0, wearer.level(Status.SLOWNESS));
-        health(wearer, 9.0);
-        probe.hit(wearer, other, 50);
-        health(wearer, 8.0);
-        probe.hit(wearer, other, 60);
-        assertEquals(1, wearer.level(Status.STRENGTH));
-        assertEquals(2, wearer.level(Status.RESISTANCE));
-        assertEquals(1, wearer.level(Status.SLOWNESS));
-
-        final var lower = fighter(SWORD.withPiece(ArmorSlot.CHEST, armor(Map.of("Curse", 4))));
-        health(lower, 7.0);
-        probe.hit(lower, other, 0);
-        assertEquals(1, lower.level(Status.STRENGTH));
-        assertEquals(1, lower.level(Status.RESISTANCE));
-        assertEquals(1, lower.level(Status.SLOWNESS));
-        assertEquals(0, probe.intDraws);
-    }
-
-    @Test
     void deadAndNonMeleeFightersCannotTriggerSavesAndZeroHpLossDoesNotSpendInversion() {
         final var outfit = sword(Map.of("Inversion", 4));
         final var attacker = fighter(SWORD);

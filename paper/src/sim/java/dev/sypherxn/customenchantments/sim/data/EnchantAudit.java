@@ -57,6 +57,7 @@ public final class EnchantAudit {
         add(reasons, "sprint locks stop sprinting only; the fixed duel has no movement or sprint model",
                 "Trap", "Tether");
         add(reasons, "Haste does not affect fixed attack timing", "Featherweight");
+        add(reasons, "Mining Fatigue on the attacker slows digging and attack speed, which the fixed-cadence duel does not model", "Curse");
         add(reasons, "no food, saturation or exhaustion simulation", "Ravenous", "Nutrition", "Famished");
         add(reasons, "requires an ally, ally count or ally death", "Healing", "Teleportation", "Commander", "Leadership",
                 "Revenge", "Spirit Link", "Lifebloom");
@@ -68,6 +69,8 @@ public final class EnchantAudit {
         add(reasons, "held weapons and tools do not wear in this armor-only durability model", "Reforged");
         add(reasons, "no blocks or cobweb movement", "Sticky Shot");
         add(reasons, "no vertical gravity or long-lived missed-arrow flight", "Straight Shot");
+        add(reasons, "fishing is not combat: no fishing rod, hook, bite or catch loot in the duel arena",
+                "Auto Reel", "Bait", "Hook", "Trophy");
         EXCLUDED = Map.copyOf(reasons);
     }
 

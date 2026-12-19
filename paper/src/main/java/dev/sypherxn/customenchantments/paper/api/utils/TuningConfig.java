@@ -114,6 +114,10 @@ public final class TuningConfig {
             Map.entry("Hardened", "Hardened"),
             Map.entry("Ragdoll", "Ragdoll"),
             Map.entry("Stormcaller", "Stormcaller"),
+            Map.entry("AutoReel", "Auto Reel"),
+            Map.entry("Bait", "Bait"),
+            Map.entry("Hook", "Hook"),
+            Map.entry("Trophy", "Trophy"),
             Map.entry("Metaphysical", "Metaphysical"),
             Map.entry("Angelic", "Angelic"),
             Map.entry("Spirits", "Spirits"),
@@ -206,6 +210,7 @@ public final class TuningConfig {
     private static volatile HardenedSettings hardened = HardenedSettings.DEFAULTS;
     private static volatile RagdollSettings ragdoll = RagdollSettings.DEFAULTS;
     private static volatile StormcallerSettings stormcaller = StormcallerSettings.DEFAULTS;
+    private static volatile FishingSettings fishing = FishingSettings.DEFAULTS;
     private static volatile MetaphysicalSettings metaphysical = MetaphysicalSettings.DEFAULTS;
     private static volatile AngelicSettings angelic = AngelicSettings.DEFAULTS;
     private static volatile SpiritsSettings spirits = SpiritsSettings.DEFAULTS;
@@ -255,6 +260,7 @@ public final class TuningConfig {
     public static HardenedSettings hardened() { return hardened; }
     public static RagdollSettings ragdoll() { return ragdoll; }
     public static StormcallerSettings stormcaller() { return stormcaller; }
+    public static FishingSettings fishing() { return fishing; }
     public static MetaphysicalSettings metaphysical() { return metaphysical; }
     public static AngelicSettings angelic() { return angelic; }
     public static SpiritsSettings spirits() { return spirits; }
@@ -564,6 +570,7 @@ public final class TuningConfig {
 
         loadBow(config, warn);
         loadArmor(config, warn);
+        loadFishing(config, warn);
         loadCosmicReworks(config, warn);
         loadMcMMOXp(config::get, warn);
 
@@ -579,6 +586,41 @@ public final class TuningConfig {
         mcMMOXp = new McMMOXpSettings(
                 values.number("Skilling.Bonus-Per-Level-PP", fallback, 0.0, McMMOXpLogic.MAX_BONUS_PP),
                 values.number("Training.Bonus-Per-Level-PP", fallback, 0.0, McMMOXpLogic.MAX_BONUS_PP));
+    }
+
+    /**
+     * Auto Reel, Bait, Hook and Trophy. The Trophy item and weight lists are read
+     * together: if either is invalid (wrong length, bad weight, not a list) both
+     * fall back to the shipped table, so a half-valid pair can never be used.
+     */
+    private static void loadFishing(final Source config, final Consumer<String> warn) {
+        final BowValues values = new BowValues(config::get, warn);
+        final FishingSettings defaults = FishingSettings.DEFAULTS;
+        final Function<String, Object> raw = key -> config.get("CosmicEnchants." + key);
+
+        List<String> items = defaults.trophyItems();
+        List<Double> weights = defaults.trophyWeights();
+
+        final Object rawItems = raw.apply("Trophy.Items");
+        final Object rawWeights = raw.apply("Trophy.Weights");
+
+        if (rawItems != null || rawWeights != null) {
+            try {
+                final List<String> checkedItems = FishingSettings.checkedItems(rawItems);
+
+                weights = FishingSettings.checkedWeights(rawWeights, checkedItems.size());
+                items = checkedItems;
+            } catch (final IllegalArgumentException exception) {
+                warn.accept("Invalid Trophy.Items/Trophy.Weights (" + exception.getMessage() + "); using the defaults.");
+            }
+        }
+
+        fishing = new FishingSettings(
+                (int) values.number("AutoReel.Reel-Delay-Ticks", defaults.reelDelayTicks(), 1.0, 40.0),
+                values.table("Bait.Wait-Reduction-PP", defaults.baitWaitReductionPp(), 0.0, 95.0),
+                (int) values.number("Hook.Extra-Copies", defaults.hookExtraCopies(), 0.0, 3.0),
+                items,
+                weights);
     }
 
     private static void loadArmor(final Source config, final Consumer<String> warn) {
@@ -639,8 +681,9 @@ public final class TuningConfig {
         final CurseSettings curseDefaults = CurseSettings.DEFAULTS;
 
         curse = new CurseSettings(
-                values.table("Curse.Trigger-PP", curseDefaults.triggerPp(), 0.0, 100.0),
-                values.number("Curse.Hysteresis-PP", curseDefaults.hysteresisPp(), 0.0, 100.0));
+                values.table("Curse.Duration-Seconds", curseDefaults.durationSeconds(), 0.05, 600.0),
+                values.table("Curse.Amplifier", curseDefaults.amplifier(), 0.0, 10.0),
+                values.number("Curse.Cooldown-Seconds", curseDefaults.cooldownSeconds(), 0.0, 600.0));
 
         final DestructionSettings destructionDefaults = DestructionSettings.DEFAULTS;
 
@@ -807,7 +850,9 @@ public final class TuningConfig {
 
         virus = new VirusSettings(
                 values.table("Virus.Extension-PP", virusDefaults.extensionPp(), 0.0, 1_000.0),
-                values.number("Virus.Max-Remaining-Seconds", virusDefaults.maxRemainingSeconds(), 0.001, 600.0));
+                values.number("Virus.Max-Remaining-Seconds", virusDefaults.maxRemainingSeconds(), 0.001, 600.0),
+                values.table("Virus.Amplifier-Bonus", virusDefaults.amplifierBonus(), 0.0, 10.0),
+                values.number("Virus.Max-Amplifier", virusDefaults.maxAmplifier(), 0.0, 10.0));
 
         final TeleportationSettings teleportationDefaults = TeleportationSettings.DEFAULTS;
 

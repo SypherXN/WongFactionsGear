@@ -40,7 +40,8 @@ final class BowEffects {
 
     static VirusSettings virusSettings(final SimTuning tuning) {
         final var t = tuning.enchant("Virus").tuning();
-        return new VirusSettings(t.numbers("Extension-PP"), t.number("Max-Remaining-Seconds"));
+        return new VirusSettings(t.numbers("Extension-PP"), t.number("Max-Remaining-Seconds"),
+                t.numbers("Amplifier-Bonus"), t.number("Max-Amplifier"));
     }
 
     static InfernalSettings infernalSettings(final SimTuning tuning) {
@@ -130,6 +131,9 @@ final class BowEffects {
             if (current <= 0) continue;
             final int extended = settings.extendedTicks(current, level);
             if (extended > current) effects.extendStatus(victim, status, extended, tick);
+            // A sim status level is the potion amplifier plus one; a higher one ticks the same damage faster.
+            final int boosted = settings.boostedAmplifier(effects.statusLevel(victim, status, tick) - 1, level) + 1;
+            effects.raiseStatusLevel(victim, status, boosted, tick);
         }
     }
 }

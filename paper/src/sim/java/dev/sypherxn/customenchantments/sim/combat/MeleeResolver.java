@@ -89,7 +89,6 @@ public final class MeleeResolver implements HitResolver {
         if (!melee(hit)) return;
 
         final var attempt = saves.begin(hit, roll, combinedRoll);
-        attempt.refreshCurse();
         final int strength = hit.attacker().level(FighterState.Status.STRENGTH);
         final double server = secondHit ? CombatMath.safeBase(seededBase)
                 : CombatMath.serverMelee(hit, strength, hooks.critical(hit));

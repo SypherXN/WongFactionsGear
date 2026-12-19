@@ -137,7 +137,7 @@ public enum CEnchantments {
     SPIRITS("Spirits", "Armor", 4, 1),
     SPIRIT_LINK("Spirit Link", "Chestplate", 10, 5),
     LIFEBLOOM("Lifebloom", "Leggings", 10, 5),
-    CURSE("Curse", "Chestplate"),
+    CURSE("Curse", "Chestplate", 10, 5),
     DESTRUCTION("Destruction", "Helmet", 10, 5),
     PLAGUE_CARRIER("Plague Carrier", "Leggings"),
     FEIGN_DEATH("Feign Death", "Armor", 5, 5),
@@ -184,6 +184,11 @@ public enum CEnchantments {
     OXYGENATE("Oxygenate", "Tool"),
     REFORGED("Reforged", "Weapons-and-Tools", 4, 4),
     MAGNET("Magnet", "Tool"),
+    //	----------------Fishing Rods----------------  \\
+    AUTO_REEL("Auto Reel", "Fishing-Rod"),
+    HOOK("Hook", "Fishing-Rod", 10, 5),
+    TROPHY("Trophy", "Fishing-Rod", 3, 2),
+    BAIT("Bait", "Fishing-Rod"),
     //	----------------Hoes----------------  \\
     GREENTHUMB("Green Thumb", "Hoe", 10, 10),
     HARVESTER("Harvester", "Hoe"),

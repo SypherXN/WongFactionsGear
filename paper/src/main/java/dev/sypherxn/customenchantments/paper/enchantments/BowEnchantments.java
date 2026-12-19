@@ -898,7 +898,9 @@ public class BowEnchantments implements Listener {
 
     /**
      * Virus: extends the remaining Wither and Poison of the victim by a share of
-     * what is left, capped at twenty seconds per effect, then strips Regeneration.
+     * what is left, capped at twenty seconds per effect, raises each effect's
+     * amplifier (so its damage ticks faster) up to the configured cap, then strips
+     * Regeneration.
      * With neither debuff present the proc does nothing at all, so it never eats
      * a Regeneration the victim did not earn back.
      */
@@ -934,9 +936,10 @@ public class BowEnchantments implements Listener {
         if (effect == null) return;
 
         final int ticks = settings.extendedTicks(effect.getDuration(), level);
-        if (ticks <= effect.getDuration()) return;
+        final int amplifier = settings.boostedAmplifier(effect.getAmplifier(), level);
+        if (ticks <= effect.getDuration() && amplifier <= effect.getAmplifier()) return;
 
-        victim.addPotionEffect(new PotionEffect(type, ticks, effect.getAmplifier(),
+        victim.addPotionEffect(new PotionEffect(type, Math.max(ticks, effect.getDuration()), amplifier,
                 effect.isAmbient(), effect.hasParticles(), effect.hasIcon()));
     }
 

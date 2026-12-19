@@ -83,7 +83,7 @@ class ToolEnchantLogicTest {
             var index = (int) display.get("Slot") - 1;
             assertTrue(positions.add(index), "collision at inventory index " + index);
         }
-        assertEquals(10, positions.size(), "one page per piece");
+        assertEquals(11, positions.size(), "one page per piece");
     }
 
     @Test

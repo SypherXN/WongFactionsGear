@@ -105,7 +105,7 @@ class CoverageGapsTest {
         assertEquals(EnchantAudit.INERT.keySet(), NATURALLY_INERT);
         // The entries that used to be silent gaps are now modeled, so they are not in the inert list.
         for (final String modeled : List.of("Poisoned", "Voodoo", "Blessed", "Overload", "Blood Lust", "Rocket Escape",
-                "Curse", "Nursery", "Protection", "Hell Forged", "Blizzard", "Acid Rain", "Sand Storm", "Radiant",
+                "Nursery", "Protection", "Hell Forged", "Blizzard", "Acid Rain", "Sand Storm", "Radiant",
                 "Intimidate", "Greatsword")) {
             assertTrue(roster.contains(modeled), modeled);
             assertFalse(NATURALLY_INERT.contains(modeled), modeled);

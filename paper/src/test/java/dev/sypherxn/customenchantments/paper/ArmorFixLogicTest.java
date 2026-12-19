@@ -1,6 +1,5 @@
 package dev.sypherxn.customenchantments.paper;
 
-import dev.sypherxn.customenchantments.paper.api.utils.CurseSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.FeignDeathSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.FeignVisibility;
 import dev.sypherxn.customenchantments.paper.api.utils.PlagueCarrierSettings;
@@ -23,7 +22,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The fix rounds for Curse ownership, Plague Carrier's lifecycle and Feign
+ * The fix rounds for Plague Carrier's lifecycle and Feign
  * Death's per-viewer visibility. Predicates and the visibility seam are exercised
  * directly; only the parts that exist solely as event wiring keep a narrow source
  * guard.
@@ -32,53 +31,6 @@ class ArmorFixLogicTest {
 
     private static final String JAVA = "src/main/java/dev/sypherxn/customenchantments/paper/";
     private static final String ARMOR = JAVA + "enchantments/ArmorEnchantments.java";
-
-    // ---------------------------------------------------------------------------------------------
-    // Curse: gap-filling only, never destructive
-    // ---------------------------------------------------------------------------------------------
-
-    @Test
-    void curseOnlyFillsAGap() {
-        assertTrue(CurseSettings.mayApply(false), "an absent effect is applied");
-        assertFalse(CurseSettings.mayApply(true), "a present effect is never applied over");
-    }
-
-    @Test
-    void aCycleCountsAsAppliedOnlyWhenSomethingWasAdded() {
-        assertFalse(CurseSettings.anyApplied(false, false, false), "an all-occupied cycle applied nothing");
-        assertTrue(CurseSettings.anyApplied(true, false, false));
-        assertTrue(CurseSettings.anyApplied(false, true, false));
-        assertTrue(CurseSettings.anyApplied(false, false, true));
-    }
-
-    @Test
-    void curseNeverRemovesOrRefreshesAnEffectItDidNotJustCreate() throws IOException {
-        final String source = read(ARMOR);
-        final String apply = method(source, "applyCurseEffect");
-        final String tick = method(source, "tickCurse");
-
-        assertFalse(source.contains("clearCurseEffects"), "there is no removal path left");
-        assertFalse(source.contains("run.owned"), "ownership is no longer tracked");
-        assertTrue(apply.contains("if (!CurseSettings.mayApply(wearer.hasPotionEffect(type))) return false;"),
-                "a present effect of any source is never overwritten or refreshed");
-        assertTrue(apply.contains("return added[0];"), "only a successful addition is reported");
-        assertFalse(apply.contains("removePotionEffect"));
-        assertFalse(tick.contains("removePotionEffect"), "recovery and unequip remove nothing");
-    }
-
-    @Test
-    void curseDisarmsOnlyWhenAnActiveCurseEnds() throws IOException {
-        final String source = read(ARMOR);
-        final String apply = method(source, "applyCurse");
-        final String tick = method(source, "tickCurse");
-
-        assertTrue(apply.contains("if (CurseSettings.anyApplied(strength, slowness, resistance)) run.applied = true;"),
-                "the latch is only set by an application that really added something");
-        assertTrue(tick.contains("if (run.armed && run.applied) {"),
-                "stepping into the hysteresis band with nothing applied must not disarm");
-        assertTrue(tick.contains("run.applied = false;"));
-        assertTrue(tick.contains("if (settings.rearmed(run.level, health, maxHealth)) run.armed = true;"));
-    }
 
     // ---------------------------------------------------------------------------------------------
     // Plague Carrier
@@ -572,7 +524,7 @@ class ArmorFixLogicTest {
         final String schedule = method(source, "scheduleRun");
 
         assertTrue(schedule.contains("if (this.registryUnpublished) return;"),
-                "Curse, Destruction and Plague pulses are skipped while the gate is set");
+                "Destruction and Plague pulses are skipped while the gate is set");
         assertTrue(schedule.indexOf("this.registryUnpublished") < schedule.indexOf("pulse.accept("));
 
         assertTrue(manager.contains("armor.beginReload();"));

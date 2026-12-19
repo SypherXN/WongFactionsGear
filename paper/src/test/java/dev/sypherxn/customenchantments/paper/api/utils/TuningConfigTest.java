@@ -98,6 +98,10 @@ class TuningConfigTest {
         expected.put("Skilling", "Skilling");
         expected.put("Training", "Training");
         expected.put("Stormcaller", "Stormcaller");
+        expected.put("AutoReel", "Auto Reel");
+        expected.put("Bait", "Bait");
+        expected.put("Hook", "Hook");
+        expected.put("Trophy", "Trophy");
         expected.put("Valor", "Valor");
         expected.put("Implants", "Implants");
         expected.put("RocketEscape", "Rocket Escape");
@@ -437,13 +441,13 @@ class TuningConfigTest {
             pinned.merge((String) rarity, 1, Integer::sum);
         }
 
-        assertEquals(174, pinned.values().stream().mapToInt(Integer::intValue).sum(), "every block is pinned");
-        assertEquals(Map.of("Simple", 33, "Unique", 35, "Elite", 36, "Ultimate", 36, "Legendary", 34), pinned);
+        assertEquals(178, pinned.values().stream().mapToInt(Integer::intValue).sum(), "every block is pinned");
+        assertEquals(Map.of("Simple", 34, "Unique", 35, "Elite", 37, "Ultimate", 37, "Legendary", 35), pinned);
 
         // Exactly one Rarity line per block: SnakeYAML would keep the last of a
         // duplicated key and hide a mis-inserted pin.
         final String raw = read("src/main/resources/Enchantments.yml");
-        assertEquals(174, Pattern.compile("(?m)^    Rarity: '").matcher(raw).results().count(),
+        assertEquals(178, Pattern.compile("(?m)^    Rarity: '").matcher(raw).results().count(),
                 "one Rarity line per block");
         assertFalse(raw.contains("@KEEP@"), "the migration must leave no marker behind");
 

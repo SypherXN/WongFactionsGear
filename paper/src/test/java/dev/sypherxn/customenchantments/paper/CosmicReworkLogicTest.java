@@ -427,7 +427,7 @@ class CosmicReworkLogicTest {
 
         assertEquals(Set.of("Armor", "Tool", "Weapons", "Weapons-and-Tools", "Damaged-Items",
                 "Helmet-and-Boots", "Sword-and-Axe", "Sword-Axe-and-Bow", "Sword-with-Copper"), hidden);
-        assertEquals(10, slots.size(), "one page per piece");
+        assertEquals(11, slots.size(), "one page per piece");
 
         // The info menu has 18 slots (index = Slot - 1).
         assertTrue(slots.stream().allMatch(slot -> slot >= 1 && slot <= 18));

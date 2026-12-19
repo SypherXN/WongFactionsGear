@@ -192,25 +192,6 @@ class EnchantAuditMechanicsTest {
         assertEquals(0, target.level(Status.WEAKNESS));
     }
 
-    @Test
-    void curseTicksAtLowHealthInBowDuelsWithoutAnArrowImpact() {
-        final Setup cursed = BowKit.bow(0, Map.of())
-                .withPiece(ArmorSlot.CHEST, BowKit.armor(Map.of("Curse", 5)));
-        final var wearer = BowKit.fighter(cursed);
-        final var enemy = BowKit.fighter(BowKit.bow(0, Map.of()));
-        BowKit.health(wearer, 8.0); // Curse V cutoff is exactly 40% of 20 max health.
-        new BowResolver().tick(hit(enemy, wearer, 20));
-        assertEquals(1, wearer.level(Status.STRENGTH));
-        assertEquals(2, wearer.level(Status.RESISTANCE));
-        assertEquals(1, wearer.level(Status.SLOWNESS));
-
-        final var healthy = BowKit.fighter(cursed);
-        final var other = BowKit.fighter(BowKit.bow(0, Map.of()));
-        BowKit.health(healthy, 10.0);
-        new BowResolver().tick(hit(other, healthy, 20));
-        assertEquals(0, healthy.level(Status.RESISTANCE));
-    }
-
     /**
      * A command-added Boom on a sword or axe: normal setup validation (book rules) bars it, but
      * {@code /customenchantments add} has no item-type gate, so the melee hit must still honor it.

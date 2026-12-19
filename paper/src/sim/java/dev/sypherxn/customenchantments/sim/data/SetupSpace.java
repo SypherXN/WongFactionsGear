@@ -40,7 +40,7 @@ public final class SetupSpace {
             "Armored", "Tank", "Heavy", "Valor", "Aegis", "Creeper Armor", "Diminish", "Crouch", "Dodge",
             "Death God", "Feign Death", "Hulk", "Marksman", "Deathbringer", "Drunk", "Cyborg", "Cactus",
             "Stormcaller", "Molten", "Poisoned", "Wither", "Voodoo", "Tenacity", "Bulwark", "Last Stand",
-            "Undying", "Curse", "Ender Walker", "Rocket Escape", "Arrow Deflect", "Enlightened", "Blood Lust",
+            "Undying", "Ender Walker", "Rocket Escape", "Arrow Deflect", "Enlightened", "Blood Lust",
             "Overload", "Obsidianshield", "Ninja", "Blight", "Hardened", "Demon Forged", "Disintegrate",
             "Eagle Eye", "Angelic", "Implants", "Ender Shift", "Destruction", "Plague Carrier",
             "Nursery", "Protection", "Hell Forged", "Blizzard", "Acid Rain", "Sand Storm", "Radiant", "Intimidate",

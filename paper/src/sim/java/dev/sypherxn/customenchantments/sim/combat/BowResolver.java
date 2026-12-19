@@ -194,7 +194,6 @@ public final class BowResolver implements HitResolver {
         final State defenderState = state(defender);
         final long nowMillis = hit.tick() * 50L;
         final var attempt = saves.begin(hit, roll, doubleRoll);
-        attempt.refreshCurse();
 
         final double arrowBase = BowBallistics.arrowBaseDamage(shot.velocityForce(), weapon.vanillaLevel());
         final int venomLevel = weapon.enchants().getOrDefault("Venom", 0);

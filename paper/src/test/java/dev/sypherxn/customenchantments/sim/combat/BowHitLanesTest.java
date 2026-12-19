@@ -98,7 +98,8 @@ class BowHitLanesTest {
         final int extended = BowEffects.virusExtendedTicks(TUNING, 40, 2);
         assertTrue(extended > 40);
         defender.advanceTo(LAND + extended - 1);
-        assertEquals(2, defender.level(Status.POISON));
+        // Venom II's Poison II is raised one step by Virus (default cap: amplifier 2 = status level 3).
+        assertEquals(3, defender.level(Status.POISON));
         defender.advanceTo(LAND + extended);
         assertEquals(0, defender.level(Status.POISON));
 

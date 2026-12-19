@@ -24,6 +24,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.enchantments.PickaxeEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.RageEnchantments;
+import dev.sypherxn.customenchantments.paper.enchantments.FishingEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.ShovelEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.SwordEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.ToolEnchantments;
@@ -195,6 +196,7 @@ public class CustomEnchantments extends JavaPlugin {
         this.pluginManager.registerEvents(bow, this);
         this.pluginManager.registerEvents(new HoeEnchantments(), this);
         this.pluginManager.registerEvents(new ShovelEnchantments(), this);
+        this.pluginManager.registerEvents(new FishingEnchantments(), this);
         this.pluginManager.registerEvents(new ShackleListener(), this);
 
         if (Bukkit.getPluginManager().isPluginEnabled("WildStacker")) {

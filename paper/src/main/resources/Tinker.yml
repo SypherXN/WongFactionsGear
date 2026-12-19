@@ -416,3 +416,16 @@ Tinker:
     Wade:
       Items: '40, 1'
       Book: '5, 1'
+    # FORK Fishing Rod enchants, priced by tier: Simple 20, Elite 40, Ultimate 80, Legendary 160 (+1 per level).
+    Bait:
+      Items: '20, 1'
+      Book: '5, 1'
+    Auto Reel:
+      Items: '40, 1'
+      Book: '5, 1'
+    Hook:
+      Items: '80, 1'
+      Book: '5, 1'
+    Trophy:
+      Items: '160, 1'
+      Book: '5, 1'

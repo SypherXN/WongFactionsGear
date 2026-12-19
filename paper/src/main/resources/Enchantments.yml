@@ -7,6 +7,7 @@
 # - Sword
 # - PickAxe
 # - Hoe
+# - Fishing-Rod ~ Fishing rods
 # - Tool ~ Axes, Pickaxes, and Shovels
 # - All ~ All items listed here
 ##########
@@ -3341,6 +3342,111 @@ Enchantments:
     Categories:
       - 'Ultimate'
   #Do not change this line.
+  Bait:
+    Enabled: true
+    Rarity: 'Simple'
+    Tuning:
+      # DOC Always-on (no chance system). Fishing Rod only. Shortens the hook's wait for a bite when the rod is cast.
+      # FORK Percent the hook's minimum and maximum wait times are cut by at levels I-V (50 = fish bite twice as fast). Stacks with vanilla Lure.
+      Wait-Reduction-PP: [10.0, 20.0, 30.0, 40.0, 50.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Bait'
+    MaxPower: 5
+    Enchantment-Type: 'Fishing-Rod'
+    Info:
+      Name: '&e&lBait &7(&bI-&bV&7)'
+      Description:
+        - '&7Fish bite sooner. Cuts the wait for'
+        - '&7a bite by &c10/20/30/40/50%&7 at levels I-V.'
+        - '&7Stacking: The rod in use only; copies do not stack.'
+        - ''
+        - '&6Enchantable Items: &aFishing Rod'
+    Categories:
+      - 'Simple'
+  #Do not change this line.
+  Auto Reel:
+    Enabled: true
+    Rarity: 'Elite'
+    Tuning:
+      # DOC Always-on (no chance system). Fishing Rod only. Reels the line in a moment after a bite, as long as the same rod is still in hand.
+      # FORK Ticks between the bite and the automatic reel-in (20 ticks = 1 second). At least 1.
+      Reel-Delay-Ticks: 4
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Auto Reel'
+    MaxPower: 1
+    Enchantment-Type: 'Fishing-Rod'
+    Info:
+      Name: '&e&lAuto Reel &7(&bI&7)'
+      Description:
+        - '&7Automatically reels the line in when'
+        - '&7a fish bites (&c4 ticks&7 after the bite by'
+        - '&7default). Swapping away from the rod'
+        - '&7first cancels the reel.'
+        - '&7Stacking: The rod in use only.'
+        - ''
+        - '&6Enchantable Items: &aFishing Rod'
+    Categories:
+      - 'Elite'
+  #Do not change this line.
+  Hook:
+    Enabled: true
+    Rarity: 'Ultimate'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml, 10% + 5% per level). Fishing Rod only. A successful catch rolls once, only when the catch is stackable and no Trophy fired.
+      # FORK Extra copies added to the catch on a proc (1 = the catch is doubled). Capped at the item's stack size.
+      Extra-Copies: 1
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Hook'
+    MaxPower: 5
+    Enchantment-Type: 'Fishing-Rod'
+    Chance-System:
+      Base: 10
+      Increase: 5
+    Info:
+      Name: '&e&lHook &7(&bI-&bV&7)'
+      Description:
+        - '&7Catching a stackable item can'
+        - '&7double it (fish, treasure stacks).'
+        - '&7Chance: &c10%&7 + &c5%&7 per level.'
+        - '&7Unstackable catches and Trophy'
+        - '&7finds are never doubled.'
+        - '&7Stacking: The rod in use only.'
+        - ''
+        - '&6Enchantable Items: &aFishing Rod'
+    Categories:
+      - 'Ultimate'
+  #Do not change this line.
+  Trophy:
+    Enabled: true
+    Rarity: 'Legendary'
+    Tuning:
+      # DOC Chance-based (Enchantments.yml, 3% + 2% per level). Fishing Rod only. On a proc the catch is replaced by one item drawn from the table below.
+      # DOC Items and Weights must have the same length (1-64). Names are Bukkit Material names; an invalid name keeps the normal catch for that roll. If either list is invalid, both fall back to the defaults.
+      # FORK Items a Trophy can turn up. Each proc gives exactly one.
+      Items: ['NAUTILUS_SHELL', 'NAME_TAG', 'SADDLE', 'PRISMARINE_CRYSTALS', 'DIAMOND', 'HEART_OF_THE_SEA']
+      # FORK Relative weight of each item above, same order (higher = more common).
+      Weights: [25.0, 25.0, 15.0, 15.0, 15.0, 5.0]
+    Sound: "ENTITY_PLAYER_LEVELUP"
+    Name: '&7Trophy'
+    MaxPower: 5
+    Enchantment-Type: 'Fishing-Rod'
+    Chance-System:
+      Base: 3
+      Increase: 2
+    Info:
+      Name: '&e&lTrophy &7(&bI-&bV&7)'
+      Description:
+        - '&7Catching an item can turn up a'
+        - '&7special find instead: Nautilus Shell,'
+        - '&7Name Tag, Saddle, Prismarine Crystals,'
+        - '&7Diamond or Heart of the Sea.'
+        - '&7Chance: &c3%&7 + &c2%&7 per level.'
+        - '&7Stacking: The rod in use only.'
+        - ''
+        - '&6Enchantable Items: &aFishing Rod'
+    Categories:
+      - 'Legendary'
+  #Do not change this line.
   Obsidian Destroyer:
     Enabled: true
     Rarity: 'Unique'
@@ -3619,12 +3725,16 @@ Enchantments:
     Enabled: true
     Rarity: 'Unique'
     Tuning:
-      # DOC Chance-based (Enchantments.yml). A proc extends the victim's Wither and Poison and strips Regeneration.
+      # DOC Chance-based (Enchantments.yml). A proc extends the victim's Wither and Poison, raises their amplifier and strips Regeneration.
       # DOC At least one timed Poison or Wither effect must be running, or Regeneration is left alone.
       # FORK Share of the remaining duration added at levels I-IV (100 = the effect lasts twice as long).
       Extension-PP: [25.0, 50.0, 75.0, 100.0]
       # FORK Cap on the extended duration; a longer existing effect is not shortened.
       Max-Remaining-Seconds: 20.0
+      # FORK Amplifier steps added to each running Poison and Wither per proc at levels I-IV (1 = Poison I becomes II). A higher amplifier makes the vanilla damage tick faster: Poison every 25 >> amplifier ticks, Wither every 40 >> amplifier. 0 turns the damage boost off.
+      Amplifier-Bonus: [1.0, 1.0, 1.0, 2.0]
+      # FORK Highest amplifier index Virus may raise an effect to (2 = level III). A stronger existing effect is never lowered.
+      Max-Amplifier: 2.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Virus'
     MaxPower: 4
@@ -3638,7 +3748,9 @@ Enchantments:
         - '&7Arrow hits or melee strikes with this'
         - '&7bow can extend timed Poison and Wither'
         - '&7by &c25%&7 of remaining time per level,'
-        - '&7up to &c20 seconds&7 by default.'
+        - '&7up to &c20 seconds&7 by default, and'
+        - '&7raise their strength (up to level III'
+        - '&7by default) so they deal damage faster.'
         - '&7At least one must be active; a proc'
         - '&7also strips Regeneration.'
         - '&7Stacking: Only the attacking weapon counts.'
@@ -3972,25 +4084,31 @@ Enchantments:
     Enabled: true
     Rarity: 'Unique'
     Tuning:
-      # DOC Always-on (no chance system). Chestplate only. While health is at or below the cut the wearer keeps Strength I, Slowness I and Resistance I (II at V).
-      # DOC An existing effect is never overwritten or refreshed. Curse effects can linger for up to 2 seconds after recovery or removal.
-      # DOC Above the cut nothing is removed; the enchant only re-arms Hysteresis-PP above the cut, so health hovering on the line cannot flicker.
-      # FORK Health cut in percent of max health at levels I-V.
-      Trigger-PP: [20.0, 25.0, 30.0, 35.0, 40.0]
-      # FORK Rearms at the level's health cut plus this many percentage points, or higher.
-      Hysteresis-PP: 5.0
+      # DOC Chance-based (Enchantments.yml, 10% + 5% per level). Chestplate only. A direct hit on the wearer that rolls the chance gives the attacker Mining Fatigue.
+      # DOC The wearer is never affected. An existing Mining Fatigue that is stronger, or equally strong and longer, is never downgraded.
+      # FORK Seconds of Mining Fatigue at levels I-V.
+      Duration-Seconds: [3.0, 4.0, 5.0, 6.0, 7.0]
+      # FORK Potion amplifier index at levels I-V (0 = Mining Fatigue I, 1 = Mining Fatigue II). Mining Fatigue also slows the attacker's attack speed by 10% per level.
+      Amplifier: [0.0, 0.0, 0.0, 1.0, 1.0]
+      # FORK Seconds before the same wearer can curse another attacker. One cooldown covers every worn piece, like Frozen's; it starts only when a proc is accepted (never on a failed roll or a hit the attacker's stronger Mining Fatigue would make pointless). 0 turns it off.
+      Cooldown-Seconds: 6.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Curse'
     MaxPower: 5
     Enchantment-Type: 'Chestplate'
+    Chance-System:
+      Base: 10
+      Increase: 5
     Info:
       Name: '&e&lCurse &7(&bI-&bV&7)'
       Description:
-        - '&7At low health, fills in missing'
-        - '&7Strength I, Slowness I and Resistance I'
-        - '&7(Resistance II at V). Triggers at or below'
-        - '&c20/25/30/35/40%&7 health at I-V.'
-        - '&7Rearms &c5 percentage points&7 above that cut.'
+        - '&7Hitting the wearer can curse the'
+        - '&7attacker with Mining Fatigue for'
+        - '&c3/4/5/6/7 seconds&7 at levels I-V'
+        - '&7(Mining Fatigue II at IV and V),'
+        - '&7slowing their digging and attacks.'
+        - '&7Chance: &c10%&7 + &c5%&7 per level.'
+        - '&7Cooldown: &c6 seconds&7.'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplate'

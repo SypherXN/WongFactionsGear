@@ -83,11 +83,6 @@ final class MeleeSaves {
         private int chest(final String name) { return chestLevel(hit.tuning(), defender, name); }
         private State state() { return MeleeSaves.this.state(defender); }
 
-        void refreshCurse() {
-            MeleeEffects.curse(hit, hit.attacker(), true);
-            MeleeEffects.curse(hit, defender, true);
-        }
-
         double bulwark(final double base) {
             final int level = chest("Bulwark");
             if (level == 0 || !state().ready(Cooldown.BULWARK, hit.tick())) return base;
@@ -244,8 +239,6 @@ final class MeleeSaves {
                     && FeignDeathSettings.endsAfter(attacker.feignLevel, ++attacker.feignHits)) {
                 attacker.hiddenUntil = 0;
             }
-            MeleeEffects.curse(hit, hit.attacker(), false);
-            MeleeEffects.curse(hit, defender, false);
         }
     }
 

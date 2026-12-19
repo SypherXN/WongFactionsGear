@@ -270,6 +270,22 @@ Types:
       - 'GOLDEN_SHOVEL'
       - 'DIAMOND_SHOVEL'
       - 'NETHERITE_SHOVEL'
+  Fishing-Rod:
+    Display-Item:
+      Item: 'FISHING_ROD'
+      # Item model settings
+      Model:
+        # minecraft, or nexo, or oraxen
+        Namespace: ""
+        # diamond_helmet
+        Key: ""
+      Slot: 11
+      Name: '&e&lFishing Rod Enchantments'
+      Lore:
+        - '&7Enchantable Items:'
+        - '&a- Fishing Rod'
+    Enchantable-Items:
+      - 'FISHING_ROD'
   Tool:
     Menu: false
     Display-Item:

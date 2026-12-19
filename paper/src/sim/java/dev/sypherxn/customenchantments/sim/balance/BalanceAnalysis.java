@@ -601,7 +601,7 @@ public final class BalanceAnalysis {
 
     private static final List<String> DEFENSIVE_ENCHANTS = List.of(
             "Armored", "Tank", "Heavy", "Valor", "Creeper Armor", "Diminish", "Crouch", "Dodge", "Death God",
-            "Feign Death", "Bulwark", "Last Stand", "Undying", "Tenacity", "Curse", "Ender Walker", "Rocket Escape",
+            "Feign Death", "Bulwark", "Last Stand", "Undying", "Tenacity", "Ender Walker", "Rocket Escape",
             "Arrow Deflect", "Enlightened", "Blood Lust", "Overload", "Obsidianshield", "Ninja", "Hardened", "Angelic",
             "Implants", "Ender Shift", "Nursery", "Protection", "Hell Forged", "Blizzard", "Acid Rain", "Sand Storm",
             "Radiant", "Intimidate", "Hulk", "Cactus", "Stormcaller", "Poisoned", "Voodoo", "Wither", "Molten", "Block",

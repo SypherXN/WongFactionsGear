@@ -3,7 +3,6 @@ package dev.sypherxn.customenchantments.sim.combat;
 import dev.gearsets.logic.DamageMath;
 import dev.sypherxn.customenchantments.paper.api.bleed.BleedSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.BloodLustSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.CurseSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.AngelicSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DemonForgedSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DisintegrateSettings;
@@ -66,9 +65,6 @@ final class MeleeEffects {
         long implantsLast;
         long plagueClaim = -1;
         boolean plagueSpent;
-        int lastCurseRefresh = -1;
-        boolean curseArmed = true;
-        boolean curseApplied;
 
         int level(final Status status, final int tick) {
             if (status == Status.BLEED) return bleed != null && tick < bleed.expiresAt ? bleed.stacks : 0;
@@ -392,6 +388,19 @@ final class MeleeEffects {
         return potion == null || tick >= potion.expiresAt ? 0 : (int) (potion.expiresAt - tick);
     }
 
+    int statusLevel(final FighterState target, final Status status, final int tick) {
+        final Potion potion = target.effects().potions.get(status);
+        return potion == null || tick >= potion.expiresAt ? 0 : potion.level;
+    }
+
+    /** Raises a running effect's level in place, keeping its source, application tick and expiry. */
+    void raiseStatusLevel(final FighterState target, final Status status, final int level, final int tick) {
+        final var active = target.effects().potions;
+        final Potion potion = active.get(status);
+        if (potion == null || tick >= potion.expiresAt || level <= potion.level) return;
+        active.put(status, new Potion(potion.source, level, potion.appliedAt, potion.expiresAt));
+    }
+
     void extendStatus(final FighterState target, final Status status, final int remainingTicks, final int tick) {
         if (remainingTicks <= 0) return;
         final var active = target.effects().potions;
@@ -411,43 +420,6 @@ final class MeleeEffects {
                 || (level == prior.level && expires > prior.expiresAt)) {
             active.put(kind, new Potion(source, level, tick, expires));
         }
-    }
-
-    /**
-     * Curse (chestplate): at or below the level's health cut, fill missing Strength I, Slowness I and
-     * Resistance I (II at V), rearming only once health is hysteresis points above the cut. Runs for
-     * both fighters every tick (see {@link WornCombatTicks}) and again on hit resolution so a
-     * bow-only duel refreshes on the same 20-tick cadence instead of only on arrow-impact ticks.
-     */
-    static void curse(final Hit hit, final FighterState fighter, final boolean refresh) {
-        final var chest = fighter.setup().armor().get(ArmorSlot.CHEST);
-        if (chest == null || !fighter.alive()) return;
-        final int level = chest.enchants().getOrDefault("Curse", 0);
-        if (level < 1 || !hit.tuning().enchant("Curse").enabled()) return;
-        final State state = fighter.effects();
-        final var t = hit.tuning().enchant("Curse").tuning();
-        final var settings = new CurseSettings(t.numbers("Trigger-PP"), t.number("Hysteresis-PP"));
-        if (!settings.below(level, fighter.health(), fighter.maxHealth())) {
-            if (state.curseApplied) {
-                state.curseArmed = false;
-                state.curseApplied = false;
-            }
-            if (settings.rearmed(level, fighter.health(), fighter.maxHealth())) state.curseArmed = true;
-        }
-        if (!refresh || hit.tick() % CurseSettings.REFRESH_TICKS != 0 || hit.tick() == state.lastCurseRefresh) return;
-        state.lastCurseRefresh = hit.tick();
-        if (!state.curseArmed || !settings.below(level, fighter.health(), fighter.maxHealth())) return;
-
-        final boolean strength = curseEffect(fighter, Status.STRENGTH, 1);
-        final boolean slowness = curseEffect(fighter, Status.SLOWNESS, 1); // status only, no movement simulation
-        final boolean resistance = curseEffect(fighter, Status.RESISTANCE, CurseSettings.resistanceAmplifier(level) + 1);
-        if (CurseSettings.anyApplied(strength, slowness, resistance)) state.curseApplied = true;
-    }
-
-    private static boolean curseEffect(final FighterState fighter, final Status effect, final int level) {
-        if (!CurseSettings.mayApply(fighter.level(effect) > 0)) return false;
-        fighter.applyStatus(effect, level, CurseSettings.EFFECT_TICKS);
-        return true;
     }
 
     void tick(final Hit hit) {

@@ -32,73 +32,76 @@ class ArmorEnchantLogicTest4 {
     private static final String ARMOR = JAVA + "enchantments/ArmorEnchantments.java";
 
     // ---------------------------------------------------------------------------------------------
-    // Curse
+    // Curse: Mining Fatigue on the attacker
     // ---------------------------------------------------------------------------------------------
 
     @Test
-    void curseThresholdsFollowTheLevelTable() {
+    void curseDurationAndAmplifierFollowTheLevelTables() {
         final CurseSettings settings = CurseSettings.DEFAULTS;
-        final double[] expected = {20.0, 25.0, 30.0, 35.0, 40.0};
+        final int[] ticks = {60, 80, 100, 120, 140};
+        final int[] amplifier = {0, 0, 0, 1, 1};
 
-        for (int level = 1; level <= expected.length; level++) {
-            assertEquals(expected[level - 1], settings.triggerPp(level), "level " + level);
+        for (int level = 1; level <= ticks.length; level++) {
+            assertEquals(ticks[level - 1], settings.durationTicks(level), "level " + level);
+            assertEquals(amplifier[level - 1], settings.amplifier(level), "level " + level);
         }
 
-        assertEquals(0.0, settings.triggerPp(0));
-        assertEquals(40.0, settings.triggerPp(99));
+        assertEquals(0, settings.durationTicks(0));
+        assertEquals(0, settings.amplifier(0));
+        assertEquals(140, settings.durationTicks(99), "a level past V reads the top entry");
     }
 
     @Test
-    void curseIsActiveAtOrBelowTheCut() {
-        final CurseSettings settings = CurseSettings.DEFAULTS;
-
-        assertTrue(settings.below(5, 8.0, 20.0), "exactly 40% must count");
-        assertTrue(settings.below(5, 7.99, 20.0));
-        assertFalse(settings.below(5, 8.01, 20.0));
-        assertTrue(settings.below(1, 4.0, 20.0), "exactly 20% must count");
-        assertFalse(settings.below(1, 4.01, 20.0));
-        assertFalse(settings.below(0, 1.0, 20.0));
-        assertFalse(settings.below(5, 0.0, 0.0), "no max health means no cut to compare against");
+    void curseNeverDowngradesAMiningFatigueTheAttackerAlreadyHas() {
+        assertTrue(CurseSettings.shouldApply(-1, 0, 0, 60), "no current effect: always applied");
+        assertTrue(CurseSettings.shouldApply(0, 200, 1, 60), "a stronger amplifier wins even when shorter");
+        assertFalse(CurseSettings.shouldApply(1, 20, 0, 600), "a weaker amplifier never replaces a stronger one");
+        assertTrue(CurseSettings.shouldApply(0, 20, 0, 60), "same amplifier: a longer one refreshes");
+        assertFalse(CurseSettings.shouldApply(0, 60, 0, 60), "same amplifier and length: left alone");
+        assertFalse(CurseSettings.shouldApply(0, 100, 0, 60), "same amplifier, shorter: left alone");
+        assertFalse(CurseSettings.shouldApply(-1, 0, 0, 0), "a zero-length effect is never applied");
     }
 
     @Test
-    void curseRearmsOnlyFivePointsAboveTheCut() {
-        final CurseSettings settings = CurseSettings.DEFAULTS;
-
-        assertFalse(settings.rearmed(5, 8.99, 20.0), "44.95% is still inside the hysteresis band");
-        assertTrue(settings.rearmed(5, 9.0, 20.0), "45% re-arms at V");
-        assertFalse(settings.rearmed(1, 4.99, 20.0));
-        assertTrue(settings.rearmed(1, 5.0, 20.0), "25% re-arms at I");
-
-        assertEquals(5.0, settings.hysteresisPp());
-        assertEquals(20, CurseSettings.REFRESH_TICKS);
-        assertEquals(40, CurseSettings.EFFECT_TICKS, "an effect must outlast one refresh");
-    }
-
-    @Test
-    void curseResistanceIsTwoAtLevelFiveOnly() {
-        assertEquals(0, CurseSettings.resistanceAmplifier(1));
-        assertEquals(0, CurseSettings.resistanceAmplifier(4));
-        assertEquals(1, CurseSettings.resistanceAmplifier(5));
-        assertEquals(1, CurseSettings.resistanceAmplifier(9));
-    }
-
-    @Test
-    void curseOnlyEverFillsAGap() {
-        assertTrue(CurseSettings.mayApply(false), "an absent effect is applied");
-        assertFalse(CurseSettings.mayApply(true),
-                "a present effect of the same type is never applied over, refreshed or removed");
-        assertTrue(CurseSettings.REFRESH_TICKS > 0 && CurseSettings.EFFECT_TICKS > CurseSettings.REFRESH_TICKS,
-                "the window is longer than the refresh so a late tick never drops the buff");
+    void curseCooldownMatchesFrozensSharedWindow() {
+        // DebuffCooldown multiplies its tick argument by 100 ms, so ten ticks per second: 6 s is 60.
+        assertEquals(60, CurseSettings.DEFAULTS.debuffWindowTicks());
+        assertEquals(6000L, CurseSettings.DEFAULTS.debuffWindowTicks() * 100L, "the window DebuffCooldown derives is 6 s, Frozen's");
+        assertEquals(0, new CurseSettings(CurseSettings.DEFAULTS.durationSeconds(), CurseSettings.DEFAULTS.amplifier(), 0.0).debuffWindowTicks());
     }
 
     @Test
     void curseRejectsInvalidSettings() {
-        assertThrows(IllegalArgumentException.class, () -> new CurseSettings(List.of(20.0), 5.0));
+        assertThrows(IllegalArgumentException.class, () -> new CurseSettings(List.of(3.0), List.of(0.0), 6.0));
         assertThrows(IllegalArgumentException.class,
-                () -> new CurseSettings(List.of(20.0, 25.0, 30.0, 35.0, 40.0), -1.0));
+                () -> new CurseSettings(List.of(3.0, 4.0, 5.0, 6.0, 7.0), List.of(0.0, 0.0, 0.0, 0.0, 11.0), 6.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CurseSettings(List.of(0.0, 4.0, 5.0, 6.0, 7.0), List.of(0.0, 0.0, 0.0, 1.0, 1.0), 6.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CurseSettings(List.of(3.0, 4.0, 5.0, 6.0, 7.0), List.of(0.0, 0.0, 0.0, 1.0, 1.0), -1.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new CurseSettings(List.of(3.0, 4.0, 5.0, 6.0, 7.0), List.of(0.0, 0.0, 0.0, 1.0, 1.0), 601.0));
     }
 
+    @Test
+    void curseHitsTheAttackerOnlyAndLeavesTheWearerAlone() throws IOException {
+        final String armor = read(ARMOR);
+        final int start = armor.indexOf("EnchantUtils.isEventActive(CEnchantments.CURSE");
+        final int end = armor.indexOf("EnchantUtils.isEventActive(CEnchantments.STORMCALLER", start);
+        final String block = armor.substring(start, end);
+
+        assertTrue(start > 0 && end > start, "the Curse proc sits in the on-damaged handler before Stormcaller");
+        assertTrue(block.contains("PotionEffectType.MINING_FATIGUE"));
+        assertTrue(block.contains("runOnOwner(damager"), "applied on the attacker's owning region");
+        assertTrue(block.contains("CurseSettings.shouldApply("), "a stronger existing effect is kept");
+        final int cooldown = armor.indexOf("this.debuffCooldown.tryProc(wearerId, CEnchantments.CURSE");
+        assertTrue(cooldown > 0 && cooldown < start, "the shared cooldown wraps the roll, like Frozen's");
+        assertTrue(armor.substring(cooldown, start).contains("curseWouldBeKept(") , "a pointless hit never rolls or spends it");
+        assertFalse(block.contains("player.addPotionEffect") || block.contains("wearer.addPotionEffect"),
+                "the wearer is never given an effect");
+        assertFalse(armor.contains("curseRuns") || armor.contains("startCurse") || armor.contains("tickCurse"),
+                "the old always-on health-cut ticker is gone");
+    }
     // ---------------------------------------------------------------------------------------------
     // Destruction
     // ---------------------------------------------------------------------------------------------
@@ -258,14 +261,14 @@ class ArmorEnchantLogicTest4 {
     }
 
     @Test
-    void curseAndPlagueCarrierShipWithoutAChanceSystem() throws IOException {
+    void plagueCarrierShipsWithoutAChanceSystem() throws IOException {
         final String source = read(JAVA + "api/enums/CEnchantments.java");
         final String yaml = read("src/main/resources/Enchantments.yml");
 
-        assertTrue(source.contains("CURSE(\"Curse\", \"Chestplate\")"));
+        assertTrue(source.contains("CURSE(\"Curse\", \"Chestplate\", 10, 5)"), "Curse has a 10% + 5% chance");
         assertTrue(source.contains("PLAGUE_CARRIER(\"Plague Carrier\", \"Leggings\")"));
 
-        for (final String name : List.of("Curse", "Plague Carrier")) {
+        for (final String name : List.of("Plague Carrier")) {
             final var entry = Pattern.compile("(?ms)^  " + Pattern.quote(name) + ":\\n(.*?)(?=^  \\S|\\z)").matcher(yaml);
 
             assertTrue(entry.find(), name);
@@ -281,14 +284,11 @@ class ArmorEnchantLogicTest4 {
     void everyShippedNewTuningKeyIsValidatedAndMatchesTheRecordDefault() throws IOException {
         final String yaml = read("src/main/resources/Enchantments.yml");
         final String tuning = read(JAVA + "api/utils/TuningConfig.java");
-        final var curse = CurseSettings.DEFAULTS;
         final var destruction = DestructionSettings.DEFAULTS;
         final var plague = PlagueCarrierSettings.DEFAULTS;
         final var feign = FeignDeathSettings.DEFAULTS;
 
         Map.of(
-                "Curse", Map.of(
-                        "Hysteresis-PP", String.valueOf(curse.hysteresisPp())),
                 "Destruction", Map.of(
                         "Cadence-Seconds", String.valueOf(destruction.cadenceSeconds()),
                         "Radius", String.valueOf(destruction.radiusBlocks()),
@@ -321,8 +321,13 @@ class ArmorEnchantLogicTest4 {
             });
         });
 
-        assertTrue(yaml.contains("      Trigger-PP: [20.0, 25.0, 30.0, 35.0, 40.0]\n"), "Curse.Trigger-PP list");
-        assertTrue(tuning.contains("values.table(\"Curse.Trigger-PP\""), "Curse.Trigger-PP is validated as a table");
+        assertTrue(yaml.contains("      Duration-Seconds: [3.0, 4.0, 5.0, 6.0, 7.0]\n"), "Curse.Duration-Seconds list");
+        assertTrue(yaml.contains("      Amplifier: [0.0, 0.0, 0.0, 1.0, 1.0]\n"), "Curse.Amplifier list");
+        assertTrue(tuning.contains("values.table(\"Curse.Duration-Seconds\""), "Curse.Duration-Seconds is validated as a table");
+        assertTrue(tuning.contains("values.table(\"Curse.Amplifier\""), "Curse.Amplifier is validated as a table");
+        assertTrue(yaml.contains("      Cooldown-Seconds: 6.0\n"), "Curse.Cooldown-Seconds");
+        assertTrue(tuning.contains("values.number(\"Curse.Cooldown-Seconds\""), "Curse.Cooldown-Seconds is validated");
+        assertEquals(6.0, CurseSettings.DEFAULTS.cooldownSeconds());
         assertTrue(tuning.contains("values.bool(\"Destruction.Apply-Slowness\""), "Apply-Slowness is validated as a boolean");
     }
 

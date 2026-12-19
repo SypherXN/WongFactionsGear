@@ -266,10 +266,9 @@ public class ArmorEnchantments implements Listener {
         return this.registryUnpublished || this.reloadEpoch.get() != epoch;
     }
 
-    // Curse, Destruction, Plague Carrier and Feign Death. Every run is read and
+    // Destruction, Plague Carrier and Feign Death. Every run is read and
     // mutated only on the wearer's own region thread.
     private final NamespacedKey plagueCreeperKey = new NamespacedKey("customenchantments", "plague_creeper");
-    private final ConcurrentHashMap<UUID, TickingRun> curseRuns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, TickingRun> destructionRuns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, TickingRun> plagueTicking = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, TickingRun> implantsRuns = new ConcurrentHashMap<>();
@@ -311,7 +310,7 @@ public class ArmorEnchantments implements Listener {
     }
 
     /**
-     * One wearer's repeating always-on enchant (Curse, Destruction, Plague Carrier).
+     * One wearer's repeating always-on enchant (Destruction, Plague Carrier, Implants, Ender Shift).
      */
     private static final class TickingRun {
         private final Player wearer;
@@ -322,8 +321,6 @@ public class ArmorEnchantments implements Listener {
         private volatile ScheduledTask task;
         private long age;
         private long lastRefresh = -1_000L;
-        private boolean armed = true;
-        private boolean applied;
         private int level;
         private Runnable finished = () -> {};
 
@@ -442,7 +439,6 @@ public class ArmorEnchantments implements Listener {
         this.stormcallerCooldowns.clear();
         this.ragdollSessions.clear();
         this.creeperHeals.clear();
-        this.curseRuns.forEach((id, run) -> finishRun(this.curseRuns, id, run));
         this.destructionRuns.forEach((id, run) -> finishRun(this.destructionRuns, id, run));
         this.plagueTicking.forEach((id, run) -> finishRun(this.plagueTicking, id, run));
         this.implantsRuns.forEach((id, run) -> finishRun(this.implantsRuns, id, run));
@@ -934,6 +930,33 @@ public class ArmorEnchantments implements Listener {
 
                 runOnOwner(damager, () -> {
                     if (damager.isValid() && !damager.isDead()) damager.damage(cactus);
+                });
+            }
+
+            // Curse: a chestplate that procs on a direct hit gives the attacker Mining Fatigue. The wearer
+            // is never touched. A stronger or longer Mining Fatigue the attacker already has is kept.
+            // Like Frozen, one cooldown per wearer is shared by every worn piece: it is checked before the
+            // chance roll (a cooling-down wearer gets no proc notification) and only an accepted roll
+            // starts it. A hit the attacker's stronger Mining Fatigue would make pointless never rolls.
+            final CurseSettings curse = TuningConfig.curse();
+            final Integer curseLevel = enchants.get(CEnchantments.CURSE.getEnchantment());
+
+            if (curseLevel != null && !staleProc(epoch)
+                    && this.debuffCooldown.tryProc(wearerId, CEnchantments.CURSE, curse.debuffWindowTicks(),
+                    () -> !staleProc(epoch) && !curseWouldBeKept(damager, curse, curseLevel)
+                            && EnchantUtils.isEventActive(CEnchantments.CURSE, player, armor, enchants) && !staleProc(epoch))) {
+                final int curseTicks = curse.durationTicks(curseLevel);
+                final int curseAmplifier = curse.amplifier(curseLevel);
+
+                runOnOwner(damager, () -> {
+                    if (!damager.isValid() || damager.isDead()) return;
+
+                    final PotionEffect current = damager.getPotionEffect(PotionEffectType.MINING_FATIGUE);
+
+                    if (CurseSettings.shouldApply(current == null ? -1 : current.getAmplifier(),
+                            current == null ? 0 : current.getDuration(), curseAmplifier, curseTicks)) {
+                        damager.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, curseTicks, curseAmplifier));
+                    }
                 });
             }
 
@@ -1896,7 +1919,7 @@ public class ArmorEnchantments implements Listener {
      * players left behind, the Ragdoll push in flight belongs to the old world, a Feign Death
      * vanish must not follow the wearer into the destination, a Spirits or Plague summon
      * belongs to the world that was left, and the tickers' region is gone. The always-on
-     * tickers are re-armed on the new owning region afterwards, so Curse, Destruction and
+     * tickers are re-armed on the new owning region afterwards, so Destruction and
      * Plague Carrier keep working without waiting for the next hit.
      */
     @EventHandler
@@ -2300,7 +2323,7 @@ public class ArmorEnchantments implements Listener {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Curse, Destruction, Plague Carrier and Feign Death.
+    // Destruction, Plague Carrier and Feign Death.
     // ---------------------------------------------------------------------------------------------
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -2376,10 +2399,6 @@ public class ArmorEnchantments implements Listener {
 
         if (feign != null && feign.settings != TuningConfig.feignDeath()) endFeign(id, feign);
 
-        final TickingRun curse = this.curseRuns.get(id);
-
-        if (curse != null && curse.settings != TuningConfig.curse()) finishRun(this.curseRuns, id, curse);
-
         final TickingRun destruction = this.destructionRuns.get(id);
 
         if (destruction != null && destruction.settings != TuningConfig.destruction()) finishRun(this.destructionRuns, id, destruction);
@@ -2435,7 +2454,6 @@ public class ArmorEnchantments implements Listener {
 
         // A slot with no enchantment payload can never start a run, so plain gear
         // costs no parse on every hit. Runs that already exist are never restarted.
-        if (!this.curseRuns.containsKey(id) && hasEnchantData(player.getEquipment().getChestplate())) startCurse(player);
         if (!this.destructionRuns.containsKey(id) && hasEnchantData(player.getEquipment().getHelmet())) startDestruction(player);
         if (!this.plagueTicking.containsKey(id) && hasEnchantData(player.getEquipment().getLeggings())) startPlagueTicker(player);
         if (!this.implantsRuns.containsKey(id) && hasEnchantData(player.getEquipment().getHelmet())) startImplants(player);
@@ -2552,6 +2570,19 @@ public class ArmorEnchantments implements Listener {
     }
 
     /**
+     * Whether the attacker already has a Mining Fatigue Curse would not improve. Only read when the
+     * attacker is on this region; an attacker owned elsewhere is rechecked where the effect is applied.
+     */
+    private static boolean curseWouldBeKept(final LivingEntity attacker, final CurseSettings curse, final int level) {
+        if (!Bukkit.isOwnedByCurrentRegion(attacker)) return false;
+
+        final PotionEffect current = attacker.getPotionEffect(PotionEffectType.MINING_FATIGUE);
+
+        return current != null && !CurseSettings.shouldApply(current.getAmplifier(), current.getDuration(),
+                curse.amplifier(level), curse.durationTicks(level));
+    }
+
+    /**
      * Runs {@code action} on the entity's owning region thread, now when this is
      * that thread. The fallback is the same terminal hop {@link #removeSpirit}
      * uses: the public scheduler refuses new work from a disabled plugin.
@@ -2564,122 +2595,6 @@ public class ArmorEnchantments implements Listener {
         }
 
         ((CraftEntity) entity).taskScheduler.schedule(scheduled -> action.run(), null, 1L);
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Curse: always-on chestplate. Health cut with 5 points of hysteresis.
-    // ---------------------------------------------------------------------------------------------
-
-    private void startCurse(final Player wearer) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        // Captured before the eligibility read. If a reload replaces the registry under that
-        // read or the record stamped below, the admission is dropped instead of reconciled as
-        // a run that already looks current.
-        final long epoch = this.reloadEpoch.get();
-
-        if (wornLevel(wearer, CEnchantments.CURSE, wearer.getEquipment().getChestplate()) < 1) return;
-
-        final CurseSettings settings = TuningConfig.curse();
-        final TickingRun run = new TickingRun(wearer);
-
-        // Stamp the record this run will actually use, not a value read later.
-        run.settings = settings;
-
-        if (this.curseRuns.putIfAbsent(wearer.getUniqueId(), run) != null) return;
-
-        if (staleProc(epoch)) {
-            finishRun(this.curseRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        scheduleRun(wearer, wearer.getUniqueId(), this.curseRuns, run, () -> settings == TuningConfig.curse(),
-                age -> tickCurse(wearer, settings, run));
-    }
-
-    private void tickCurse(final Player wearer, final CurseSettings settings, final TickingRun run) {
-        final long epoch = this.reloadEpoch.get();
-        final boolean refresh = run.age - run.lastRefresh >= CurseSettings.REFRESH_TICKS;
-
-        if (refresh) {
-            run.lastRefresh = run.age;
-
-            final int worn = wornLevel(wearer, CEnchantments.CURSE, wearer.getEquipment().getChestplate());
-
-            if (worn < 1) {
-                // Piece removed: the run ends. Nothing is removed by hand, so the effects
-                // simply lapse within one refresh window and no foreign effect is touched.
-                finishRun(this.curseRuns, wearer.getUniqueId(), run);
-
-                return;
-            }
-
-            run.level = worn;
-        }
-
-        if (run.level < 1) return;
-
-        final double maxHealth = wearer.getMaxHealth();
-        final double health = wearer.getHealth();
-
-        if (!settings.below(run.level, health, maxHealth)) {
-            // Disarm only when an active Curse ends. Merely stepping into the
-            // hysteresis band (for example 42% at V) must not disarm it, or dropping back to
-            // 39% would do nothing until the wearer first climbed to 45%.
-            if (run.armed && run.applied) {
-                run.armed = false;
-                run.applied = false;
-            }
-
-            if (settings.rearmed(run.level, health, maxHealth)) run.armed = true;
-
-            return;
-        }
-
-        if (!run.armed || !refresh) return;
-
-        // The roll this enchant is allowed to make, plus the deny permission.
-        final int level = highest(pieceLevels(wearer, CEnchantments.CURSE, wearer.getEquipment().getChestplate()));
-
-        if (level < 1) return;
-
-        // The use event inside pieceLevels can run a reload to completion. Adding the effects
-        // then would mix the new registry with a decision made against the old one.
-        if (staleProc(epoch)) return;
-
-        applyCurse(wearer, level, run);
-    }
-
-    private void applyCurse(final Player wearer, final int level, final TickingRun run) {
-        final boolean strength = applyCurseEffect(wearer, PotionEffectType.STRENGTH, 0);
-        final boolean slowness = applyCurseEffect(wearer, PotionEffectType.SLOWNESS, 0);
-        final boolean resistance = applyCurseEffect(wearer, PotionEffectType.RESISTANCE, CurseSettings.resistanceAmplifier(level));
-
-        // The cycle only counts as applied when at least one addition really succeeded.
-        // Setting the latch on an all-occupied cycle would lock out the first real
-        // application until the wearer climbed past the hysteresis band.
-        if (CurseSettings.anyApplied(strength, slowness, resistance)) run.applied = true;
-    }
-
-    /**
-     * Fills a gap only. Ownership of a potion effect cannot be proven (there is no
-     * source tag), so an effect of this type that is already present is never
-     * overwritten, refreshed or replaced - neither another plugin's buff nor the one
-     * Curse itself applied a moment ago.
-     *
-     * @return whether an effect was actually added
-     */
-    private boolean applyCurseEffect(final Player wearer, final PotionEffectType type, final int amplifier) {
-        if (!CurseSettings.mayApply(wearer.hasPotionEffect(type))) return false;
-
-        final boolean[] added = {false};
-
-        // Slowness is the wearer's own armor effect, so Metaphysical must not resist it.
-        MetaphysicalSettings.runSelfInflicted(() -> added[0] = wearer.addPotionEffect(
-                new PotionEffect(type, CurseSettings.EFFECT_TICKS, amplifier, false, false, true)));
-
-        return added[0];
     }
 
     /**
@@ -2792,7 +2707,7 @@ public class ArmorEnchantments implements Listener {
     private void startImplants(final Player wearer) {
         if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
 
-        // Same admission rule as Curse: an eligibility read against the old registry must not
+        // Same admission rule as Destruction: an eligibility read against the old registry must not
         // produce a run stamped with the record a reload just published.
         final long epoch = this.reloadEpoch.get();
 
@@ -2998,7 +2913,7 @@ public class ArmorEnchantments implements Listener {
     private void startDestruction(final Player wearer) {
         if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
 
-        // Same admission rule as Curse: an eligibility read against the old registry must not
+        // Same admission rule as Destruction: an eligibility read against the old registry must not
         // produce a run stamped with the record a reload just published.
         final long epoch = this.reloadEpoch.get();
 
@@ -3098,7 +3013,7 @@ public class ArmorEnchantments implements Listener {
     private void startPlagueTicker(final Player wearer) {
         if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
 
-        // Same admission rule as Curse and Destruction.
+        // Same admission rule as Destruction and Plague Carrier.
         final long epoch = this.reloadEpoch.get();
 
         if (wornLevel(wearer, CEnchantments.PLAGUE_CARRIER, wearer.getEquipment().getLeggings()) < 1) return;
@@ -3690,10 +3605,6 @@ public class ArmorEnchantments implements Listener {
     }
 
     private void stopRuns(final UUID id) {
-        final TickingRun curse = this.curseRuns.get(id);
-
-        if (curse != null) finishRun(this.curseRuns, id, curse);
-
         final TickingRun destruction = this.destructionRuns.get(id);
 
         if (destruction != null) finishRun(this.destructionRuns, id, destruction);

@@ -118,6 +118,27 @@ class BowEnchantLogicTest2 {
     }
 
     @Test
+    void virusRaisesTheAmplifierByTheLevelBonusUpToTheCapAndNeverLowersIt() {
+        final VirusSettings settings = VirusSettings.DEFAULTS;
+
+        assertEquals(1, settings.boostedAmplifier(0, 1), "Poison I becomes II");
+        assertEquals(2, settings.boostedAmplifier(1, 2));
+        assertEquals(2, settings.boostedAmplifier(2, 1), "already at the cap");
+        assertEquals(2, settings.boostedAmplifier(0, 4), "level IV adds two steps");
+        assertEquals(2, settings.boostedAmplifier(1, 4), "capped at amplifier 2");
+        assertEquals(4, settings.boostedAmplifier(4, 4), "a stronger effect is never lowered");
+        assertEquals(-1, settings.boostedAmplifier(-1, 4), "an invalid amplifier is left alone");
+
+        final VirusSettings off = new VirusSettings(settings.extensionPp(), 20.0, List.of(0.0, 0.0, 0.0, 0.0), 2.0);
+
+        assertEquals(1, off.boostedAmplifier(1, 3), "a zero bonus turns the damage boost off");
+        assertThrows(IllegalArgumentException.class,
+                () -> new VirusSettings(settings.extensionPp(), 20.0, List.of(1.0, 1.0), 2.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new VirusSettings(settings.extensionPp(), 20.0, settings.amplifierBonus(), 11.0));
+    }
+
+    @Test
     void virusTreatsNegativeDurationsAsNotRunning() {
         assertFalse(VirusSettings.present(-1), "the vanilla infinite marker is not a running timer");
         assertFalse(VirusSettings.present(-20));
