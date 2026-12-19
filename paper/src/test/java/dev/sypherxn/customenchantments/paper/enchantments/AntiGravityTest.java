@@ -12,17 +12,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Anti Gravity is meant to be a stronger Springs: one Jump Boost level above a Springs of
- * the same level, so I/II/III apply Jump Boost II/III/IV where Springs I/II/III apply
- * I/II/III. It is the only effect that changed, so the listener tests also pin down that
- * every other worn effect keeps its old selection. Listener behaviour is guarded by reading
- * the source as text, in the style of ArmorEnchantLogicTest2. No Bukkit server is loaded.
+ * Anti Gravity is meant to be the stronger boots jump: Springs I/II/III apply Jump Boost
+ * I/II/III, while Anti Gravity I/II/III apply Jump Boost III/IV/V (starting two levels
+ * higher and reaching the same Jump Boost as Springs III at level I). Listener behaviour
+ * is guarded by reading the source as text, in the style of ArmorEnchantLogicTest2. No
+ * Bukkit server is loaded.
  */
 class AntiGravityTest {
 
     private static final String MANAGER = "src/main/java/dev/sypherxn/customenchantments/paper/api/CustomManager.java";
 
     private static final String ARMOR = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorEnchantments.java";
+
+    private static final String ENCHANTMENTS_YML = "src/main/resources/Enchantments.yml";
 
     @Test
     void antiGravityStartsAtTheSameJumpBoostAsSpringsThree() throws IOException {
@@ -35,6 +37,19 @@ class AntiGravityTest {
         assertEquals(2, ArmorEnchantments.jumpAmplifier(1, antiGravity), "Anti Gravity I is Jump Boost III");
         assertEquals(3, ArmorEnchantments.jumpAmplifier(2, antiGravity), "Anti Gravity II is Jump Boost IV");
         assertEquals(4, ArmorEnchantments.jumpAmplifier(3, antiGravity), "Anti Gravity III is Jump Boost V");
+    }
+
+    @Test
+    void springsCapsAtJumpBoostThree() throws IOException {
+        final String yaml = read(ENCHANTMENTS_YML);
+        final int start = yaml.indexOf("  Springs:");
+        final int end = yaml.indexOf("  Gears:", start);
+        final String springs = yaml.substring(start, end);
+
+        assertTrue(start >= 0 && end > start, "Enchantments.yml must keep the Springs block before Gears");
+        assertTrue(springs.contains("MaxPower: 3\n"), "Springs max level is III");
+        assertTrue(springs.contains("Name: '&e&lSprings &7(&bI-&bIII&7)'"), "Springs lore shows I-III");
+        assertTrue(springs.contains("'&7Grants Jump Boost I, II, or III'"), "Springs description states I-III");
     }
 
     @Test
@@ -55,6 +70,24 @@ class AntiGravityTest {
 
         // The milk/world-switch refresh already keeps the strongest effective amplifier, jump included.
         assertTrue(read(MANAGER).contains("effects.get(type) >= amplifier"));
+    }
+
+    @Test
+    void wornAntiGravityCancelsFallDamage() throws IOException {
+        final String armor = read(ARMOR);
+        final int start = armor.indexOf("public void onPlayerFallDamage(EntityDamageEvent event)");
+        final int end = armor.indexOf("private static boolean isDirectMelee(", start);
+
+        assertTrue(start >= 0, "ArmorEnchantments must keep its fall-damage handler");
+        assertTrue(end > start, "fall-damage handler must stay before the next method");
+
+        final String handler = armor.substring(start, end);
+
+        assertTrue(handler.contains("CEnchantments.ANTIGRAVITY"), "fall handler checks Anti Gravity");
+        assertTrue(handler.contains("player.getEquipment().getBoots()"), "fall handler reads worn boots");
+        assertTrue(handler.contains("wornLevel(player, CEnchantments.ANTIGRAVITY, player.getEquipment().getBoots()) > 0"),
+                "any worn Anti Gravity level cancels fall damage");
+        assertTrue(handler.contains("event.setCancelled(true)"), "cancels fall damage");
     }
 
     private static int jumpOffset(final String source, final String enchant) {

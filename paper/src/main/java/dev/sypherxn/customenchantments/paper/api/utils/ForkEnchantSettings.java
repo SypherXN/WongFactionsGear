@@ -1,6 +1,8 @@
 package dev.sypherxn.customenchantments.paper.api.utils;
 
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -14,7 +16,7 @@ public record ForkEnchantSettings(
         int chargeBaseRadius, int revengeRadius, Blight blight, LastStand lastStand,
         Prospector prospector, Bounty bounty, Magnet magnet, Overdraw overdraw,
         StraightShot straightShot, Tether tether, Trap trap, Quickdraw quickdraw, Bulwark bulwark,
-        Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Lightning lightning
+        Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Ninja ninja, Lightning lightning
 ) {
     static final ForkEnchantSettings DEFAULTS = load(path -> null, warning -> {});
 
@@ -230,6 +232,45 @@ public record ForkEnchantSettings(
         }
     }
 
+    /** Ninja: a mid-air double-jump dash in the facing direction, with a per-player cooldown. */
+    public record Ninja(double blocksPerLevel, double cooldownSeconds) {
+        public double distance(final int level) {
+            return level <= 0 ? 0.0 : this.blocksPerLevel * level;
+        }
+
+        public long cooldownMillis() {
+            return Math.max(0L, Math.round(this.cooldownSeconds * 1000.0));
+        }
+
+        public boolean onCooldown(final ConcurrentHashMap<UUID, Long> readyAt, final UUID player, final long nowMillis) {
+            final Long until = readyAt.get(player);
+
+            return until != null && nowMillis < until;
+        }
+
+        /** Claims the player's cooldown window; true only when it had elapsed. */
+        public boolean claim(final ConcurrentHashMap<UUID, Long> readyAt, final UUID player, final long nowMillis) {
+            final long until = nowMillis + cooldownMillis();
+            final boolean[] claimed = {false};
+
+            readyAt.compute(player, (id, previous) -> {
+                if (previous != null && nowMillis < previous) return previous;
+
+                claimed[0] = true;
+
+                return until;
+            });
+
+            return claimed[0];
+        }
+
+        public void prune(final ConcurrentHashMap<UUID, Long> readyAt, final long nowMillis) {
+            readyAt.forEach((id, until) -> {
+                if (nowMillis >= until) readyAt.remove(id, until);
+            });
+        }
+    }
+
     /** Wade: attribute amounts for swimming and rough ground while worn. */
     public record Wade(double waterEfficiencyPerLevel, double landEfficiencyPerLevel,
                        double maxWaterEfficiency, double maxLandEfficiency) {
@@ -332,6 +373,8 @@ public record ForkEnchantSettings(
                         read.number("Wade", "Land-Efficiency-Per-Level", .05, 0, 1),
                         read.number("Wade", "Max-Water-Efficiency", .75, 0, 1),
                         read.number("Wade", "Max-Land-Efficiency", .25, 0, 1)),
+                new Ninja(read.number("Ninja", "Blocks-Per-Level", 2.0, 0.0, 16.0),
+                        read.integer("Ninja", "Cooldown-Seconds", 7, 0, 600)),
                 new Lightning(read.number("Lightning", "Radius", 2, .5, 10),
                         read.number("Lightning", "Damage-HP", 5, 0, 100)));
     }

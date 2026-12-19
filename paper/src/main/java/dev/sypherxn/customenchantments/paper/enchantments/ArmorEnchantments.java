@@ -39,6 +39,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.MetaphysicalSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.PlagueCarrierSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.api.utils.RagdollSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.StormcallerSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.SpiritLinkSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.SpiritsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
@@ -69,6 +70,7 @@ import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Blaze;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
@@ -172,6 +174,9 @@ public class ArmorEnchantments implements Listener {
 
     // Ragdoll: wearer -> nanoTime of the last push. Cleared by the same lifecycle as Aegis.
     private final ConcurrentHashMap<UUID, Long> ragdollCooldowns = new ConcurrentHashMap<>();
+
+    // Stormcaller: wearer -> nanoTime of the last bolt. Cleared by the same lifecycle as Ragdoll.
+    private final ConcurrentHashMap<UUID, Long> stormcallerCooldowns = new ConcurrentHashMap<>();
 
     // Ragdoll: wearer -> the session a queued push belongs to. A death, world change,
     // reload or rejoin drops the entry, so the in-flight push finds no session and is not
@@ -434,6 +439,7 @@ public class ArmorEnchantments implements Listener {
         this.spiritLinkCooldowns.clear();
         this.aegisHits.clear();
         this.ragdollCooldowns.clear();
+        this.stormcallerCooldowns.clear();
         this.ragdollSessions.clear();
         this.creeperHeals.clear();
         this.curseRuns.forEach((id, run) -> finishRun(this.curseRuns, id, run));
@@ -716,11 +722,10 @@ public class ArmorEnchantments implements Listener {
                 }
 
                 // Jump Boost and Health Boost are the effects two worn sources can fight over:
-                // Anti Gravity must outrank a same-level Springs, and Overload must outrank Ninja
-                // (or the reverse) instead of whichever piece the map loop reaches first. The
-                // highest effective amplifier wins, so the result cannot depend on iteration
-                // order. The stored level stays "amplifier + 1", the value updateEffects turns
-                // back into the amplifier.
+                // Anti Gravity must outrank a same-level Springs, and the highest effective
+                // amplifier wins instead of whichever piece the map loop reaches first. The
+                // result cannot depend on iteration order. The stored level stays "amplifier + 1",
+                // the value updateEffects turns back into the amplifier.
                 if (type.equals(PotionEffectType.JUMP_BOOST) || type.equals(PotionEffectType.HEALTH_BOOST)) {
                     final int amplifier = jumpAmplifier(level, offset);
 
@@ -820,14 +825,21 @@ public class ArmorEnchantments implements Listener {
                 final boolean active;
                 if (enchantment == CEnchantments.FROZEN || enchantment == CEnchantments.SMOKEBOMB) {
                     final int ticks = armorEnchantment.getPotionEffects().stream().mapToInt(PotionEffects::duration).max().orElse(0);
-                    active = !staleProc(epoch) && this.debuffCooldown.tryProc(wearerId, enchantment, ticks,
-                            () -> EnchantUtils.isEventActive(enchantment, player, armor, enchants) && !staleProc(epoch));
+                    if (enchantment == CEnchantments.SMOKEBOMB
+                            && !TuningConfig.smokeBomb().triggers(player.getHealth(), player.getMaxHealth())) {
+                        active = false;
+                    } else {
+                        active = !staleProc(epoch) && this.debuffCooldown.tryProc(wearerId, enchantment, ticks,
+                                () -> EnchantUtils.isEventActive(enchantment, player, armor, enchants) && !staleProc(epoch));
+                    }
                 } else {
                     active = EnchantUtils.isEventActive(enchantment, player, armor, enchants);
                 }
 
                 if (active) {
-                    if (armorEnchantment.isPotionEnchantment()) {
+                    if (enchantment == CEnchantments.SMOKEBOMB) {
+                        applySmokeBomb(player, armorEnchantment, level);
+                    } else if (armorEnchantment.isPotionEnchantment()) {
                         for (PotionEffects effect : armorEnchantment.getPotionEffects()) {
                             final PotionEffect applied = new PotionEffect(effect.potionEffect(), effect.duration(), (armorEnchantment.isLevelAddedToAmplifier() ? level : 0) + effect.amplifier());
 
@@ -925,11 +937,19 @@ public class ArmorEnchantments implements Listener {
                 });
             }
 
-            if (EnchantUtils.isEventActive(CEnchantments.STORMCALLER, player, armor, enchants)) {
+            // One cooldown per wearer, shared by every worn piece. It is read before the chance
+            // roll so a cooling-down wearer gets no proc notification, and it is only spent
+            // below, once the bolt is really going to strike.
+            final StormcallerSettings stormcaller = TuningConfig.stormcaller();
+            final UUID stormWearer = player.getUniqueId();
+
+            if (!stormcaller.onCooldown(this.stormcallerCooldowns, stormWearer, System.nanoTime())
+                    && EnchantUtils.isEventActive(CEnchantments.STORMCALLER, player, armor, enchants)) {
                 // The bolt is struck at the attacker and the splash is read around the wearer,
                 // so the whole proc belongs to this region. A hit from another region is
                 // skipped instead of reading that attacker from here.
-                if (Bukkit.isOwnedByCurrentRegion(damager)) {
+                if (Bukkit.isOwnedByCurrentRegion(damager)
+                        && stormcaller.claim(this.stormcallerCooldowns, stormWearer, System.nanoTime())) {
                     Entity lightning = this.methods.lightning(damager);
 
                     for (LivingEntity en : this.methods.getNearbyLivingEntities(2D, player)) {
@@ -1394,6 +1414,11 @@ public class ArmorEnchantments implements Listener {
 
         if (!DamageCause.FALL.equals(event.getCause())) return;
 
+        if (wornLevel(player, CEnchantments.ANTIGRAVITY, player.getEquipment().getBoots()) > 0) {
+            event.setCancelled(true);
+            return;
+        }
+
         final Long until = this.fallImmunityUntil.get(player.getUniqueId());
 
         if (until == null) return;
@@ -1845,6 +1870,7 @@ public class ArmorEnchantments implements Listener {
         this.aegisHits.remove(id);
         this.creeperHeals.remove(id);
         this.ragdollCooldowns.remove(id);
+        this.stormcallerCooldowns.remove(id);
         this.ragdollSessions.remove(id);
         this.bloodLustCooldowns.remove(id);
         this.lastStandCooldowns.remove(id);
@@ -2654,6 +2680,42 @@ public class ArmorEnchantments implements Listener {
                 new PotionEffect(type, CurseSettings.EFFECT_TICKS, amplifier, false, false, true)));
 
         return added[0];
+    }
+
+    /**
+     * Smoke Bomb: on an accepted proc at low health, applies the enchant's Slowness II and
+     * Blindness I to every living enemy inside a spherical radius around the wearer. All
+     * target-state reads, exclusions and the effect itself run on the target's owning region:
+     * Armor Stands, the wearer, allies/pets/AllyMob summons, dead/invalid entities, ignored
+     * UUIDs, protected areas and targets outside the tuned radius are skipped.
+     */
+    private void applySmokeBomb(final Player wearer, final ArmorEnchantment armorEnchantment, final int level) {
+        final double radius = TuningConfig.smokeBomb().radius();
+        final double radiusSquared = radius * radius;
+        final UUID wearerId = wearer.getUniqueId();
+        final Location origin = wearer.getLocation().clone();
+        final List<PotionEffect> applied = new ArrayList<>();
+
+        for (final PotionEffects effect : armorEnchantment.getPotionEffects()) {
+            applied.add(new PotionEffect(effect.potionEffect(), effect.duration(),
+                    (armorEnchantment.isLevelAddedToAmplifier() ? level : 0) + effect.amplifier()));
+        }
+
+        for (final LivingEntity target : this.methods.getNearbyLivingEntities(radius, wearer)) {
+            // Every read and mutation of the target happens on the region that owns it.
+            runOnOwner(target, () -> {
+                if (target instanceof ArmorStand) return;
+                if (wearerId.equals(target.getUniqueId())) return;
+                if (target.isDead() || !target.isValid()) return;
+                if (!origin.getWorld().equals(target.getWorld())) return;
+                if (target.getLocation().distanceSquared(origin) > radiusSquared) return;
+                if (EventUtils.isIgnoredUUID(target.getUniqueId())) return;
+                if (isSupportAlly(wearer, target)) return;
+                if (!this.support.isCombatEnabled(target.getLocation())) return;
+
+                for (final PotionEffect effect : applied) target.addPotionEffect(effect);
+            });
+        }
     }
 
     // ---------------------------------------------------------------------------------------------

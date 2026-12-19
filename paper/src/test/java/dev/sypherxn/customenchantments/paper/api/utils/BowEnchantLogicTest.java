@@ -316,20 +316,76 @@ class BowEnchantLogicTest {
     @Test
     void explosiveDamageAtEveryLevelAndRadius() {
         final var settings = ExplosiveSettings.DEFAULTS;
-        assertEquals(3.0, settings.radius(), EPS);
-        for (int level = 1; level <= 5; level++) {
-            assertEquals(3.0 + 0.5 * (level - 1), settings.damageHp(level), EPS);
-        }
-    }
-
-    @Test
-    void hellfireDamageAtEveryLevelAndRadiusAndDirectFire() {
-        final var settings = HellfireSettings.DEFAULTS;
         assertEquals(2.0, settings.radius(), EPS);
-        assertEquals(60, settings.fireTicks());
         for (int level = 1; level <= 5; level++) {
             assertEquals(1.5 + 0.25 * (level - 1), settings.damageHp(level), EPS);
         }
+        assertEquals(2.5, settings.damageHp(5), EPS, "half of Boom's 5.0 HP at most");
+        assertEquals(3.0, settings.cooldownSeconds(), EPS);
+        assertEquals(3_000L, settings.cooldownMillis());
+        assertThrows(IllegalArgumentException.class, () -> new ExplosiveSettings(2.0, 1.5, 0.25, -1.0));
+        assertThrows(IllegalArgumentException.class, () -> new ExplosiveSettings(2.0, 1.5, 0.25, 601.0));
+    }
+
+    @Test
+    void explosiveCooldownBlocksUntilElapsedAndIsPerShooter() {
+        final var settings = ExplosiveSettings.DEFAULTS;
+        final var cooldowns = new java.util.concurrent.ConcurrentHashMap<java.util.UUID, Long>();
+        final var a = java.util.UUID.randomUUID();
+        final var b = java.util.UUID.randomUUID();
+
+        assertFalse(settings.onCooldown(cooldowns, a, 0L));
+        assertTrue(settings.claim(cooldowns, a, 1_000L));
+        assertTrue(settings.onCooldown(cooldowns, a, 3_999L));
+        assertFalse(settings.claim(cooldowns, a, 3_999L), "a denied claim must not extend the window");
+        assertFalse(settings.onCooldown(cooldowns, a, 4_000L));
+        assertTrue(settings.claim(cooldowns, a, 4_000L));
+        assertTrue(settings.claim(cooldowns, b, 1_500L), "cooldowns are per shooter");
+    }
+
+    @Test
+    void explosiveIsReliableAndOnlyALandedHitSpendsItsCooldown() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        final String claim = method(source, "private int claimExplosive(");
+        assertTrue(claim.indexOf("settings.onCooldown(") < claim.indexOf("activeLevel(CEnchantments.EXPLOSIVE"),
+                "a cooling-down enchant sends no use event or proc notification");
+        assertTrue(claim.indexOf("activeLevel(CEnchantments.EXPLOSIVE") < claim.indexOf("settings.claim("),
+                "the cooldown is spent only after permission and the use event accept");
+
+        final String explosions = method(source, "private List<Blast> rollExplosions(");
+        assertTrue(explosions.contains("allowExplosive ? claimExplosive("));
+        final String block = method(source, "public void onBowBlockImpact(");
+        assertTrue(block.contains("rollExplosions(player, hit.weapon(), hit.enchantments(), true)"),
+                "a block impact fires Explosive and spends its cooldown");
+        assertTrue(block.contains("applyBoomAtBlock(player, hit.weapon(), hit.enchantments(), impact)"));
+        assertTrue(block.indexOf("event.getHitEntity() != null") < block.indexOf("rollExplosions("),
+                "an entity hit is not a block impact, so one arrow never fires twice");
+        final String landed = method(source, "public void onLandedBowDamage(");
+        assertTrue(landed.indexOf("if (!(effectiveDamage > 0.0)) return;") < landed.indexOf("rollExplosions("));
+        assertTrue(landed.contains("rollExplosions(player, bow, enchantments, eligibleArrowTarget(player, target))"));
+
+        final Map<?, ?> explosive = section(section(yaml("Enchantments.yml"), "Enchantments"), "Explosive");
+        assertFalse(explosive.containsKey("Chance-System"), "reliable, not a proc chance");
+        assertEquals(Map.of("Radius", 2.0, "Base-Damage-HP", 1.5, "Damage-Per-Level-HP", 0.25, "Cooldown-Seconds", 3.0),
+                section(explosive, "Tuning"));
+        assertEquals("Bow", explosive.get("Enchantment-Type"));
+        assertFalse(String.valueOf(explosive.get("Info")).contains("%"), "lore must not claim a proc chance");
+    }
+
+    @Test
+    void hellfireDirectEffectScalesIgniteAndCauterizeAtEveryLevel() {
+        final var settings = HellfireSettings.DEFAULTS;
+        assertEquals(3.0, settings.igniteSeconds(), EPS);
+        assertEquals(60, settings.fireTicks());
+        assertEquals(5.0, settings.cauterizeSeconds(), EPS);
+        assertEquals(5_000L, settings.cauterizeMillis());
+        assertEquals(100, settings.cauterizeTicks());
+        for (int level = 1; level <= 5; level++) {
+            assertEquals(level * 0.10, settings.healReduction(level), EPS);
+        }
+        assertEquals(0.10, settings.healReduction(0), EPS);
+        assertEquals(0.50, settings.healReduction(6), EPS);
+        assertTrue(settings.hasCauterize(1));
     }
 
     @Test
@@ -393,12 +449,12 @@ class BowEnchantLogicTest {
         final List<String> warnings = new ArrayList<>();
         final Map<String, ?> raw = Map.of(
                 "CosmicEnchants.ArrowLifesteal.Damage-Share", "0.8",
-                "CosmicEnchants.Hellfire.Radius", 50,
+                "CosmicEnchants.Hellfire.Heal-Reduction-PP", 200,
                 "CosmicEnchants.Unfocus.Reduction-PP", List.of(10, "20", 30, 40, 50),
                 "CosmicEnchants.Longbow.Bonus-Per-Level-PP", 7);
         final var values = new TuningConfig.BowValues(raw::get, warnings::add);
         assertEquals(0.5, values.number("ArrowLifesteal.Damage-Share", 0.5, 0.0, 1.0), EPS);
-        assertEquals(2.0, values.number("Hellfire.Radius", 2.0, 0.5, 16.0), EPS);
+        assertEquals(10.0, values.number("Hellfire.Heal-Reduction-PP", 10.0, 0.0, 100.0), EPS);
         assertEquals(UnfocusSettings.DEFAULTS.reductionPp(),
                 values.table("Unfocus.Reduction-PP", UnfocusSettings.DEFAULTS.reductionPp(), 0.0, 100.0));
         assertEquals(0.5, values.number("Infernal.Radius", 0.5, 0.5, 16.0), EPS);
@@ -411,7 +467,8 @@ class BowEnchantLogicTest {
     @Test
     void settingsRejectInvalidRangesAndSnapshotDurationTables() {
         assertThrows(IllegalArgumentException.class, () -> new LongbowSettings(Double.NaN));
-        assertThrows(IllegalArgumentException.class, () -> new HellfireSettings(0.0, 1.0, 0.25, 3.0));
+        assertThrows(IllegalArgumentException.class, () -> new HellfireSettings(-1.0, 10.0, 5.0));
+        assertThrows(IllegalArgumentException.class, () -> new HellfireSettings(3.0, 101.0, 5.0));
         assertThrows(IllegalArgumentException.class, () -> new PacifySettings(List.of(1.0, 2.0, 3.0)));
 
         final var table = new ArrayList<>(PacifySettings.DEFAULTS.durationSeconds());
@@ -430,7 +487,7 @@ class BowEnchantLogicTest {
                 new Registry("Longbow", "Longbow", 4, "Ultimate", null, null),
                 new Registry("Eagle Eye", "EagleEye", 5, "Ultimate", 6, 3),
                 new Registry("Infernal", "Infernal", 3, "Simple", 6, 3),
-                new Registry("Explosive", "Explosive", 5, "Simple", 8, 3),
+                new Registry("Explosive", "Explosive", 5, "Simple", null, null),
                 new Registry("Hellfire", "Hellfire", 5, "Elite", null, null));
     }
 
@@ -585,6 +642,24 @@ class BowEnchantLogicTest {
         assertTrue(body.contains("this.hellfireWindows.compute(shooter,"));
         assertTrue(body.contains("current.claim(nowMillis())"));
         assertFalse(body.contains("this.hellfireWindows.put("));
+    }
+
+    @Test
+    void hellfireAffectsOnlyTheDirectTargetAndNeverFoldsABlast() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        final String explosions = method(source, "private List<Blast> rollExplosions(");
+        assertFalse(explosions.contains("HELLFIRE"));
+        assertFalse(explosions.contains("Hellfire"));
+        final String block = method(source, "public void onBowBlockImpact(");
+        assertFalse(block.contains("Hellfire") || block.contains("hellfire"));
+        final String landed = method(source, "public void onLandedBowDamage(");
+        assertTrue(landed.contains("applyHellfire(player, target, bow, enchantments)"));
+        final String apply = method(source, "private void applyHellfire(");
+        assertTrue(apply.indexOf("if (fireTicks <= 0 && !cauterizes) return;") < apply.indexOf("claimHellfire("),
+                "the cap is claimed only when the direct target receives an effect");
+        assertTrue(apply.contains("target.setFireTicks(Math.max(target.getFireTicks(), fireTicks))"));
+        assertTrue(apply.contains("BlightState.applyCauterize(target, level)"));
+        assertFalse(apply.contains("SyntheticHit") || apply.contains("ExplosionHelper") || apply.contains("Blast"));
     }
 
     private static Map<?, ?> yaml(final String file) throws IOException {

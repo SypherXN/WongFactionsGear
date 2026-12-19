@@ -113,9 +113,11 @@ public final class TuningConfig {
             Map.entry("CreeperArmor", "Creeper Armor"),
             Map.entry("Hardened", "Hardened"),
             Map.entry("Ragdoll", "Ragdoll"),
+            Map.entry("Stormcaller", "Stormcaller"),
             Map.entry("Metaphysical", "Metaphysical"),
             Map.entry("Angelic", "Angelic"),
             Map.entry("Spirits", "Spirits"),
+            Map.entry("SmokeBomb", "Smoke Bomb"),
             Map.entry("SpiritLink", "Spirit Link"),
             Map.entry("Lifebloom", "Lifebloom"),
             Map.entry("Curse", "Curse"),
@@ -130,6 +132,7 @@ public final class TuningConfig {
             Map.entry("RocketEscape", "Rocket Escape"),
             Map.entry("EnderShift", "Ender Shift"),
             Map.entry("Vampire", "Vampire"),
+            Map.entry("Lifesteal", "Lifesteal"),
             Map.entry("Execute", "Execute"),
             Map.entry("Wither", "Wither"),
             Map.entry("DemonForged", "Demon Forged")
@@ -202,6 +205,7 @@ public final class TuningConfig {
     private static volatile CreeperArmorSettings creeperArmor = CreeperArmorSettings.DEFAULTS;
     private static volatile HardenedSettings hardened = HardenedSettings.DEFAULTS;
     private static volatile RagdollSettings ragdoll = RagdollSettings.DEFAULTS;
+    private static volatile StormcallerSettings stormcaller = StormcallerSettings.DEFAULTS;
     private static volatile MetaphysicalSettings metaphysical = MetaphysicalSettings.DEFAULTS;
     private static volatile AngelicSettings angelic = AngelicSettings.DEFAULTS;
     private static volatile SpiritsSettings spirits = SpiritsSettings.DEFAULTS;
@@ -215,6 +219,7 @@ public final class TuningConfig {
     private static volatile PlagueCarrierSettings plagueCarrier = PlagueCarrierSettings.DEFAULTS;
 
     private static volatile FeignDeathSettings feignDeath = FeignDeathSettings.DEFAULTS;
+    private static volatile SmokeBombSettings smokeBomb = SmokeBombSettings.DEFAULTS;
 
     private static volatile McMMOXpSettings mcMMOXp = McMMOXpSettings.DEFAULTS;
 
@@ -225,6 +230,7 @@ public final class TuningConfig {
     private static volatile RocketEscapeSettings rocketEscape = RocketEscapeSettings.DEFAULTS;
     private static volatile EnderShiftSettings enderShift = EnderShiftSettings.DEFAULTS;
     private static volatile VampireSettings vampire = VampireSettings.DEFAULTS;
+    private static volatile LifestealSettings lifesteal = LifestealSettings.DEFAULTS;
     private static volatile ExecuteSettings execute = ExecuteSettings.DEFAULTS;
     private static volatile WitherSettings wither = WitherSettings.DEFAULTS;
     private static volatile DemonForgedSettings demonForged = DemonForgedSettings.DEFAULTS;
@@ -239,6 +245,7 @@ public final class TuningConfig {
     public static RocketEscapeSettings rocketEscape() { return rocketEscape; }
     public static EnderShiftSettings enderShift() { return enderShift; }
     public static VampireSettings vampire() { return vampire; }
+    public static LifestealSettings lifesteal() { return lifesteal; }
     public static ExecuteSettings execute() { return execute; }
     public static WitherSettings wither() { return wither; }
     public static DemonForgedSettings demonForged() { return demonForged; }
@@ -247,6 +254,7 @@ public final class TuningConfig {
     public static CreeperArmorSettings creeperArmor() { return creeperArmor; }
     public static HardenedSettings hardened() { return hardened; }
     public static RagdollSettings ragdoll() { return ragdoll; }
+    public static StormcallerSettings stormcaller() { return stormcaller; }
     public static MetaphysicalSettings metaphysical() { return metaphysical; }
     public static AngelicSettings angelic() { return angelic; }
     public static SpiritsSettings spirits() { return spirits; }
@@ -257,6 +265,7 @@ public final class TuningConfig {
     public static DestructionSettings destruction() { return destruction; }
     public static PlagueCarrierSettings plagueCarrier() { return plagueCarrier; }
     public static FeignDeathSettings feignDeath() { return feignDeath; }
+    public static SmokeBombSettings smokeBomb() { return smokeBomb; }
     public static McMMOXpSettings mcMMOXp() { return mcMMOXp; }
     public static AutoSellSettings autoSell() { return autoSell; }
 
@@ -598,6 +607,9 @@ public final class TuningConfig {
                 values.number("Ragdoll.Vertical-Velocity", ragdollDefaults.vertical(), 0.0, 10.0),
                 values.number("Ragdoll.Cooldown-Seconds", ragdollDefaults.cooldownSeconds(), 0.0, 600.0));
 
+        stormcaller = new StormcallerSettings(
+                values.number("Stormcaller.Cooldown-Seconds", StormcallerSettings.DEFAULTS.cooldownSeconds(), 0.0, 600.0));
+
         metaphysical = new MetaphysicalSettings(
                 values.table("Metaphysical.Resist-PP", MetaphysicalSettings.DEFAULTS.resistPp(), 0.0, 100.0));
 
@@ -658,6 +670,12 @@ public final class TuningConfig {
                 values.number("FeignDeath.Duration-Seconds", feignDefaults.durationSeconds(),
                         0.05, FeignDeathSettings.MAX_DURATION_SECONDS),
                 values.number("FeignDeath.Cooldown-Seconds", feignDefaults.cooldownSeconds(), 0.0, 600.0));
+
+        final SmokeBombSettings smokeBombDefaults = SmokeBombSettings.DEFAULTS;
+
+        smokeBomb = new SmokeBombSettings(
+                values.number("SmokeBomb.Trigger-PP", smokeBombDefaults.triggerPp(), 0.0, 100.0),
+                values.number("SmokeBomb.Radius", smokeBombDefaults.radius(), 0.5, SmokeBombSettings.MAX_RADIUS));
     }
 
     /**
@@ -710,6 +728,9 @@ public final class TuningConfig {
         vampire = new VampireSettings(
                 values.table("Vampire.Heal", vampireDefaults.healHp(), 0.0, VampireSettings.MAX_HEAL_HP),
                 values.number("Vampire.Delay-Seconds", vampireDefaults.delaySeconds(), 0.05, 60.0));
+
+        lifesteal = new LifestealSettings(
+                values.table("Lifesteal.Damage-Share", LifestealSettings.DEFAULTS.damageShare(), 0.0, 1.0));
 
         final ExecuteSettings executeDefaults = ExecuteSettings.DEFAULTS;
 
@@ -767,12 +788,12 @@ public final class TuningConfig {
         explosive = new ExplosiveSettings(
                 values.number("Explosive.Radius", explosiveDefaults.radius(), 0.5, MAX_AOE_RADIUS),
                 values.number("Explosive.Base-Damage-HP", explosiveDefaults.baseDamageHp(), 0.0, 100.0),
-                values.number("Explosive.Damage-Per-Level-HP", explosiveDefaults.damagePerLevelHp(), 0.0, 100.0));
+                values.number("Explosive.Damage-Per-Level-HP", explosiveDefaults.damagePerLevelHp(), 0.0, 100.0),
+                values.number("Explosive.Cooldown-Seconds", explosiveDefaults.cooldownSeconds(), 0.0, 600.0));
         hellfire = new HellfireSettings(
-                values.number("Hellfire.Radius", hellfireDefaults.radius(), 0.5, MAX_AOE_RADIUS),
-                values.number("Hellfire.Base-Damage-HP", hellfireDefaults.baseDamageHp(), 0.0, 100.0),
-                values.number("Hellfire.Damage-Per-Level-HP", hellfireDefaults.damagePerLevelHp(), 0.0, 100.0),
-                values.number("Hellfire.Ignite-Seconds", hellfireDefaults.igniteSeconds(), 0.0, 600.0));
+                values.number("Hellfire.Ignite-Seconds", hellfireDefaults.igniteSeconds(), 0.0, 600.0),
+                values.number("Hellfire.Heal-Reduction-PP", hellfireDefaults.healReductionPpPerLevel(), 0.0, 100.0),
+                values.number("Hellfire.Cauterize-Seconds", hellfireDefaults.cauterizeSeconds(), 0.0, 600.0));
 
         final SniperSettings sniperDefaults = SniperSettings.DEFAULTS;
 

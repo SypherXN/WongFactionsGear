@@ -144,6 +144,8 @@ public class BowEnchantments implements Listener {
     private final Set<UUID> quickdrawShots = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, Long> teleportCooldowns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Long> farcastCooldowns = new ConcurrentHashMap<>();
+    // Explosive: shooter -> millis of the last accepted blast, shared by melee and arrow hits.
+    private final ConcurrentHashMap<UUID, Long> explosiveCooldowns = new ConcurrentHashMap<>();
     private final Set<UUID> pendingTeleports = ConcurrentHashMap.newKeySet();
     private final AtomicLong lastBowStateCleanup = new AtomicLong(Long.MIN_VALUE);
     private final Map<UUID, HellfireSettings.Window> hellfireWindows = new ConcurrentHashMap<>();
@@ -455,9 +457,7 @@ public class BowEnchantments implements Listener {
 
         if (!combat) return;
 
-        if (EnchantUtils.isEventActive(CEnchantments.BOOM, shooter, hit.weapon(), hit.enchantments())) {
-            this.methods.explode(shooter, entityArrow, hitEntity);
-        }
+        // Boom no longer rolls here: it is an extra explosion after a landed hit (see applyBoom).
 
         if (EnchantUtils.isEventActive(CEnchantments.LIGHTNING, shooter, hit.weapon(), hit.enchantments())) {
             Location location = entityArrow.getLocation();
@@ -1214,7 +1214,7 @@ public class BowEnchantments implements Listener {
         }
 
         // Fold eligible direct splash into this hit, never a second hit during the target's i-frames.
-        final List<Blast> blasts = rollExplosions(player, bow, enchantments);
+        final List<Blast> blasts = rollExplosions(player, bow, enchantments, eligibleArrowTarget(player, target));
 
         final double arrowDamage = event.getDamage();
         final double combinedDamage = ExplosionHelper.explode(player, impact, blasts,
@@ -1231,6 +1231,9 @@ public class BowEnchantments implements Listener {
         }
 
         if (!eligibleArrowTarget(player, target)) return;
+
+        applyHellfire(player, target, bow, enchantments);
+        applyBoom(player, target, bow, enchantments, impact, effectiveDamage);
 
         final double finalDamage = event.getFinalDamage();
         final UUID targetId = target.getUniqueId();
@@ -1266,6 +1269,118 @@ public class BowEnchantments implements Listener {
                     final int tier = ee.wearPoints(distance);
                     durability.applyVulnerability(victim.getUniqueId(), ee.multiplierFactor(tier), tier, ee.durationMillis());
                 }
+            }
+        }
+    }
+
+    /**
+     * Boom: an extra explosion after a landed melee or ranged hit. It rolls only for a hit that
+     * removes health and leaves the target alive, then runs next tick on the target's scheduler so
+     * the hit's own hurt window is settled first. The blast is damaged as a synthetic blast, so it
+     * can never roll Boom (or any on-hit enchant) again. Block impacts roll separately
+     * ({@link #applyBoomAtBlock}).
+     */
+    private void applyBoom(final Player player, final LivingEntity target, final ItemStack bow,
+                           final Map<CEnchantment, Integer> enchantments, final Location impact,
+                           final double effectiveDamage) {
+        if (storedLevel(CEnchantments.BOOM, enchantments) <= 0) return;
+        // A lethal hit ends the target; there is nothing left for the blast to follow.
+        if (target.getHealth() - effectiveDamage <= 0.0) return;
+        if (activeLevel(CEnchantments.BOOM, player, bow, enchantments) <= 0) return;
+
+        final Location center = impact.clone();
+        final UUID playerId = player.getUniqueId();
+
+        try {
+            target.getScheduler().runDelayed(this.plugin, task -> {
+                final Player shooter = Bukkit.getPlayer(playerId);
+                if (shooter == null || !shooter.isOnline() || shooter.isDead()) return;
+                if (!Bukkit.isOwnedByCurrentRegion(target) || !Bukkit.isOwnedByCurrentRegion(shooter)) return;
+                if (!target.isValid() || target.isDead()) return;
+
+                this.methods.explodeAfterHit(shooter, target, center,
+                        victim -> applyBlastStatuses(shooter, bow, enchantments, victim));
+            }, null, 1L);
+        } catch (final IllegalPluginAccessException exception) {
+            if (this.plugin.isEnabled()) throw exception;
+        }
+    }
+
+    /**
+     * Boom on a block impact: the same separate synthetic blast at the arrow's impact point, with no
+     * direct victim. This runs inside the arrow's own hit event, already on the owning region, so
+     * it needs no scheduler; entities another region owns are skipped by the blast itself.
+     */
+    private void applyBoomAtBlock(final Player player, final ItemStack bow,
+                                  final Map<CEnchantment, Integer> enchantments, final Location impact) {
+        if (storedLevel(CEnchantments.BOOM, enchantments) <= 0) return;
+        if (!Bukkit.isOwnedByCurrentRegion(player) || !Bukkit.isOwnedByCurrentRegion(impact)) return;
+        if (activeLevel(CEnchantments.BOOM, player, bow, enchantments) <= 0) return;
+
+        this.methods.explodeAfterHit(player, null, impact.clone(),
+                victim -> applyBlastStatuses(player, bow, enchantments, victim));
+    }
+
+    /**
+     * Status-only bow enchants for one victim of a Boom blast, rolled per victim with the same
+     * {@code activeLevel}/use-event rules as a landed arrow. The blast is a synthetic hit, so this applies
+     * the effects directly and never opens a damage event.
+     *
+     * <p>Included: Poison Shot, Venom's poison (not its burst), Snare, Virus, Tether, Hellfire's ignite and
+     * Cauterize, Unfocus and Pacify. Excluded: anything that changes damage (Piercing, Sniper, Longbow,
+     * Overdraw, Venom's burst), heals the shooter (Arrow Lifesteal), spawns blasts (Explosive, Infernal, Boom),
+     * moves the shooter or victim (Pull, Teleportation, Farcast), or needs the arrow (Eagle Eye, Sticky Shot,
+     * Lightning, Healing).</p>
+     *
+     * <p>The caller only passes victims this region owns, that are alive and not friendly or the shooter.</p>
+     */
+    private void applyBlastStatuses(final Player shooter, final ItemStack bow,
+                                    final Map<CEnchantment, Integer> enchantments, final LivingEntity victim) {
+        if (enchantments.isEmpty()) return;
+        if (!Bukkit.isOwnedByCurrentRegion(shooter) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
+        if (isIgnored(shooter) || !eligibleArrowTarget(shooter, victim)) return;
+
+        for (final BowEnchantment bowEnchantment : this.bowEnchantmentManager.getBowEnchantments()) {
+            if (!bowEnchantment.isPotionEnchantment()) continue; // Piercing is damage
+
+            final CEnchantments enchantment = bowEnchantment.getEnchantment();
+            final int level = storedLevel(enchantment, enchantments);
+            if (level <= 0) continue;
+
+            final boolean active;
+            if (enchantment == CEnchantments.SNARE) {
+                if (!movementArrowTargetReady(shooter, victim)) continue;
+                final int ticks = bowEnchantment.getPotionEffects().stream().mapToInt(PotionEffects::duration).max().orElse(0);
+                active = this.debuffCooldown.tryProc(shooter.getUniqueId(), enchantment, ticks,
+                        () -> EnchantUtils.isEventActive(enchantment, shooter, bow, enchantments)
+                                && movementArrowTargetReady(shooter, victim));
+            } else {
+                active = EnchantUtils.isEventActive(enchantment, shooter, bow, enchantments);
+            }
+            if (!active || !Bukkit.isOwnedByCurrentRegion(victim) || victim.isDead()) continue;
+
+            bowEnchantment.getPotionEffects().forEach(effect -> victim.addPotionEffect(new PotionEffect(effect.potionEffect(),
+                    effect.duration(), (bowEnchantment.isLevelAddedToAmplifier() ? level : 0) + effect.amplifier())));
+        }
+
+        if (!Bukkit.isOwnedByCurrentRegion(victim) || victim.isDead()) return;
+
+        // Virus and Tether read only the weapon and its enchants, never the delivery.
+        final WeaponHit hit = new WeaponHit(shooter, bow, WeaponHit.Delivery.ARROW, enchantments);
+        applyVirus(victim, shooter, hit);
+        if (storedLevel(CEnchantments.TETHER, enchantments) > 0) applyTether(victim, shooter, hit);
+
+        applyHellfire(shooter, victim, bow, enchantments);
+
+        final long now = nowMillis();
+        final int unfocus = activeLevel(CEnchantments.UNFOCUS, shooter, bow, enchantments);
+        if (unfocus > 0) applyUnfocus(victim.getUniqueId(), unfocus, now);
+
+        if (victim instanceof Player) {
+            final int pacify = activeLevel(CEnchantments.PACIFY, shooter, bow, enchantments);
+            if (pacify > 0) {
+                pruneBowState(now);
+                PacifyState.apply(victim.getUniqueId(), TuningConfig.pacify(), pacify, now);
             }
         }
     }
@@ -1309,6 +1424,7 @@ public class BowEnchantments implements Listener {
             this.drawnShots.values().removeIf(shot -> shot.expired(now, TuningConfig.sniper().forceTtlMillis()));
             this.teleportCooldowns.values().removeIf(last -> now - last >= TuningConfig.teleportation().cooldownMillis());
             this.farcastCooldowns.values().removeIf(last -> now - last >= TuningConfig.farcast().cooldownMillis());
+            this.explosiveCooldowns.values().removeIf(last -> now - last >= TuningConfig.explosive().cooldownMillis());
             this.sprintLock.prune(now);
             // A legitimate bow draw can be held indefinitely, even past the ramp's cap, so
             // age is not an expiry: only an offline player's draw is abandoned. Active
@@ -1375,21 +1491,29 @@ public class BowEnchantments implements Listener {
         final WeaponHit hit = WeaponHit.arrow(arrow, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
 
-        final List<Blast> blasts = rollExplosions(player, hit.weapon(), hit.enchantments());
+        // A block impact (ground or wall, so a miss too) fires Explosive, which spends its shared
+        // cooldown here as it does on a landed hit, and Boom, at the arrow's impact point.
+        final List<Blast> blasts = rollExplosions(player, hit.weapon(), hit.enchantments(), true);
 
         ExplosionHelper.explode(player, impact, blasts, null, 0.0, this.support);
+        applyBoomAtBlock(player, hit.weapon(), hit.enchantments(), impact);
         applyStickyShot(null, arrow, hit, () -> !event.isCancelled());
     }
 
-    private List<Blast> rollExplosions(final Player player, final ItemStack bow, final Map<CEnchantment, Integer> enchantments) {
+    /**
+     * @param allowExplosive true for an eligible landed hit that removes health, or for an arrow's
+     *                       block impact. Explosive is reliable rather than chance-based, so it is
+     *                       gated by its per-shooter cooldown, which either of those spends.
+     */
+    private List<Blast> rollExplosions(final Player player, final ItemStack bow, final Map<CEnchantment, Integer> enchantments,
+                                       final boolean allowExplosive) {
         if (enchantments.isEmpty()) return List.of();
 
         final int infernal = activeLevel(CEnchantments.INFERNAL, player, bow, enchantments);
-        final int explosive = activeLevel(CEnchantments.EXPLOSIVE, player, bow, enchantments);
-        final int hellfire = activeLevel(CEnchantments.HELLFIRE, player, bow, enchantments);
-        if (infernal == 0 && explosive == 0 && hellfire == 0) return List.of();
+        final int explosive = allowExplosive ? claimExplosive(player, bow, enchantments) : 0;
+        if (infernal == 0 && explosive == 0) return List.of();
 
-        final List<Blast> blasts = new ArrayList<>(3);
+        final List<Blast> blasts = new ArrayList<>(2);
         if (infernal > 0) {
             final InfernalSettings fire = TuningConfig.infernal();
             blasts.add(new Blast(fire.radius(), fire.damageHp(), fire.fireTicks(infernal), fire.fireTicks(infernal)));
@@ -1398,11 +1522,45 @@ public class BowEnchantments implements Listener {
             final ExplosiveSettings blast = TuningConfig.explosive();
             blasts.add(new Blast(blast.radius(), blast.damageHp(explosive), 0, 0));
         }
-        if (hellfire > 0 && claimHellfire(player.getUniqueId())) {
-            final HellfireSettings hell = TuningConfig.hellfire();
-            blasts.add(new Blast(hell.radius(), hell.damageHp(hellfire), 0, hell.fireTicks()));
-        }
         return blasts;
+    }
+
+    /**
+     * Explosive's level when it fires, else 0. The cooldown is read first so a cooling-down
+     * enchant sends no use event or proc notification, and spent only after the use event
+     * and permission checks accept the activation.
+     */
+    private int claimExplosive(final Player player, final ItemStack bow, final Map<CEnchantment, Integer> enchantments) {
+        if (storedLevel(CEnchantments.EXPLOSIVE, enchantments) <= 0) return 0;
+
+        final ExplosiveSettings settings = TuningConfig.explosive();
+        final UUID shooterId = player.getUniqueId();
+        pruneBowState(nowMillis());
+        if (settings.onCooldown(this.explosiveCooldowns, shooterId, nowMillis())) return 0;
+
+        final int level = activeLevel(CEnchantments.EXPLOSIVE, player, bow, enchantments);
+        if (level <= 0) return 0;
+
+        return settings.claim(this.explosiveCooldowns, shooterId, nowMillis()) ? level : 0;
+    }
+
+    /**
+     * Hellfire is a direct-target effect only: no blast, no bystanders and no
+     * block-impact proc. The hit has already landed on an eligible target.
+     */
+    private void applyHellfire(final Player player, final LivingEntity target, final ItemStack bow,
+                               final Map<CEnchantment, Integer> enchantments) {
+        final int level = activeLevel(CEnchantments.HELLFIRE, player, bow, enchantments);
+        if (level <= 0) return;
+
+        final HellfireSettings settings = TuningConfig.hellfire();
+        final int fireTicks = settings.fireTicks();
+        final boolean cauterizes = settings.hasCauterize(level);
+        if (fireTicks <= 0 && !cauterizes) return;
+        if (!claimHellfire(player.getUniqueId())) return;
+
+        if (fireTicks > 0) target.setFireTicks(Math.max(target.getFireTicks(), fireTicks));
+        if (cauterizes) BlightState.applyCauterize(target, level);
     }
 
     private boolean claimHellfire(final UUID shooter) {

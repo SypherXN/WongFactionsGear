@@ -13,6 +13,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.HardenedSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.paper.api.utils.DeepWoundsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnderWalkerSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.LifestealSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.VampireSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.VanillaMitigation.Result;
 import dev.sypherxn.customenchantments.paper.api.utils.WitherSettings;
@@ -52,9 +53,12 @@ final class MeleeEffects {
         final Map<Status, Potion> potions = new EnumMap<>(Status.class);
         Bleed bleed;
         PendingHeal vampire;
+        // Lifesteal level accepted by the hit being resolved; 0 when none. Consumed or cleared per hit.
+        int lifestealLevel;
         Long lastEnderHeal;
         long bloodLustClaimTick = Long.MIN_VALUE;
         long doubleStrikeClaimTick = Long.MIN_VALUE;
+        long stormcallerClaimTick = Long.MIN_VALUE;
         long paralyzeClaimTick = Long.MIN_VALUE;
         long angelicUntil = -1;
         long angelicNext;
@@ -89,15 +93,40 @@ final class MeleeEffects {
         final FighterState attacker = hit.attacker();
         final var enchants = attacker.setup().weapon().enchants();
         final int lifesteal = enchants.getOrDefault("Lifesteal", 0);
-        if (procs(hit, "Lifesteal", lifesteal)) attacker.heal(lifesteal);
+        final State state = attacker.effects();
+        // The proc is accepted here; the heal waits for the hit's actual health loss (see lifesteal()).
+        state.lifestealLevel = procs(hit, "Lifesteal", lifesteal) ? lifesteal : 0;
 
         final int vampire = enchants.getOrDefault("Vampire", 0);
-        final State state = attacker.effects();
         if (state.vampire == null && procs(hit, "Vampire", vampire)) {
             final var tuning = hit.tuning().enchant("Vampire").tuning();
             final var settings = new VampireSettings(tuning.numbers("Heal"), tuning.number("Delay-Seconds"));
             state.vampire = new PendingHeal(hit.tick() + settings.delayTicks(), settings.heal(vampire));
         }
+    }
+
+    /**
+     * Lifesteal's heal for the hit just applied: a share of the health it actually removed (after armor,
+     * protection and absorption, at most the victim's health before the hit). {@code healthBefore} is the
+     * defender's health before the mitigated damage was applied. Always consumes the pending proc.
+     */
+    void lifesteal(final Hit hit, final double healthLoss, final double healthBefore) {
+        final FighterState attacker = hit.attacker();
+        final State state = attacker.effects();
+        final int level = state.lifestealLevel;
+        state.lifestealLevel = 0;
+        if (level < 1 || !(healthLoss > 0.0)) return;
+
+        final var tuning = hit.tuning().enchant("Lifesteal").tuning();
+        final var settings = new LifestealSettings(tuning.numbers("Damage-Share"));
+        final double health = attacker.health();
+        final double healed = settings.healedHealth(level, health, attacker.maxHealth(), Math.min(healthLoss, healthBefore));
+        attacker.heal(healed - health);
+    }
+
+    /** A cancelled hit never lands, so its accepted Lifesteal proc is dropped. */
+    void dropLifesteal(final Hit hit) {
+        hit.attacker().effects().lifestealLevel = 0;
     }
 
     void viper(final Hit hit) {

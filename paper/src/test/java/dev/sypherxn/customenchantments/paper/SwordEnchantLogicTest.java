@@ -62,6 +62,8 @@ class SwordEnchantLogicTest {
         final UUID first = UUID.randomUUID();
         final UUID second = UUID.randomUUID();
 
+        assertEquals(0.5, DoubleStrikeSettings.SECOND_HIT_FRACTION);
+        assertEquals(4.0, 8.0 * DoubleStrikeSettings.SECOND_HIT_FRACTION);
         assertEquals(1_000L, settings.cooldownMillis());
         assertFalse(settings.onCooldown(cooldowns, first, 0L));
 
@@ -440,8 +442,10 @@ class SwordEnchantLogicTest {
         assertTrue(damage.contains("applyDuelEnchants(event, damager, en, item, enchantments, baseDamage);"),
                 "the captured base damage reaches the duel layer");
 
-        // HIGHEST only records the pending hit; MONITOR folds it in.
+        // HIGHEST only records the pending hit; MONITOR queues the separate second hit.
         assertFalse(duel.contains("SyntheticHit.damage("), "the HIGHEST stage must not damage directly");
+        assertTrue(duel.contains("doubleStrikeLevel > 0 && !DOUBLE_STRIKE_SECOND_HIT.get()"),
+                "the second hit must not queue another Double Strike");
         assertTrue(duel.contains("final UUID attackerId = damager.getUniqueId();"));
         assertTrue(duel.contains("this.pendingDoubleStrike.put(event, new PendingStrike(attackerId, baseDamage));"));
         assertTrue(duel.contains("baseDamage > 0.0"), "an empty hit cannot proc");
@@ -463,21 +467,34 @@ class SwordEnchantLogicTest {
     }
 
     @Test
-    void doubleStrikeMonitorDropsACancelledOrEmptyHitAndFoldsTheSecondInstanceIntoTheEvent() throws IOException {
-        final String body = method(read(SWORD_SOURCE), "onDoubleStrikeResolved");
+    void doubleStrikeMonitorDropsACancelledOrEmptyHitAndSchedulesASeparateSecondHit() throws IOException {
+        final String sword = read(SWORD_SOURCE);
+        final String body = method(sword, "onDoubleStrikeResolved");
 
         assertTrue(body.contains("this.pendingDoubleStrike.remove(event);"), "the entry is removed unconditionally");
         final int reject = body.indexOf("strike == null || event.isCancelled() || !(event.getFinalDamage() > 0.0)");
         final int claim = body.indexOf("doubleStrike.claim(");
+        final int schedule = body.indexOf("victim.getScheduler().runDelayed(");
         assertTrue(body.contains("doubleStrike.claim(this.doubleStrikeCooldowns, strike.attackerId(), now)"));
-        assertTrue(reject >= 0 && reject < claim && claim < body.indexOf("event.setDamage("));
-        // The second instance rides in the same event: a nested damage call would be
-        // absorbed by the victim's hurt window that the outer hit is about to claim.
-        assertTrue(body.contains("event.setDamage(event.getDamage() + strike.amount());"));
-        assertFalse(body.contains("victim.damage("), "no nested damage call");
-        assertFalse(body.contains("SyntheticHit.damage("), "no synthetic second hit");
-        assertFalse(body.contains("setNoDamageTicks"), "vanilla hit immunity is never touched");
-        assertFalse(read(SWORD_SOURCE).contains("setNoDamageTicks"), "vanilla hit immunity is never touched");
+        assertTrue(reject >= 0 && reject < claim && claim < schedule);
+        assertTrue(body.contains("strike.amount() * DoubleStrikeSettings.SECOND_HIT_FRACTION"),
+                "the separate hit carries half the captured base damage");
+        final int damage = body.indexOf("victim.damage(amount, attacker);");
+        assertTrue(schedule >= 0 && schedule < damage, "the second hit runs from the next-tick scheduler task");
+        assertTrue(body.contains("}, null, 1L);"), "the second hit is delayed one tick");
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(victim)") && body.contains("Bukkit.isOwnedByCurrentRegion(attacker)"),
+                "the task checks both Folia regions");
+        assertTrue(body.contains("this.support.isFriendly(attacker, victim)"));
+        assertTrue(body.contains("attacker.isOnline()") && body.contains("attacker.isDead()")
+                && body.contains("victim.isDead()"), "both entities must still be alive and online");
+        assertTrue(body.contains("victim.setNoDamageTicks(0)"), "the hurt window is cleared for the scripted hit");
+        assertTrue(body.contains("DOUBLE_STRIKE_SECOND_HIT.set(Boolean.TRUE)"));
+        assertTrue(body.contains("DOUBLE_STRIKE_SECOND_HIT.remove()"));
+        assertTrue(body.contains("IllegalPluginAccessException"));
+        assertTrue(sword.contains("ThreadLocal<Boolean> DOUBLE_STRIKE_SECOND_HIT"));
+        assertFalse(body.contains("event.setDamage("), "the second hit is not folded into the same event");
+        assertFalse(body.contains("SyntheticHit.damage("), "the second hit is a real damage call, not synthetic");
+        assertFalse(body.contains("EventUtils.addIgnoredEvent("), "the second hit must not suppress on-hit enchants");
     }
 
     @Test

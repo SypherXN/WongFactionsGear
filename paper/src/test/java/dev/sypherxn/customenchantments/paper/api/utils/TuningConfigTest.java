@@ -36,7 +36,7 @@ class TuningConfigTest {
             "Multi Arrow", "Sticky Shot", "Vein Miner", "Green Thumb", "Charge",
             "Famished", "Fast Turn", "Revenge", "Blight", "Last Stand", "Prospector", "Bounty", "Magnet",
             "Overdraw", "Straight Shot", "Tether", "Trap", "Quickdraw", "Bulwark", "Undying", "Tenacity",
-            "Stripper", "Wade", "Lightning");
+            "Stripper", "Wade", "Ninja", "Lightning");
 
     /** The map is hand-written on purpose: a rename that breaks it must fail here, not at runtime. */
     private static Map<String, String> expected() {
@@ -93,19 +93,33 @@ class TuningConfigTest {
         expected.put("Destruction", "Destruction");
         expected.put("PlagueCarrier", "Plague Carrier");
         expected.put("FeignDeath", "Feign Death");
+        expected.put("SmokeBomb", "Smoke Bomb");
         expected.put("AutoSell", "Auto Sell");
         expected.put("Skilling", "Skilling");
         expected.put("Training", "Training");
+        expected.put("Stormcaller", "Stormcaller");
         expected.put("Valor", "Valor");
         expected.put("Implants", "Implants");
         expected.put("RocketEscape", "Rocket Escape");
         expected.put("EnderShift", "Ender Shift");
         expected.put("Vampire", "Vampire");
+        expected.put("Lifesteal", "Lifesteal");
         expected.put("Execute", "Execute");
         expected.put("Wither", "Wither");
         expected.put("DemonForged", "Demon Forged");
 
         return expected;
+    }
+
+    @Test
+    void hellfireShipsDirectTargetCauterizeTuning() throws IOException {
+        final Map<?, ?> tuning = assertInstanceOf(Map.class,
+                assertInstanceOf(Map.class, enchantments().get("Hellfire"), "Hellfire").get("Tuning"), "Tuning");
+
+        assertEquals(Set.of("Ignite-Seconds", "Heal-Reduction-PP", "Cauterize-Seconds"), tuning.keySet());
+        assertEquals(3.0, ((Number) tuning.get("Ignite-Seconds")).doubleValue(), EPS);
+        assertEquals(10.0, ((Number) tuning.get("Heal-Reduction-PP")).doubleValue(), EPS);
+        assertEquals(5.0, ((Number) tuning.get("Cauterize-Seconds")).doubleValue(), EPS);
     }
 
     @Test
@@ -157,6 +171,11 @@ class TuningConfigTest {
         assertTrue(shippedKeys.isEmpty(), shippedKeys.toString());
         assertEquals(ForkEnchantSettings.DEFAULTS, settings);
         assertEquals(0.25, settings.crouch().reduction(3), EPS);
+        assertEquals(2.0, settings.ninja().blocksPerLevel(), EPS);
+        assertEquals(7.0, settings.ninja().cooldownSeconds(), EPS);
+        assertEquals(2.0, settings.ninja().distance(1), EPS);
+        assertEquals(4.0, settings.ninja().distance(2), EPS);
+        assertEquals(7000L, settings.ninja().cooldownMillis());
         assertEquals(2, settings.auras().get("Blizzard").amplifierAt(3));
         assertEquals(1, settings.auras().get("Acid Rain").amplifierAt(3));
         assertEquals(240, settings.cursed().durationTicks(3));

@@ -9,7 +9,6 @@ import dev.sypherxn.customenchantments.sim.data.Setup.ArmorSlot;
 import dev.sypherxn.customenchantments.sim.data.Setup.WeaponType.Kind;
 
 import java.util.Map;
-import java.util.function.DoubleSupplier;
 import java.util.function.ToIntFunction;
 
 /** Stateful melee procs, worn passives and non-recursive retaliation. */
@@ -45,8 +44,8 @@ final class MeleeStateEffects {
             // CustomManager maps Obsidianshield to an infinite Fire Resistance; one piece is enough, copies do not add.
             if (levels.getOrDefault("Obsidianshield", 0) > 0) fireResistance = 1;
             // CustomManager maps Overload to Health Boost at offset -1: level L is Health Boost L (+4 HP each).
+            // Ninja's double-jump dash has no worn stat contribution and no duel effect.
             healthBoost = Math.max(healthBoost, levels.getOrDefault("Overload", 0));
-            healthBoost = Math.max(healthBoost, levels.getOrDefault("Ninja", 0));
             final int hulk = levels.getOrDefault("Hulk", 0);
             final int drunk = levels.getOrDefault("Drunk", 0);
             final int cyborg = levels.getOrDefault("Cyborg", 0);
@@ -107,7 +106,8 @@ final class MeleeStateEffects {
         deal(attributed(hit, hit.attacker(), hit.defender()), "Paralyze", PARALYZE_HP, false);
     }
 
-    double procDoubleStrike(final Hit hit, final double capturedBase) {
+    double procDoubleStrike(final Hit hit, final double capturedBase, final boolean secondHit) {
+        if (secondHit) return 0.0;
         final int level = hit.attacker().setup().weapon().enchants().getOrDefault("Double Strike", 0);
         if (level < 1 || !(capturedBase > 0.0) || !Double.isFinite(capturedBase)) return 0.0;
         final double cooldown = hit.tuning().enchant("Double Strike").tuning().number("Cooldown-Seconds");
@@ -115,15 +115,18 @@ final class MeleeStateEffects {
         return procs(hit, "Double Strike", level) ? capturedBase : 0.0;
     }
 
-    /** Folds the captured pre-Rage amount into the same event at MONITOR, claiming its cooldown. */
-    double foldDoubleStrike(final Hit hit, final double pending, final double base, final DoubleSupplier priorFinalHpLoss) {
-        if (!(pending > 0.0) || !hit.attacker().alive() || !hit.defender().alive()) return base;
-        if (!(priorFinalHpLoss.getAsDouble() > 0.0)) return base;
+    /**
+     * Claims the attacker's cooldown at the first hit's MONITOR and returns the
+     * separate second hit's seeded server-stage base, or 0 when it does not fire.
+     */
+    double claimDoubleStrike(final Hit hit, final double pending, final MeleeSaves.Outcome outcome) {
+        if (!(pending > 0.0) || outcome.cancelled() || !(outcome.damage().healthLoss() > 0.0)) return 0.0;
+        if (!hit.attacker().alive() || !hit.defender().alive()) return 0.0;
         final double cooldown = hit.tuning().enchant("Double Strike").tuning().number("Cooldown-Seconds");
         final var state = hit.attacker().effects();
-        if (!ready(state.doubleStrikeClaimTick, hit.tick(), cooldownMillis(cooldown))) return base;
+        if (!ready(state.doubleStrikeClaimTick, hit.tick(), cooldownMillis(cooldown))) return 0.0;
         state.doubleStrikeClaimTick = hit.tick();
-        return base + pending;
+        return pending * DoubleStrikeSettings.SECOND_HIT_FRACTION;
     }
 
     void retaliate(final Hit hit, final Map<String, Integer> levels) {
@@ -133,7 +136,14 @@ final class MeleeStateEffects {
             deal(attributed(hit, hit.defender(), hit.attacker()), "Cactus", cactus * CACTUS_HP_PER_LEVEL, false);
         }
         final int stormcaller = levels.getOrDefault("Stormcaller", 0);
-        if (hit.attacker().alive() && procs(hit, "Stormcaller", stormcaller)) {
+        // One per-wearer cooldown, checked before the chance roll and spent only when the bolt strikes.
+        final var stormState = hit.defender().effects();
+        final long stormCooldown = cooldownMillis(
+                hit.tuning().enchant("Stormcaller").tuning().number("Cooldown-Seconds"));
+        if (stormcaller > 0 && hit.attacker().alive()
+                && ready(stormState.stormcallerClaimTick, hit.tick(), stormCooldown)
+                && procs(hit, "Stormcaller", stormcaller)) {
+            stormState.stormcallerClaimTick = hit.tick();
             deal(attributed(hit, hit.defender(), hit.attacker()), "Stormcaller", STORMCALLER_HP, false);
         }
     }

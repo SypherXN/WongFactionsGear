@@ -304,20 +304,127 @@ class BowHitLanesTest {
     @Test
     void blastsFoldIntoTheArrowHitAndIgniteTheVictim() {
         final var probe = new Probe();
-        probe.ints(0, 0); // Infernal and Explosive pass; Hellfire is always on
-        final var attacker = fighter(bow(0, Map.of("Infernal", 2, "Explosive", 2, "Hellfire", 1)));
+        probe.ints(0); // Infernal passes; Explosive and Hellfire are always on (no roll)
+        final var attacker = fighter(bow(0, Map.of("Infernal", 2, "Explosive", 2, "Hellfire", 3)));
         final var defender = fighter(bow(0, Map.of()));
         probe.land(POLICY, attacker, defender, LAND, fullShot(false));
-        final double blast = BowEffects.infernalDamage(TUNING) + BowEffects.explosiveDamage(TUNING, 2)
-                + BowEffects.hellfireDamage(TUNING, 1);
-        assertEquals(probe.at(Lane.FINALIZER) + blast, probe.at(Lane.BLAST_FOLD), EPS);
+        final double blast = BowEffects.infernalDamage(TUNING) + BowEffects.explosiveDamage(TUNING, 2);
+        assertEquals(probe.at(Lane.FINALIZER) + blast, probe.at(Lane.BLAST_FOLD), EPS); // Hellfire adds no blast HP
         assertEquals(20.0 - (ARROW + blast), defender.health(), EPS);
-        final int fire = Math.max(BowEffects.infernalFireTicks(TUNING, 2), BowEffects.hellfireFireTicks(TUNING));
+        final int fire = BowEffects.infernalFireTicks(TUNING, 2);
         defender.advanceTo(LAND + fire - 1);
         assertTrue(defender.level(Status.FIRE) > 0);
         defender.advanceTo(LAND + fire);
         assertEquals(0, defender.level(Status.FIRE));
         assertTrue(probe.retaliation.isEmpty()); // blasts never resolve as their own hit
+
+        // Hellfire's direct-target Cauterize still runs alongside the folded blasts.
+        final double hp = defender.health();
+        defender.heal(4.0);
+        assertEquals(hp + 4.0 * (1.0 - 0.30), defender.health(), EPS);
+    }
+
+    @Test
+    void explosiveIsReliableButOnlyOncePerCooldownAndNeverRollsAChance() {
+        final var probe = new Probe(); // every chance roll would fail: Explosive must not depend on one
+        final var attacker = fighter(bow(0, Map.of("Explosive", 5)));
+        final var defender = fighter(bow(0, Map.of()));
+        final double blast = BowEffects.explosiveDamage(TUNING, 5);
+        assertEquals(2.5, blast, EPS);
+
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        assertEquals(probe.at(Lane.FINALIZER) + blast, probe.at(Lane.BLAST_FOLD), EPS);
+        assertEquals(0, probe.intDraws, "no proc roll is consumed");
+        final double afterFirst = defender.health();
+        assertEquals(20.0 - (ARROW + blast), afterFirst, EPS);
+
+        probe.land(POLICY, attacker, defender, LAND + 59, fullShot(false)); // 2.95 s later: still cooling down
+        assertFalse(probe.order.contains(Lane.BLAST_FOLD));
+        assertEquals(afterFirst - ARROW, defender.health(), EPS);
+
+        probe.land(POLICY, attacker, defender, LAND + 60, fullShot(false)); // exactly 3.0 s after the first blast
+        assertTrue(probe.order.contains(Lane.BLAST_FOLD));
+    }
+
+    @Test
+    void explosiveCooldownIsSpentOnlyByALandedHitThatRemovedHealth() {
+        final var probe = new Probe();
+        final var attacker = fighter(bow(0, Map.of("Explosive", 1)));
+        final var defender = fighter(bow(0, Map.of()));
+        assertTrue(attacker.explosiveReady(0L));
+        // A missed arrow never resolves a hit, so it cannot spend the cooldown.
+        probe.land(POLICY, attacker, defender, LAND, new BowShot(1.0, 1.0, 1.25, true, false, 0, 10.0, 4, 0.5, false, false, false));
+        assertTrue(attacker.explosiveReady(LAND * 50L), "a miss spends nothing");
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+        assertFalse(attacker.explosiveReady(LAND * 50L), "a landed health-loss hit spends it");
+        assertTrue(attacker.explosiveReady(LAND * 50L + 3_000L));
+    }
+
+    @Test
+    void aFullyAbsorbedHitStillFiresAndSpendsExplosiveLikePaper() {
+        final var probe = new Probe();
+        final var attacker = fighter(bow(0, Map.of("Explosive", 1)));
+        final var shielded = fighter(bow(0, Map.of()));
+        shielded.applyStatus(Status.ABSORPTION, 5, LAND + 100); // 20 HP soaks arrow plus blast
+        probe.land(POLICY, attacker, shielded, LAND, fullShot(false));
+        assertTrue(probe.order.contains(Lane.BLAST_FOLD));
+        assertEquals(20.0, shielded.health(), EPS, "absorption took the whole hit");
+        // Paper's effectiveDamage gate counts pre-absorption damage, so the cooldown is spent.
+        assertFalse(attacker.explosiveReady(LAND * 50L));
+    }
+
+    @Test
+    void aStaleChanceSystemBlockIsIgnoredBecauseExplosiveHasNoChanceInPaper(@TempDir final Path dir) throws Exception {
+        final var stale = BowKit.withConfig(dir, "Enchantments.yml", "Name: '&7Explosive'",
+                "Name: '&7Explosive'\n    Chance-System:\n      Base: 1\n      Increase: 0");
+        assertTrue(stale.enchant("Explosive").hasChanceSystem(), "the raw YAML still carries the block");
+        final var probe = new Probe(); // every chance roll fails
+        final var attacker = fighter(bow(0, Map.of("Explosive", 2)));
+        probe.land(stale, POLICY, attacker, fighter(bow(0, Map.of())), LAND, fullShot(false));
+        assertTrue(probe.order.contains(Lane.BLAST_FOLD));
+        assertEquals(0, probe.intDraws);
+    }
+
+    @Test
+    void hellfireOnlyIgnitesAndCauterizesTheDirectTargetWithoutBlastDamage() {
+        for (int level = 1; level <= 5; level++) {
+            final var probe = new Probe();
+            final var attacker = fighter(bow(0, Map.of("Hellfire", level)));
+            final var defender = fighter(bow(0, Map.of()));
+            BowKit.health(defender, 12.0);
+            probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+            assertFalse(probe.order.contains(Lane.BLAST_FOLD), "Hellfire must not fold a blast into the hit");
+            assertEquals(12.0 - ARROW, defender.health(), EPS);
+
+            assertEquals(1, defender.level(Status.FIRE));
+            defender.advanceTo(LAND + 59);
+            assertEquals(1, defender.level(Status.FIRE));
+            defender.advanceTo(LAND + 60);
+            assertEquals(0, defender.level(Status.FIRE));
+
+            final double beforeHeal = defender.health();
+            defender.heal(4.0);
+            assertEquals(beforeHeal + 4.0 * (1.0 - level * 0.10), defender.health(), EPS);
+        }
+    }
+
+    @Test
+    void hellfireCauterizeExpiresAfterFiveSecondsAndRestoresHealing() {
+        final var probe = new Probe();
+        final var attacker = fighter(bow(0, Map.of("Hellfire", 5)));
+        final var defender = fighter(bow(0, Map.of()));
+        BowKit.health(defender, 12.0);
+        probe.land(POLICY, attacker, defender, LAND, fullShot(false));
+
+        defender.advanceTo(LAND + 99);
+        double hp = defender.health();
+        defender.heal(2.0);
+        assertEquals(hp + 1.0, defender.health(), EPS); // 50% cut is still active
+
+        defender.advanceTo(LAND + 100);
+        hp = defender.health();
+        defender.heal(2.0);
+        assertEquals(hp + 2.0, defender.health(), EPS); // expired
     }
 
     @Test
@@ -329,16 +436,21 @@ class BowHitLanesTest {
         assertFalse(probe.resolver.claimHellfire(shooter, 19));
         assertTrue(probe.resolver.claimHellfire(shooter, 20));
 
-        final var capped = fighter(bow(0, Map.of("Hellfire", 1)));
+        final var capped = fighter(bow(0, Map.of("Hellfire", 5)));
         for (int tick = 0; tick < 5; tick++) probe.resolver.claimHellfire(capped, tick);
         final var defender = fighter(bow(0, Map.of()));
+        BowKit.health(defender, 12.0);
         probe.land(POLICY, capped, defender, 6, fullShot(false));
         assertFalse(probe.order.contains(Lane.BLAST_FOLD));
-        assertEquals(20.0 - ARROW, defender.health(), EPS);
+        assertEquals(12.0 - ARROW, defender.health(), EPS);
+        assertEquals(0, defender.level(Status.FIRE));
+        final double hp = defender.health();
+        defender.heal(2.0);
+        assertEquals(hp + 2.0, defender.health(), EPS); // denied claim applies no Cauterize
     }
 
     @Test
-    void boomAddsOneSeparateBlastAndStillResolvesTheArrow() {
+    void boomAddsOneSeparateBlastAfterTheArrowHitHasResolved() {
         final var probe = new Probe();
         probe.ints(0);
         final var attacker = fighter(bow(0, Map.of("Boom", 3)));
@@ -347,8 +459,22 @@ class BowHitLanesTest {
         assertEquals(List.of("Boom"), probe.retaliation);
         assertEquals(20.0 - BowEffects.boomDamage(TUNING) - ARROW, defender.health(), EPS);
         assertEquals(1, probe.order.stream().filter(lane -> lane == Lane.BOOM).count());
-        assertTrue(probe.order.indexOf(Lane.BOOM) < probe.order.indexOf(Lane.VENOM));
-        assertTrue(probe.order.contains(Lane.MONITOR));
+        assertTrue(probe.order.indexOf(Lane.BOOM) > probe.order.indexOf(Lane.MONITOR),
+                "the blast follows the arrow hit instead of preceding it");
+        assertTrue(probe.order.indexOf(Lane.BOOM) > probe.order.indexOf(Lane.VENOM));
+    }
+
+    @Test
+    void boomNeverFollowsALethalArrow() {
+        final var probe = new Probe();
+        probe.ints(0);
+        final var attacker = fighter(bow(0, Map.of("Boom", 3)));
+        final var doomed = fighter(bow(0, Map.of()));
+        BowKit.health(doomed, 1.0);
+        probe.land(POLICY, attacker, doomed, LAND, fullShot(false));
+        assertFalse(doomed.alive());
+        assertTrue(probe.retaliation.isEmpty());
+        assertFalse(probe.order.contains(Lane.BOOM));
     }
 
     @Test

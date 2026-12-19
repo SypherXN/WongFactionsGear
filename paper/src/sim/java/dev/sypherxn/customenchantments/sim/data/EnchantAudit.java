@@ -16,7 +16,8 @@ public final class EnchantAudit {
             "Arrow Break", "accepted but unmodeled: current locked axe loadouts do not carry it; held-axe arrow cancellation is not modeled",
             "Rogue", "requires a rear attack; both fighters face each other",
             "Clarity", "accepted for explicit loadouts; blindness does not affect fixed targeting or cadence",
-            "Gears", "accepted for explicit loadouts; speed does not affect fixed positioning or cadence");
+            "Gears", "accepted for explicit loadouts; speed does not affect fixed positioning or cadence",
+            "Ninja", "double-jump dash needs spatial movement; it has no worn stat contribution in the arena");
 
     public static final Map<String, String> NOTES = Map.ofEntries(
             Map.entry("Tank", "only reduces melee hits from axes, not arrows"),
@@ -24,12 +25,11 @@ public final class EnchantAudit {
             Map.entry("Marksman", "bow damage only; capped stacking by worn piece"),
             Map.entry("Deathbringer", "combines per-piece rolls into one multiplier for melee or arrows"),
             Map.entry("Creeper Armor", "blast defense; plain arrows alone cannot trigger it"),
-            Map.entry("Ninja", "Health Boost modeled; Speed does not change the fixed arena"),
             Map.entry("Implants", "health recovery modeled; no food bar"),
             Map.entry("Ender Shift", "Health Boost and Regeneration modeled; Speed does not change the fixed arena"),
             Map.entry("Destruction", "synthetic damage can hit the sole enemy within fixed range"),
             Map.entry("Plague Carrier", "low-health poison modeled; creeper spawn, fuse and blast need the entity/terrain model"),
-            Map.entry("Boom", "on direct impact, the explosion adds to the arrow hit; no block-impact simulation"),
+            Map.entry("Boom", "after a landed melee or arrow hit, a separate explosion hits the surviving target; no bystanders, knockback or drops, so the plugin's status-only bow enchants on blast bystanders and its block-impact blast are not simulated"),
             Map.entry("Nursery", "movement trigger modeled as its configured interval tick; self heal with shared cooldown"),
             Map.entry("Protection", "movement trigger modeled as a once-per-second tick; self Regeneration I only (no allies)"),
             Map.entry("Hell Forged", "movement trigger modeled as a once-per-second tick repairing the first eligible worn armor piece; weapons do not wear"),

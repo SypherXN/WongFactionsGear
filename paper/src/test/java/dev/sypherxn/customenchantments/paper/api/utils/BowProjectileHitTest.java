@@ -229,17 +229,55 @@ class BowProjectileHitTest {
     }
 
     @Test
-    void boomKeepsTheArrowAndDoesNotSpendItsDirectVictimsHurtWindow() throws IOException {
-        final String land = method(read(JAVA + "enchantments/BowEnchantments.java"), "public void onLand(");
-        assertTrue(land.contains("explode(shooter, entityArrow, hitEntity)"));
-        assertFalse(land.contains("entityArrow.remove()") || land.contains("event.setCancelled("));
+    void boomIsAnExtraBlastAfterALandedMeleeOrArrowHitNotAPreImpactExplosion() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        final String land = method(source, "public void onLand(");
+        assertFalse(land.contains("CEnchantments.BOOM") || land.contains("explode"),
+                "the old pre-arrow trigger must be gone so Boom cannot fire twice");
+        final String blockImpact = method(source, "public void onBowBlockImpact(");
+        assertTrue(blockImpact.contains("applyBoomAtBlock("), "Boom also fires at an arrow's block impact");
+        final String atBlock = method(source, "private void applyBoomAtBlock(");
+        assertTrue(atBlock.contains("isOwnedByCurrentRegion(player)") && atBlock.contains("isOwnedByCurrentRegion(impact)"));
+        assertTrue(atBlock.contains("activeLevel(CEnchantments.BOOM") && atBlock.contains("explodeAfterHit(player, null,"),
+                "the same synthetic blast with no direct victim");
+        assertTrue(atBlock.contains("applyBlastStatuses(player, bow, enchantments, victim)"));
 
-        final String blast = method(read(JAVA + "Methods.java"), "@Nullable Entity directVictim)");
-        assertTrue(blast.indexOf("if (event.isCancelled()) continue;") < blast.indexOf("getNoDamageTicks()"));
-        assertTrue(blast.contains("if (livingEntity.equals(directVictim))"));
-        assertTrue(blast.contains("finally"));
-        assertTrue(blast.contains("setNoDamageTicks(hurtTicks)"));
-        assertTrue(blast.contains("setLastDamage(lastDamage)"));
+        final String statuses = method(source, "private void applyBlastStatuses(");
+        for (final String included : new String[]{"isPotionEnchantment()", "applyVirus(", "applyTether(", "applyHellfire(",
+                "CEnchantments.UNFOCUS", "CEnchantments.PACIFY", "eligibleArrowTarget(shooter, victim)"}) {
+            assertTrue(statuses.contains(included), included);
+        }
+        for (final String excluded : new String[]{"LIFESTEAL", "EAGLE_EYE", "STICKY", "PULL", "SNIPER", "LONGBOW", "OVERDRAW",
+                "EXPLOSIVE", "INFERNAL", "BOOM", "HitAccumulator", "SyntheticHit", ".damage("}) {
+            assertFalse(statuses.contains(excluded), "status-only: " + excluded);
+        }
+        final String blastBody = method(read(JAVA + "Methods.java"), "public void explodeAfterHit(");
+        assertTrue(blastBody.contains("onBlastVictim.accept(livingEntity)"));
+        assertTrue(blastBody.contains("directVictim == null")
+                        && blastBody.contains("!livingEntity.getUniqueId().equals(directVictim.getUniqueId())"),
+                "the direct victim of a landed hit already took the arrow's own statuses");
+        assertTrue(blockImpact.indexOf("isCombatEnabled(impact)") < blockImpact.indexOf("applyBoomAtBlock("));
+
+        final String landed = method(source, "public void onLandedBowDamage(");
+        assertTrue(landed.contains("applyBoom(player, target, bow, enchantments, impact, effectiveDamage)"));
+        assertTrue(landed.indexOf("if (!(effectiveDamage > 0.0)) return;") < landed.indexOf("applyBoom("),
+                "Boom rolls only for a hit that removed health, melee or projectile");
+        assertTrue(landed.indexOf("if (!eligibleArrowTarget(player, target)) return;") < landed.indexOf("applyBoom("));
+
+        final String boom = method(source, "private void applyBoom(");
+        assertTrue(boom.indexOf("target.getHealth() - effectiveDamage <= 0.0") < boom.indexOf("activeLevel(CEnchantments.BOOM"),
+                "a lethal hit never rolls");
+        assertTrue(boom.contains("target.getScheduler().runDelayed(this.plugin"), "Folia-safe next-tick blast");
+        assertTrue(boom.contains("explodeAfterHit(shooter, target, center,"));
+        assertTrue(boom.contains("applyBlastStatuses(shooter, bow, enchantments, victim)"));
+        assertFalse(boom.contains("WeaponHit.arrow") || boom.contains("Material"), "no item-type gate: melee must work");
+
+        final String blast = method(read(JAVA + "Methods.java"), "public void explodeAfterHit(");
+        assertTrue(blast.contains("setNoDamageTicks(0)"), "the hit's own hurt window must not swallow the blast");
+        assertTrue(blast.contains("SyntheticHit.damageBlast(shooter, livingEntity, settings.damageHp())"),
+                "attributed synthetic blast: no recursive Boom or on-hit enchants");
+        assertTrue(blast.contains("isFriendly(shooter, livingEntity)") && blast.contains("isCombatEnabled(")
+                && blast.contains("isOwnedByCurrentRegion(entity)") && blast.contains("entity.remove()"));
     }
 
     @Test

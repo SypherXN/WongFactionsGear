@@ -172,7 +172,8 @@ public class CustomEnchantments extends JavaPlugin {
 
         final PickaxeEnchantments pickaxeEnchantments = new PickaxeEnchantments();
         this.pluginManager.registerEvents(pickaxeEnchantments, this);
-        this.pluginManager.registerEvents(new SwordEnchantments(), this);
+        final SwordEnchantments sword = new SwordEnchantments();
+        this.pluginManager.registerEvents(sword, this);
         this.pluginManager.registerEvents(this.starter.getSprintLock(), this);
 
         this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, block, EventPriority.HIGHEST, (listener, event) -> {
@@ -185,6 +186,7 @@ public class CustomEnchantments extends JavaPlugin {
         this.pluginManager.registerEvents(feignDeath, this);
 
         this.pluginManager.registerEvents(this.armorEnchantments = new ArmorEnchantments(), this);
+        this.pluginManager.registerEvents(this.starter.getNinjaDash(), this);
         this.pluginManager.registerEvents(new AllyEnchantments(), this);
         this.pluginManager.registerEvents(new ToolEnchantments(), this);
         this.pluginManager.registerEvents(new BootEnchantments(), this);
@@ -249,6 +251,11 @@ public class CustomEnchantments extends JavaPlugin {
         // Run even on cancelled hits to consume their pending lifesteal without healing.
         this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, bow, EventPriority.MONITOR, (listener, event) -> {
             if (event instanceof EntityDamageByEntityEvent hit) bow.onArrowLifestealResolved(hit);
+        }, this, false);
+        // Sword Lifesteal heals from the final health loss, after Feign Death and Undying, and also
+        // runs on cancelled hits so its pending proc is consumed without healing.
+        this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, sword, EventPriority.MONITOR, (listener, event) -> {
+            if (event instanceof EntityDamageByEntityEvent hit) sword.onLifestealResolved(hit);
         }, this, false);
         // Sticky Shot reads the final hit after defenses and the other bow callbacks.
         this.pluginManager.registerEvent(EntityDamageByEntityEvent.class, bow, EventPriority.MONITOR, (listener, event) -> {

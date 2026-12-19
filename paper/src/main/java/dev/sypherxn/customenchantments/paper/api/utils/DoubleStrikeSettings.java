@@ -5,11 +5,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
- * Validated Double Strike tuning. An accepted proc deals a second damage
- * instance equal to the first hit's pre-multiplier damage, at most once per
- * {@code cooldownSeconds} per attacker. Pure data and math, no Bukkit types.
+ * Validated Double Strike tuning. An accepted proc resolves a separate second
+ * hit for {@link #SECOND_HIT_FRACTION} of the first hit's pre-Rage and
+ * pre-sword-bonus damage, at most once per {@code cooldownSeconds} per
+ * attacker. Pure data and math, no Bukkit types.
  */
 public record DoubleStrikeSettings(double cooldownSeconds) {
+
+    /** Share of the first hit's captured base damage dealt by the separate second hit. */
+    public static final double SECOND_HIT_FRACTION = 0.5;
 
     public static final DoubleStrikeSettings DEFAULTS = new DoubleStrikeSettings(1.0);
 

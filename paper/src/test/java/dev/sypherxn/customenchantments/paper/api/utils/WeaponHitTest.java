@@ -84,6 +84,13 @@ class WeaponHitTest {
     }
 
     @Test
+    void boomOnAHeldSwordOrAxeIsReadByTheMeleeHit() {
+        assertMeleeWeapon(DamageCause.ENTITY_ATTACK, Material.NETHERITE_SWORD, "Boom");
+        assertMeleeWeapon(DamageCause.ENTITY_ATTACK, Material.NETHERITE_AXE, "Boom");
+        assertMeleeWeapon(DamageCause.ENTITY_ATTACK, Material.BOW, "Boom");
+    }
+
+    @Test
     void missingPlayerDamagerDoesNotReadEnchants() {
         final Entity nonPlayer = proxy(Entity.class, "", null);
 

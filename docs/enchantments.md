@@ -9,7 +9,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 - **Shared damage caps (`config.yml`, `DamageModifiers`, `HitAccumulator`):**
   - `Incoming-Reduction-Cap-PP`: `80.0%` additive cap across `Valor`, `Armored`, `Heavy`, and `Tank`.
   - `Bonus-Damage-Cap-HP`: `0.0` (uncapped by default; when positive, caps total outgoing bonus HP across `Venom` + `HIGHEST` bonus lanes).
-- **Heal reduction (`BlightState`):** `Blight` scales all CE heals and `EntityRegainHealthEvent`.
+- **Heal reduction (`BlightState`):** `Blight` and Hellfire's `Cauterize` each keep a timed healing-received reduction; both scale all CE heals and `EntityRegainHealthEvent`. They coexist and the strongest active reduction applies, and both clear on quit, death and world change.
 ---
 
 ## Boots
@@ -19,8 +19,8 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Gears** (`GEARS`) | Legendary | 3 | Equipped | Infinite `SPEED` at `level`. |
 | **Wings** (`WINGS`) | Legendary | 1 | Passive / Move | Grants flight in non-blacklisted worlds; grounds wearer if a visible nearby enemy is present. |
 | **Rocket Escape** (`ROCKET_ESCAPE`) | Elite | 3 | On-damaged | At `<= 30%` max HP, launches wearer up after 1 tick (`Y = [4.5, 5.0, 5.5]`), grants fall immunity, explosion particle, and heals up to 10 HP (`0.2 HP/tick` for 50 ticks, capped at current max). CD: `[30, 25, 20]s`. |
-| **Springs** (`SPRINGS`) | Elite | 5 | Equipped | Infinite `JUMP_BOOST` at `level` (strongest worn Jump Boost wins). |
-| **Anti Gravity** (`ANTIGRAVITY`) | Elite | 3 | Equipped | Infinite `JUMP_BOOST` at `level + 2` (Jump Boost III–V). |
+| **Springs** (`SPRINGS`) | Elite | 3 | Equipped | Infinite `JUMP_BOOST` at `level` (Jump Boost I–III; strongest worn Jump Boost wins). |
+| **Anti Gravity** (`ANTIGRAVITY`) | Elite | 3 | Equipped | Infinite `JUMP_BOOST` at `level + 2` (Jump Boost III–V); negates all fall damage while worn. |
 | **Ender Walker** (`ENDER_WALKER`) | Ultimate | 5 | On-damaged | Cancels `POISON` and `WITHER` damage ticks; levels IV–V heal `0.5 HP` per cancelled tick (1s shared CD). |
 | **Metaphysical** (`METAPHYSICAL`) | Ultimate | 4 | Passive | Resists external `SLOWNESS` with `[30, 50, 70, 90]%` chance (ignores self/infinite CE armor effects). |
 | **Wade** (`WADE`) | Elite | 3 | Equipped | Transient attributes: `+0.15/lvl` `WATER_MOVEMENT_EFFICIENCY` (cap `0.75`), `+0.05/lvl` `MOVEMENT_EFFICIENCY` (cap `0.25`). |
@@ -79,7 +79,7 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 ### Passive Stat / Potion / Utility
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Ninja** (`NINJA`) | Elite | 2 | Equipped | Infinite `SPEED`, `HEALTH_BOOST` at `level`. |
+| **Ninja** (`NINJA`) | Elite | 2 | Double jump | After a real grounded jump, pressing jump again mid-air dashes forward approximately `2 * level` blocks (`I` ~2, `II` ~4) along horizontal facing, as a horizontal velocity impulse (vanilla physics handles walls; open-air distance only, no teleport). Once per airtime; `7s` per-player cooldown, spent when the dash fires; strongest worn level only. Blocked by Trap/Tether sprint locks, creative/spectator, and flight/allow-flight. No `SPEED` or `HEALTH_BOOST`. |
 | **Overload** (`OVERLOAD`) | Legendary | 5 | Equipped | Infinite `HEALTH_BOOST` at `level` (+2 hearts/lvl; strongest worn wins). |
 | **Obsidianshield** (`OBSIDIANSHIELD`) | Elite | 1 | Equipped | Infinite `FIRE_RESISTANCE`. |
 | **Cyborg** (`CYBORG`) | Elite | 1 | Equipped | Infinite `SPEED I`, `STRENGTH II`, `JUMP_BOOST I`. |
@@ -116,11 +116,11 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Wither** (`WITHER`) | Elite | 5 | On-damaged (`10% + 3%/lvl`/pc) | Inflicts `WITHER III` (`2s`) on attacker. |
 | **Frozen** (`FROZEN`) | Unique | 2 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `SLOWNESS` (II/III, `3s`) on attacker. `6s` cooldown shared by the wearer's pieces. |
 | **Poisoned** (`POISONED`) | Unique | 4 | On-damaged (`10% + 5%/lvl`/pc) | Inflicts `POISON` (`level`, `3s`) on attacker. |
-| **Smoke Bomb** (`SMOKEBOMB`) | Unique | 3 | On-damaged (`5% + 5%/lvl`/pc) | Inflicts `SLOWNESS II` and `BLINDNESS I` (`3s`) on attacker. `6s` cooldown shared by the wearer's pieces. |
+| **Smoke Bomb** (`SMOKEBOMB`) | Unique | 3 | On-damaged at `<= 40%` max HP (`5% + 5%/lvl`/pc) | Inflicts `SLOWNESS II` and `BLINDNESS I` (`3s`) on all nearby living enemies within `4` blocks (excludes wearer and allies). `6s` cooldown shared by the wearer's pieces. |
 | **Voodoo** (`VOODOO`) | Unique | 3 | On-damaged (`15% + 5%/lvl`/pc) | Inflicts `WEAKNESS` (`level`, `5s`) on attacker. |
 | **Molten** (`MOLTEN`) | Simple | 5 | On-damaged (`10% + 1%/lvl`/pc) | Ignites attacker for `2 * level` seconds. |
 | **Cactus** (`CACTUS`) | Simple | 3 | On-damaged (`6% / 13% / 20%`/pc; thresholds `5/12/19`) | Deals `level` HP back to attacker (`3` HP at III); Protection/Resistance apply, armor points/toughness do not. |
-| **Stormcaller** (`STORMCALLER`) | Elite | 5 | On-damaged (`10% + 5%/lvl`/pc) | Lightning at attacker (`5.0` dmg) + `5.0` lightning dmg to entities within `2` blocks of wearer. |
+| **Stormcaller** (`STORMCALLER`) | Elite | 5 | On-damaged (`10% + 5%/lvl`/pc), with a `5.0s` per-wearer cooldown (`Tuning.Cooldown-Seconds`, `0` disables it) | Lightning at attacker (`5.0` dmg) + `5.0` lightning dmg to entities within `2` blocks of wearer. One cooldown covers every worn piece (each piece still rolls its own chance). It is checked before the chance roll, so a cooling-down wearer gets no proc notification and consumes nothing, and it is spent only when the bolt strikes (chance roll succeeded and the region-ownership guard passed). Cleared on quit, death, world change and reload. **Upgrade note:** previously every proccing piece could strike on every hit with no limit; now it is at most one bolt per `5s` per wearer, and pieces no longer stack bolts on a single hit. The sim matches (per-fighter cooldown). |
 | **Shockwave** (`SHOCKWAVE`) | Elite | 3 | On-damaged (`10% + 5%/lvl`/pc) | Flings attacker (`wearer.dir * 2`, `Y = 1.25`). |
 | **Ragdoll** (`RAGDOLL`) | Unique | 4 | On-melee (`MONITOR`) | Pushes wearer away 1 tick later (horiz `[1.05, 1.35, 1.65, 1.95]`, `Y = 0.1`, `1s` CD). |
 | **Self Destruct** (`SELFDESTRUCT`) | Simple | 5 | On-PvP-death | Explodes for `5.0` dmg + knockback in `3` blocks and removes item drops (in combat area). |
@@ -140,6 +140,12 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Undead Ruse** (`UNDEAD_RUSE`) | Elite | 3 | On-combat | Summons `2 * level` Zombies. |
 | **Infestation** (`INFESTATION`) | Simple | 2 | On-combat | Summons `3 * level` Endermites and `3 * level` Silverfish. |
 
+> **Upgrading an existing server (Ninja):** Ninja no longer grants `SPEED` or `HEALTH_BOOST`; it is a double-jump dash now. Copy its `Tuning` block (`Blocks-Per-Level: 2.0`, `Cooldown-Seconds: 7`) and `Info.Description` from the updated example into your live `Enchantments.yml`. Because the old effects were infinite and saved on the player, clear any leftover Ninja `SPEED`/`HEALTH_BOOST` once (milk or `/effect clear`) where the player does not also get them from `Gears` or `Overload`.
+>
+> **Upgrading an existing server (Springs):** Springs now caps at III (`Jump Boost I–III`). Set its `MaxPower` to `3` and copy its updated `Info.Name` and `Info.Description` from the example into your live `Enchantments.yml`.
+>
+> **Upgrading an existing server (Smoke Bomb):** Smoke Bomb now only rolls when the wearer is at `<= 40%` max HP and, on a proc, applies Slowness II and Blindness I to every living enemy within `4` blocks instead of only the direct attacker. Copy its `Tuning` block (`Trigger-PP: 40.0`, `Radius: 4.0`) and `Info.Description` from the updated example into your live `Enchantments.yml`; the new keys' defaults still apply if omitted, and copying the block avoids per-key missing/invalid warnings.
+
 ---
 
 ## Swords
@@ -153,12 +159,12 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Enrage** (`ENRAGE`) | Elite | 3 | Direct melee | `+10.0% * level * (1 - health/maxHealth)` damage. |
 | **Greatsword** (`GREATSWORD`) | Unique | 5 | Direct melee | `+4.0% * level` damage to targets holding a bow/crossbow. |
 | **Thundering Blow** (`THUNDERING_BLOW`) | Simple | 3 | Direct melee (`5% + 3%/lvl`) | Visual lightning + `1.0 * level` flat bonus HP. |
-| **Double Strike** (`DOUBLE_STRIKE`) | Legendary | 3 | Direct melee (`5% + 3%/lvl`) | Adds a second instance of pre-multiplier damage at `MONITOR` (`1s` CD). |
+| **Double Strike** (`DOUBLE_STRIKE`) | Legendary | 3 | Direct melee (`5% + 3%/lvl`) | A landed hit queues a separate real second hit next tick for `50%` of the first hit's pre-Rage/pre-sword-bonus damage; the second hit runs on-hit procs and defenses again and cannot proc Double Strike (`1s` CD). |
 | **Block** (`BLOCK`) | Ultimate | 3 | On-melee (`6% + 3%/lvl`) | While held, cancels incoming melee hit and reflects `[25, 35, 45]%` of pre-mitigation damage. |
 | **Inversion** (`INVERSION`) | Ultimate | 4 | On-melee (`4% + 2%/lvl`) | While held, cancels incoming melee hit and heals `[1, 2, 2, 3] HP` (`2s` CD). |
 | **Disintegrate** (`DISINTEGRATE`) | Ultimate | 4 | PvP `MONITOR` (`5% + 3%/lvl`) | Inflicts a `5s` armor vulnerability debuff with tier `clamp(floor(pre-armor damage / 4), 1, 4)` (`1.25x`-`2.0x` durability multiplier). |
-| **Vampire** (`VAMPIRE`) | Unique | 3 | On-hit (`5% + 5%/lvl`) | Schedules `[1, 2, 3] HP` heal after `3s` (1 pending per wielder). |
-| **Lifesteal** (`LIFESTEAL`) | Legendary | 5 | On-hit (`15% + 5%/lvl`) | Heals wielder `level` HP immediately. |
+| **Vampire** (`VAMPIRE`) | Unique | 3 | On-hit (`5% + 5%/lvl`) | Schedules a flat `[1, 2, 3] HP` heal after `3s` (1 pending per wielder); independent of damage dealt. |
+| **Lifesteal** (`LIFESTEAL`) | Legendary | 5 | On-hit (`15% + 5%/lvl`), resolved at `MONITOR` | Heals wielder `Damage-Share` (`[20, 30, 40, 50, 60]%` at I-V) of the health damage the landed hit actually dealt (after armor, protection and absorption; a lethal hit counts only the victim's remaining health), up to max health and reduced by Blight/Cauterize. Nothing on a cancelled hit or one that removes no health. |
 | **Nutrition** (`NUTRITION`) | Simple | 3 | On-hit (`15% + 5%/lvl`) | Adds `2 * level` saturation (cap `20`). |
 | **Skill Swipe** (`SKILLSWIPE`) | Unique | 5 | On-hit PvP (`5% + 5%/lvl`) | Transfers up to `4 + level` XP points from victim to attacker. |
 | **Obliterate** (`OBLITERATE`) | Simple | 3 | On-hit (`15% + 5%/lvl` yml) | Launches victim (`dir * 8, Y = 5.0`) unless Shackle suppresses knockback. |
@@ -178,6 +184,8 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 | **Revenge** (`REVENGE`) | Unique | 1 | On-ally-death | When an ally dies within `10` blocks, grants `SPEED II`, `REGENERATION I`, `HASTE II` (`5s`). |
 | **Shackle** (`SHACKLE`) | Elite | 3 | On-hit (`50% + 25%/lvl`) | Cancels knockback to spawner-spawned mobs. (`Sword-with-Copper`) |
 | **Kill Aura** (`KILL_AURA`) | Legendary | 5 | On-kill (`3% + 1%/lvl`) | Kills up to `level` extra mobs in a WildStacker stack if damaged within `5s`. |
+
+> **Upgrading an existing server (Lifesteal):** Lifesteal now heals a percentage of the actual health damage dealt instead of `1 HP` per level. Copy its new `Tuning` block (`Damage-Share: [0.20, 0.30, 0.40, 0.50, 0.60]`, one fraction per level I-V, each `0`-`1`) and its `Info.Description` from the updated example into your live `Enchantments.yml`; without the key the defaults apply. Vampire keeps its flat `Heal` / `Delay-Seconds` tuning; only its `Info.Description` wording changed.
 
 ---
 
@@ -214,11 +222,11 @@ All **174** enchantments defined in `CEnchantments.java` and `Enchantments.yml` 
 
 ## Bows
 
-Cross-delivery combat stages resolve both melee and projectile hits through `WeaponHit.fromDamage`: `Venom`, `Pull`, `Piercing`, `Snare`, `Poison Shot`, `Virus`, `Tether`, `Longbow`, `Unfocus`/`Pacify` application, `Arrow Lifesteal`, and entity-hit `Infernal`/`Explosive`/`Hellfire`. Mechanic-locked enchants are not cross-delivered: draw/shot (`Quickdraw`, `Overdraw`, `Multi Arrow`, `Straight Shot`), projectile shot-data (`Sniper`, `Eagle Eye`), projectile-impact (`Boom`, `Lightning`, `Sticky Shot`, `Healing`, `Teleportation`), and defensive (`Farcast`). `Unfocus`'s reduction still applies only to the target's own projectile/arrow hits, never their melee hits, and includes mob-shooter arrows.
+Cross-delivery combat stages resolve both melee and projectile hits through `WeaponHit.fromDamage`: `Venom`, `Pull`, `Piercing`, `Snare`, `Poison Shot`, `Virus`, `Tether`, `Longbow`, `Unfocus`/`Pacify` application, `Arrow Lifesteal`, entity-hit `Infernal`/`Explosive` blasts, Hellfire's direct-target ignite and `Cauterize`, and `Boom`'s post-hit explosion. Mechanic-locked enchants are not cross-delivered: draw/shot (`Quickdraw`, `Overdraw`, `Multi Arrow`, `Straight Shot`), projectile shot-data (`Sniper`, `Eagle Eye`), projectile-impact (`Lightning`, `Sticky Shot`, `Healing`, `Teleportation`), and defensive (`Farcast`). `Unfocus`'s reduction still applies only to the target's own projectile/arrow hits, never their melee hits, and includes mob-shooter arrows.
 
 | Enchant (`Key`) | Tier | Max | Trigger / Chance | Exact Behavior |
 | --- | --- | --- | --- | --- |
-| **Boom** (`BOOM`) | Ultimate | 3 | On-projectile-land (`20% + 10%/lvl`) | Explodes (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`) and clears drops. Boom leaves the arrow in play and adds to the normal hit. |
+| **Boom** (`BOOM`) | Ultimate | 3 | On landed hit, melee or ranged (`20% + 10%/lvl`) | A bow enchant: normal books only apply it to bows (`Enchantment-Type: Bow`). Admin commands (`/customenchantments add Boom <level>`) can put it on a sword or axe, and it then works on landed melee hits as well as arrows from a Boom bow. After a landed hit that removes health and leaves the target alive, it rolls and causes a separate extra explosion on the next tick (`3` radius, `5.0 HP`, knockback `1.0 / 0.5 Y`, clears drops) around the impact. The explosion hits the direct target (its hurt window is cleared first) and nearby non-friendly enemies as attributed blast damage, so it never re-triggers Boom or other on-hit enchants. A lethal landed hit does not roll. It also rolls when an arrow hits a block (ground or wall, so a miss too): the same blast fires at the arrow's impact point with no direct victim. An arrow that hit an entity is not a block impact, so it never fires twice. Each other entity the blast strikes (every victim of a block-impact blast; bystanders only for a landed hit, since the direct target already took the arrow's own statuses) also gets the weapon's **status-only** bow enchants, rolled per victim with the normal chance, permission and use-event rules and applied directly (the blast stays a synthetic hit). Included: `Poison Shot`, `Venom`'s poison (not its burst), `Snare`, `Virus`, `Tether`, `Hellfire` (ignite and `Cauterize`, under its 5 procs/s cap), `Unfocus` and `Pacify` (players). Excluded: damage changes (`Piercing`, `Sniper`, `Longbow`, `Overdraw`, Venom's burst), `Arrow Lifesteal`, further blasts (`Explosive`, `Infernal`, Boom itself), movement (`Pull`, `Teleportation`, `Farcast`), and arrow-bound effects (`Eagle Eye`, `Sticky Shot`, `Lightning`, `Healing`); the shooter, allies, ignored and other-region entities are skipped. Explosive stays a separate bow enchant. |
 | **Pull** (`PULL`) | Unique | 3 | On-hit, melee or projectile (`25% + 10%/lvl`) | Pulls enemy toward the attacker (`velocity 3.0`); skipped when positions overlap (zero-length direction). |
 | **Venom** (`VENOM`) | Ultimate | 5 | On-hit, melee or projectile (`10% + 5%/lvl`) | Adds `1.25 * level` HP burst at `LOWEST` + `POISON` (`level`, `2s`) at `MONITOR`; deferred `Virus` runs after the poison. |
 | **Healing** (`HEALING`) | Simple | 3 | On-ally-arrow-hit | Heals hit ally `1 + level` HP 1 tick later. |
@@ -233,9 +241,9 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 | **Pacify** (`PACIFY`) | Unique | 4 | On landed hit (`MONITOR`, melee or projectile) (`10% + 5%/lvl`) | Freezes enemy player's Rage gain for `[1.0, 1.7, 2.3, 3.0]s`. |
 | **Longbow** (`LONGBOW`) | Ultimate | 4 | On-hit, melee or projectile | Any weapon carrying Longbow deals `+5.0% * level` damage to targets holding a bow or crossbow. |
 | **Eagle Eye** (`EAGLE_EYE`) | Ultimate | 5 | `MONITOR`, projectile-only (`6% + 3%/lvl`) | Requires a real arrow shot origin in the impact world: applies a `6s` armor durability vulnerability, tier `1–4` by `15`-block distance bands (`<15`, `<30`, `<45`, `>=45` blocks), multiplier `1.5×`–`3.0×`. |
-| **Infernal** (`INFERNAL`) | Simple | 3 | On landed hit (`MONITOR`, melee or projectile) (`6% + 3%/lvl`) | `2`-block blast dealing `1.0 HP` and igniting for `[3, 4, 5]s`. |
-| **Explosive** (`EXPLOSIVE`) | Simple | 5 | On landed hit (`MONITOR`, melee or projectile) (`8% + 3%/lvl`) | `3`-block blast dealing `3.0 + 0.5 * (level - 1) HP`. |
-| **Hellfire** (`HELLFIRE`) | Elite | 5 | On landed hit (`MONITOR`, melee or projectile; 5 procs/s cap) | `2`-block blast dealing `1.5 + 0.25 * (level - 1) HP` + ignites direct target (`3s`). |
+| **Infernal** (`INFERNAL`) | Simple | 3 | On landed hit (`MONITOR`, melee or projectile) (`6% + 3%/lvl`) | `2`-block blast dealing `1.0 HP` and igniting for `[3, 4, 5]s`; blast damage stacks with `Explosive` only. |
+| **Explosive** (`EXPLOSIVE`) | Simple | 5 | On landed hit (`MONITOR`, melee or projectile), always-on with a `3.0s` per-shooter cooldown (no proc chance) | Small `2`-block blast dealing `1.5 + 0.25 * (level - 1) HP` (`1.5`-`2.5 HP`, at most half of Boom's `5.0`), folded into the hit like before; blast damage stacks with `Infernal` only. An arrow that hits a block (ground or wall, including a miss) also fires it at the impact point for the same radius and damage (no knockback or drop clearing) and spends the same cooldown. Otherwise only an eligible landed hit that removes health spends the cooldown (shared by melee hits, arrow hits and block impacts); cancelled or zero-damage hits do not, and a cooling-down enchant sends no proc notification. The gate is damage before absorption, so a hit fully soaked by absorption still fires it and spends the cooldown (the sim matches). The cooldown is spent when the blast is accepted at `MONITOR`, so a later cancel (Undying, Feign Death) or a blast Creeper Armor reduces to zero still spends it. Boom stays the big proc-based explosion. |
+| **Hellfire** (`HELLFIRE`) | Elite | 5 | On landed hit (`MONITOR`, melee or projectile; 5 procs/s cap) | Direct landed target only: ignites it for `3.0s` and applies `Cauterize`, a `5.0s` healing-received reduction of `[10, 20, 30, 40, 50]%` at levels I–V. No blast, no bystanders and no block-impact effect; stacks with `Blight` using the strongest active reduction. |
 | **Sniper** (`SNIPER`) | Legendary | 5 | On-hit, projectile-only | With `>= 0.9` draw (or Quickdraw) hitting top `25%` of hitbox, multiplies damage by `[1.5, 2.0, 2.5, 3.0, 3.5]×`. |
 | **Virus** (`VIRUS`) | Unique | 4 | On-hit, melee or projectile (`8% + 4%/lvl`) | Extends active timed Poison/Wither by `[25, 50, 75, 100]%` (cap `20s`) and strips `REGENERATION`. |
 | **Teleportation** (`TELEPORTATION`) | Unique | 5 | On-ally-arrow-hit (`8% + 4%/lvl`) | Teleports shooter to safe spot within `2` blocks of hit ally if within `30` blocks (`10s` CD). |
@@ -244,6 +252,12 @@ Cross-delivery combat stages resolve both melee and projectile hits through `Wea
 | **Straight Shot** (`STRAIGHT_SHOT`) | Elite | 1 | On-shoot | Disables arrow gravity and removes arrow after `10s`. |
 | **Tether** (`TETHER`) | Ultimate | 2 | `MONITOR`, melee or projectile (`10% + 10%/lvl`) | Stops player sprinting & blocks re-sprint for `20 * level` ticks (`SLOWNESS II` on mobs). Per-attacker cooldown is twice the effect duration (default `[2, 4]s`). |
 | **Quickdraw** (`QUICKDRAW`) | Ultimate | 3 | On-shoot | A partial release at `>= 70% - 10% * (level - 1)` draw (min `30%`) fires at full-draw velocity, counts as full draw for Sniper, and enables Overdraw's earlier ramp. A full-draw release does not roll Quickdraw but can still use its earlier Overdraw ramp. |
+
+> **Upgrading an existing server (Hellfire):** Hellfire is now a direct-target effect only; it no longer creates a `2`-block blast or direct blast damage. Copy its `Tuning` block (`Ignite-Seconds: 3.0`, `Heal-Reduction-PP: 10`, `Cauterize-Seconds: 5`) and `Info.Description` from the updated example into your live `Enchantments.yml`, and remove the retired `Radius`, `Base-Damage-HP` and `Damage-Per-Level-HP` keys. `Infernal` and `Explosive` lore no longer lists Hellfire as a stacking blast.
+
+> **Upgrading an existing server (Boom):** Boom is now an extra explosion after a landed melee or arrow hit instead of an impact explosion before the arrow, and it still triggers when an arrow hits a block. Its `Tuning`, chance and `Enchantment-Type: 'Bow'` are unchanged, so live configs keep `Bow`: normal books still apply Boom only to bows. A Boom that an admin command added to a sword or axe now also works on landed melee hits. Boom's blast now also applies the weapon's status-only bow enchants to the entities it strikes (see the Boom row). Merge the updated `Info.Description` into your live `Enchantments.yml` (the old lore says arrow impacts explode and the arrow still hits, and does not mention statuses).
+
+> **Upgrading an existing server (Explosive):** Explosive is now a small, reliable blast instead of a rare big one. Copy its new `Tuning` block into your live `Enchantments.yml` (`Radius: 2.0` from `3.0`, `Base-Damage-HP: 1.5` from `3.0`, `Damage-Per-Level-HP: 0.25` from `0.5`, and the new `Cooldown-Seconds: 3.0`), delete its `Chance-System` block (the old `8% + 3%/lvl`; Explosive no longer rolls a chance, so a leftover block is ignored) and merge the updated `Info.Description`. Without the new keys the defaults apply and a missing `Cooldown-Seconds` logs a warning. It stays `Enchantment-Type: 'Bow'`, Simple, max V.
 
 ---
 

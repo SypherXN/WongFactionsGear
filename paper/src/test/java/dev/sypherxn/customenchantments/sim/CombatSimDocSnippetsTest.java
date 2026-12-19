@@ -71,12 +71,12 @@ class CombatSimDocSnippetsTest {
         final WinRate bowRate = new Matchup(tuning, headshots, new CombatResolver()).run(sniper, tank, 200, 1L);
         // ----------------------------------------------------------------------------------------
         assertAll(
-                () -> assertEquals(new WinRate(100, 99, 1), rate, "default"),
-                () -> assertEquals(0.5025, scoreA, 1e-12),
+                () -> assertEquals(new WinRate(40, 158, 2), rate, "default"),
+                () -> assertEquals(0.205, scoreA, 1e-12),
                 () -> assertEquals(rate, crouched, "explicit crouching"),
-                () -> assertEquals(new WinRate(123, 77, 0), stood, "standing"),
+                () -> assertEquals(new WinRate(64, 135, 1), stood, "standing"),
                 () -> assertEquals(rate, parallel, "parallel"),
-                () -> assertEquals(new WinRate(85, 114, 1), noCombos, "no combos"),
+                () -> assertEquals(new WinRate(65, 132, 3), noCombos, "no combos"),
                 () -> assertEquals(new WinRate(194, 6, 0), bowRate, "bow with headshots"));
     }
 

@@ -5,6 +5,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.CreeperArmorSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.HardenedSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.MetaphysicalSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.RagdollSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.StormcallerSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import org.junit.jupiter.api.Test;
 
@@ -458,6 +459,64 @@ class ArmorEnchantLogicTest2 {
                 "only a hit that landed pushes");
         assertTrue(handler.contains("getScheduler().runDelayed(this.plugin"), "delayed work uses the entity scheduler");
         assertTrue(handler.contains("getVelocity().add("), "added after vanilla knockback, not replacing it");
+    }
+
+    // ---- Stormcaller: per-wearer cooldown, default 5 s ----
+
+    @Test
+    void stormcallerCooldownIsFiveSecondsPerWearerAndSharedAcrossPieces() {
+        final StormcallerSettings settings = StormcallerSettings.DEFAULTS;
+        final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
+
+        assertEquals(5.0, settings.cooldownSeconds(), EPS);
+        assertFalse(settings.onCooldown(cooldowns, A, 100L), "never fired");
+        assertTrue(settings.claim(cooldowns, A, 100L));
+        assertTrue(settings.onCooldown(cooldowns, A, 100L + 5 * SECOND - 1L), "one nanosecond early");
+        assertFalse(settings.claim(cooldowns, A, 100L + 5 * SECOND - 1L));
+        assertFalse(settings.onCooldown(cooldowns, B, 100L + 5L), "another wearer is independent");
+        assertTrue(settings.claim(cooldowns, B, 100L + 5L));
+        assertFalse(settings.onCooldown(cooldowns, A, 100L + 5 * SECOND), "inclusive at exactly 5 s");
+        assertTrue(settings.claim(cooldowns, A, 100L + 5 * SECOND));
+    }
+
+    @Test
+    void stormcallerCooldownZeroDisablesItAndBadValuesAreRejected() {
+        final StormcallerSettings off = new StormcallerSettings(0.0);
+        final Map<UUID, Long> cooldowns = new ConcurrentHashMap<>();
+
+        assertTrue(off.claim(cooldowns, A, 100L));
+        assertFalse(off.onCooldown(cooldowns, A, 100L));
+        assertTrue(off.claim(cooldowns, A, 100L));
+        assertThrows(IllegalArgumentException.class, () -> new StormcallerSettings(-1.0));
+        assertThrows(IllegalArgumentException.class, () -> new StormcallerSettings(601.0));
+        assertThrows(IllegalArgumentException.class, () -> new StormcallerSettings(Double.NaN));
+    }
+
+    @Test
+    void stormcallerChecksTheCooldownBeforeTheRollAndSpendsItOnlyWhenTheBoltStrikes() throws IOException {
+        final String armor = read(ARMOR_SOURCE);
+        final int check = armor.indexOf("stormcaller.onCooldown(this.stormcallerCooldowns");
+        final int roll = armor.indexOf("EnchantUtils.isEventActive(CEnchantments.STORMCALLER");
+        final int claim = armor.indexOf("stormcaller.claim(this.stormcallerCooldowns");
+        final int strike = armor.indexOf("this.methods.lightning(damager)");
+
+        assertTrue(check > 0 && roll > check, "the cooldown is read before the chance roll and use event");
+        assertTrue(claim > roll && claim < strike, "claimed after the roll, before the bolt strikes");
+        assertTrue(armor.substring(roll, claim).contains("Bukkit.isOwnedByCurrentRegion(damager)"),
+                "the region guard passes before the cooldown is spent");
+        assertTrue(armor.contains("this.stormcallerCooldowns.remove(id)"), "cleared with the wearer's fight state");
+        assertTrue(armor.contains("this.stormcallerCooldowns.clear()"), "cleared on stop");
+        assertTrue(read(UTILS + "StormcallerSettings.java").contains("import") && !read(UTILS + "StormcallerSettings.java").contains("import org.bukkit"));
+    }
+
+    @Test
+    void stormcallerCooldownShipsInYamlAndIsReadByTuningConfig() throws IOException {
+        final String yaml = read(ENCHANTMENTS_YML);
+
+        assertEquals("5.0", value(yaml, "Stormcaller", "Cooldown-Seconds"));
+        assertEquals(StormcallerSettings.DEFAULTS.cooldownSeconds(),
+                Double.parseDouble(value(yaml, "Stormcaller", "Cooldown-Seconds")), EPS);
+        assertTrue(read(UTILS + "TuningConfig.java").contains("\"Stormcaller.Cooldown-Seconds\""));
     }
 
     // ---- Metaphysical: Ultimate, IV, boots only, [30, 50, 70, 90]% ----

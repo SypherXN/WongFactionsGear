@@ -50,13 +50,14 @@ final class BowEffects {
 
     static ExplosiveSettings explosiveSettings(final SimTuning tuning) {
         final var t = tuning.enchant("Explosive").tuning();
-        return new ExplosiveSettings(t.number("Radius"), t.number("Base-Damage-HP"), t.number("Damage-Per-Level-HP"));
+        return new ExplosiveSettings(t.number("Radius"), t.number("Base-Damage-HP"), t.number("Damage-Per-Level-HP"),
+                t.number("Cooldown-Seconds"));
     }
 
     static HellfireSettings hellfireSettings(final SimTuning tuning) {
         final var t = tuning.enchant("Hellfire").tuning();
-        return new HellfireSettings(t.number("Radius"), t.number("Base-Damage-HP"),
-                t.number("Damage-Per-Level-HP"), t.number("Ignite-Seconds"));
+        return new HellfireSettings(t.number("Ignite-Seconds"), t.number("Heal-Reduction-PP"),
+                t.number("Cauterize-Seconds"));
     }
 
     static double venomBurst(final int level) {
@@ -97,12 +98,16 @@ final class BowEffects {
         return explosiveSettings(tuning).damageHp(level);
     }
 
-    static double hellfireDamage(final SimTuning tuning, final int level) {
-        return hellfireSettings(tuning).damageHp(level);
-    }
-
     static int hellfireFireTicks(final SimTuning tuning) {
         return hellfireSettings(tuning).fireTicks();
+    }
+
+    static double hellfireHealReduction(final SimTuning tuning, final int level) {
+        return hellfireSettings(tuning).healReduction(level);
+    }
+
+    static int hellfireCauterizeTicks(final SimTuning tuning) {
+        return hellfireSettings(tuning).cauterizeTicks();
     }
 
     static double boomDamage(final SimTuning tuning) {

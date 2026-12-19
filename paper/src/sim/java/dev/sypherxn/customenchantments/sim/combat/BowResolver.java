@@ -193,16 +193,6 @@ public final class BowResolver implements HitResolver {
         final State attackerState = state(attacker);
         final State defenderState = state(defender);
         final long nowMillis = hit.tick() * 50L;
-        final int boomLevel = weapon.enchants().getOrDefault("Boom", 0);
-        if (procs(hit, "Boom", boomLevel, 1.0)) {
-            // Boom is a separate impact hit before the arrow's own damage event.
-            final double blast = BowEffects.boomDamage(tuning);
-            creeperHeal(hit, defenderState);
-            attributeDirect(hit, defender, "Boom", BowDefense.reduceFoldedBlast(tuning, defender.setup(), blast));
-            trace(hit, Lane.BOOM, blast);
-            if (!defender.alive()) return;
-        }
-
         final var attempt = saves.begin(hit, roll, doubleRoll);
         attempt.refreshCurse();
 
@@ -313,7 +303,7 @@ public final class BowResolver implements HitResolver {
         }
         trace(hit, Lane.ARROW_DEFLECT, base);
 
-        final Blasts blasts = rollBlasts(hit, weapon, attackerState);
+        final Blasts blasts = rollBlasts(hit, weapon);
         double foldedBase = base;
         if (blasts.damage > 0.0) {
             foldedBase += blasts.damage;
@@ -339,9 +329,19 @@ public final class BowResolver implements HitResolver {
             final double healthBefore = defender.health();
             defender.applyMitigated(outcome.damage().absorbed(), outcome.damage().healthLoss());
             final double healthLoss = outcome.damage().healthLoss();
+            // Explosive spends its cooldown on a landed hit that did damage before absorption (Paper's
+            // effectiveDamage gate): health loss or absorbed HP. A cancelled or zero-damage hit spends nothing.
+            if (blasts.explosiveLevel > 0 && (healthLoss > 0.0 || outcome.damage().absorbed() > 0.0)) {
+                attacker.claimExplosive(nowMillis, BowEffects.explosiveSettings(tuning).cooldownMillis());
+            }
             effects.armorVulnerability(hit, outcome.base(), outcome.damage());
             effects.armorWear(hit, outcome.base(), outcome.damage());
             effects.supportHit(hit, outcome.damage());
+
+            final int hellfireLevel = weapon.enchants().getOrDefault("Hellfire", 0);
+            if (healthLoss > 0.0 && hellfireLevel > 0 && procs(hit, "Hellfire", hellfireLevel, 1.0)) {
+                applyHellfireDirect(hit, tuning, attacker, defender, attackerState, hellfireLevel);
+            }
 
             if (venomProc && defender.alive()) {
                 effects.applyPoison(defender, attacker, venomLevel, 2 * TICKS_PER_SECOND, hit.tick());
@@ -379,14 +379,27 @@ public final class BowResolver implements HitResolver {
 
         }
         attempt.resolved(outcome.damage().healthLoss());
+
+        // Boom is a separate explosion after the landed arrow hit, never part of its damage.
+        if (!outcome.cancelled()) boomAfterHit(hit, outcome.damage().healthLoss());
+    }
+
+    /** Boom's post-hit explosion for a landed hit; package-visible for the melee-parity tests. */
+    double boomAfterHit(final Hit hit, final double healthLoss) {
+        final State defenderState = state(hit.defender());
+        final double blast = BoomBlast.afterHit(hit, healthLoss, roll, () -> creeperHeal(hit, defenderState),
+                hooks::retaliation);
+        if (blast > 0.0) trace(hit, Lane.BOOM, blast);
+        return blast;
     }
 
     private static final class Blasts {
         double damage;
         int fireTicks;
+        int explosiveLevel;
     }
 
-    private Blasts rollBlasts(final Hit hit, final Weapon weapon, final State attackerState) {
+    private Blasts rollBlasts(final Hit hit, final Weapon weapon) {
         final Blasts result = new Blasts();
         final int infernalLevel = weapon.enchants().getOrDefault("Infernal", 0);
         if (procs(hit, "Infernal", infernalLevel, 1.0)) {
@@ -394,16 +407,27 @@ public final class BowResolver implements HitResolver {
             result.fireTicks = Math.max(result.fireTicks, BowEffects.infernalFireTicks(hit.tuning(), infernalLevel));
         }
         final int explosiveLevel = weapon.enchants().getOrDefault("Explosive", 0);
-        if (procs(hit, "Explosive", explosiveLevel, 1.0)) {
+        // Reliable, not chance-based: it fires whenever the shooter's shared cooldown is ready.
+        if (hit.attacker().explosiveReady(hit.tick() * 50L) && MeleeLanes.available(hit, "Explosive", explosiveLevel)) {
             result.damage += BowEffects.explosiveDamage(hit.tuning(), explosiveLevel);
-        }
-        final int hellfireLevel = weapon.enchants().getOrDefault("Hellfire", 0);
-        if (hellfireLevel > 0 && procs(hit, "Hellfire", hellfireLevel, 1.0)
-                && claimHellfire(attackerState, hit.tick())) {
-            result.damage += BowEffects.hellfireDamage(hit.tuning(), hellfireLevel);
-            result.fireTicks = Math.max(result.fireTicks, BowEffects.hellfireFireTicks(hit.tuning()));
+            result.explosiveLevel = explosiveLevel;
         }
         return result;
+    }
+
+    /** Direct landed target only: ignite and Cauterize, claiming the per-shooter cap once. */
+    private void applyHellfireDirect(final Hit hit, final SimTuning tuning, final FighterState attacker,
+                                     final FighterState defender, final State attackerState, final int level) {
+        final int fireTicks = BowEffects.hellfireFireTicks(tuning);
+        final double reduction = BowEffects.hellfireHealReduction(tuning, level);
+        final int cauterizeTicks = BowEffects.hellfireCauterizeTicks(tuning);
+        final boolean ignites = fireTicks > 0;
+        final boolean cauterizes = reduction > 0.0 && cauterizeTicks > 0;
+        if (!ignites && !cauterizes) return;
+        if (!claimHellfire(attackerState, hit.tick())) return;
+
+        if (ignites) effects.applyFire(defender, attacker, fireTicks, hit.tick(), false);
+        if (cauterizes) defender.cauterize(reduction, cauterizeTicks);
     }
 
     boolean claimHellfire(final FighterState shooter, final int tick) {
@@ -426,17 +450,6 @@ public final class BowResolver implements HitResolver {
         final UnfocusSettings.Effect next = settings.refresh(previous, level, nowMillis);
         state.unfocusReductionPp = next.reductionPp();
         state.unfocusUntilMillis = next.expiryMillis();
-    }
-
-    private void attributeDirect(final Hit hit, final FighterState victim, final String effect, final double damage) {
-        if (!victim.alive() || !(damage > 0.0)) return;
-        final double beforeHp = victim.health();
-        final double beforeAbsorption = victim.absorption();
-        final Result result = VanillaDamage.mitigate(damage, 0.0, 0.0, victim.setup().protection(), 0,
-                false, victim.level(Status.RESISTANCE), beforeAbsorption);
-        victim.applyMitigated(result.absorbed(), result.healthLoss());
-        hooks.retaliation(hit, effect,
-                new Result(beforeAbsorption - victim.absorption(), beforeHp - victim.health()));
     }
 
     private static void creeperHeal(final Hit hit, final State state) {

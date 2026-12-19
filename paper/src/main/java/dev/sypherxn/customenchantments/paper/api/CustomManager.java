@@ -842,8 +842,8 @@ public class CustomManager {
     /**
      * @param worn whether every entry belongs to an enchant the player is wearing. Only Health
      * Boost reads it: {@link #getUpdatedEffects(Player, ItemStack, ItemStack, CEnchantments)}
-     * reports an enchant the player does not wear as 0, so a worn Health Boost at 0 is Overload I
-     * or Ninja I, while every other type keeps treating 0 as an absent enchant.
+     * reports an enchant the player does not wear as 0, so a worn Health Boost at 0 is Overload I,
+     * while every other type keeps treating 0 as an absent enchant.
      */
     private void checkPotions(Map<PotionEffectType, Integer> effects, Player player, Set<PotionEffectType> hulk, final boolean worn) {
         final int hulkDuration = TuningConfig.fork().hulkDurationTicks();
@@ -867,7 +867,7 @@ public class CustomManager {
             }
 
             player.removePotionEffect(key);
-            // Health Boost I (Overload I, Ninja I) is amplifier 0, which is also what
+            // Health Boost I (Overload I) is amplifier 0, which is also what
             // getUpdatedEffects reports for an absent enchant. Only a worn Health Boost is
             // applied from 0; every other type keeps the old "0 means absent" skip, so a
             // Springs I or other amplifier-0 effect is refreshed exactly as before.
@@ -964,9 +964,7 @@ public class CustomManager {
         enchants.put(CEnchantments.OVERLOAD, new HashMap<>());
         enchants.get(CEnchantments.OVERLOAD).put(PotionEffectType.HEALTH_BOOST, -1);
 
-        enchants.put(CEnchantments.NINJA, new HashMap<>());
-        enchants.get(CEnchantments.NINJA).put(PotionEffectType.HEALTH_BOOST, -1);
-        enchants.get(CEnchantments.NINJA).put(PotionEffectType.SPEED, -1);
+        // Ninja is a double-jump dash now: it has no worn potion effects.
 
         // Insomnia is a sword proc now: it has no worn potion effects.
 

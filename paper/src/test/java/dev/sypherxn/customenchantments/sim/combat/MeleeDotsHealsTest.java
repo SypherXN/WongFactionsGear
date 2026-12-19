@@ -1,5 +1,6 @@
 package dev.sypherxn.customenchantments.sim.combat;
 
+import dev.sypherxn.customenchantments.paper.api.utils.HitState;
 import dev.sypherxn.customenchantments.paper.api.utils.VanillaMitigation.Result;
 import dev.sypherxn.customenchantments.sim.combat.FighterState.Status;
 import dev.sypherxn.customenchantments.sim.combat.HitResolver.Hit;
@@ -226,7 +227,7 @@ class MeleeDotsHealsTest {
     }
 
     @Test
-    void lifestealAndEnlightenedHealImmediatelyAndVampireSkipsPendingRolls() {
+    void zeroLossLifestealAndEnlightenedHealImmediatelyAndVampireSkipsPendingRolls() {
         final var attacker = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Lifesteal", 5, "Vampire", 3)));
         final var defender = fighter(SWORD.withPiece(ArmorSlot.FEET, armor(Map.of("Enlightened", 5)))
                 .withPiece(ArmorSlot.HEAD, armor(Map.of("Enlightened", 2))));
@@ -237,13 +238,15 @@ class MeleeDotsHealsTest {
         final var probe = new Probe();
         probe.monitorBase = 0.0;
         probe.swing(attacker, defender, 0, 35, 15, 30, 15);
-        assertEquals(20.0, attacker.health()); // Lifesteal is 1 HP/level, capped without spending absorption.
+        assertEquals(18.0, attacker.health()); // Lifesteal procced but the hit dealt no health damage: no heal.
         assertEquals(20.0, defender.health()); // both Enlightened pieces contributed 5 + 2 HP, capped at 20.
         assertEquals(4.0, attacker.absorption());
         assertEquals(4.0, defender.absorption());
+        attacker.heal(2.0); // restore the setup so the Vampire cap assertions below are unchanged
 
         probe.advance(attacker, defender, 1, 10);
         probe.swing(attacker, defender, 10, 99, 99, 99); // Lifesteal and Enlightened roll, pending Vampire does not.
+        // (no damage is dealt, so Lifesteal could not have healed even had it procced)
         attacker.damage(5.0);
         assertEquals(19.0, attacker.health());
         probe.advance(attacker, defender, 11, 59);
@@ -256,6 +259,78 @@ class MeleeDotsHealsTest {
         probe.advance(attacker, defender, 61, 120);
         assertEquals(15.0, attacker.health()); // a new pending heal after the first one cleared; III heals exactly 3
         assertEquals(11, probe.draws);
+    }
+
+    @Test
+    void lifestealHealsTheConfiguredShareOfActualHealthLossPerLevel() {
+        final double[] shares = {0.20, 0.30, 0.40, 0.50, 0.60};
+        for (int level = 1; level <= 5; level++) {
+            final var attacker = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Lifesteal", level)));
+            final var defender = fighter(SWORD);
+            attacker.damage(15.0);
+            final var probe = new Probe();
+            probe.monitorBase = 8.0;
+            final double loss = CombatMath.mitigateMelee(hit(attacker, defender, 0), 8.0).healthLoss();
+            assertTrue(loss > 1.0);
+            probe.swing(attacker, defender, 0, 0);
+            assertEquals(20.0 - loss, defender.health(), EPS);
+            assertEquals(5.0 + shares[level - 1] * loss, attacker.health(), EPS, "Lifesteal " + level);
+        }
+    }
+
+    @Test
+    void lifestealIsCappedByMaxHealthAndByTheVictimsRemainingHealth() {
+        final var wielder = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Lifesteal", 5)));
+        final var defender = fighter(SWORD);
+        wielder.damage(1.0);
+        final var probe = new Probe();
+        probe.monitorBase = 8.0;
+        probe.swing(wielder, defender, 0, 0);
+        assertEquals(20.0, wielder.health(), EPS); // 60% of the loss would overheal
+
+        final var lethal = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Lifesteal", 5)));
+        final var dying = fighter(SWORD);
+        lethal.damage(15.0);
+        dying.damage(18.0); // 2 HP left
+        probe.monitorBase = 20.0;
+        probe.swing(lethal, dying, 0, 0);
+        assertFalse(dying.alive());
+        assertEquals(5.0 + 0.6 * 2.0, lethal.health(), EPS); // only the health the victim had left counts
+    }
+
+    @Test
+    void lifestealHealsNothingOnACancelledHitButIsStillConsumed() {
+        final var attacker = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Lifesteal", 5)));
+        final var defender = fighter(SWORD);
+        attacker.damage(10.0);
+        final var cancelling = new Probe() {
+            @Override public boolean cancel(final Hit hit, final Lane checkpoint, final HitState state) {
+                return checkpoint == Lane.FEIGN_DEATH; // after the proc was accepted
+            }
+        };
+        cancelling.monitorBase = 8.0;
+        cancelling.swing(attacker, defender, 0, 0);
+        assertEquals(10.0, attacker.health(), EPS);
+        assertEquals(20.0, defender.health(), EPS);
+
+        // The dropped proc does not leak into the next landed hit that did not roll Lifesteal.
+        final var probe = new Probe();
+        probe.monitorBase = 8.0;
+        probe.swing(attacker, defender, 10, 99);
+        assertEquals(10.0, attacker.health(), EPS);
+    }
+
+    @Test
+    void lifestealHealIsReducedByBlightOnTheAttacker() {
+        final var attacker = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Lifesteal", 5)));
+        final var defender = fighter(SWORD);
+        attacker.damage(15.0);
+        attacker.blight(0.5, 200);
+        final var probe = new Probe();
+        probe.monitorBase = 8.0;
+        final double loss = CombatMath.mitigateMelee(hit(attacker, defender, 0), 8.0).healthLoss();
+        probe.swing(attacker, defender, 0, 0);
+        assertEquals(5.0 + 0.5 * 0.6 * loss, attacker.health(), EPS);
     }
 
     @Test
@@ -348,7 +423,7 @@ class MeleeDotsHealsTest {
 
     private record Pulse(int tick, Status status, Setup source, Result damage) {}
 
-    private static final class Probe implements MeleeResolver.Hooks {
+    private static class Probe implements MeleeResolver.Hooks {
         final ArrayDeque<Integer> rolls = new ArrayDeque<>();
         final List<Pulse> pulses = new ArrayList<>();
         final Map<Lane, Double> last = new EnumMap<>(Lane.class);

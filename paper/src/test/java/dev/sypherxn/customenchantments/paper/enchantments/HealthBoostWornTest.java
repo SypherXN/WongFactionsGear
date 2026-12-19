@@ -10,18 +10,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Overload and Ninja both grant Health Boost from worn armor, so two pieces can disagree
- * about its amplifier. The highest applicable level must be the one applied, no matter
- * which piece the collection loop reaches first, and a worn downgrade must really land
- * instead of staying at the level another piece granted earlier. A finite Health Boost (a
- * potion or another plugin's) is never hidden under the infinite worn one: the worn level
- * is handed over when that effect expires or when Ender Shift's own finite one ends early.
- * Replacing a level never takes away health the new max still allows, and never heals
- * damage. The decision is tested directly; the wiring is read as source text, in the style
- * of AntiGravityTest. No Bukkit server is loaded.
+ * Overload still grants Health Boost from worn armor; Ninja no longer maps to any worn
+ * potion effect (it is a double-jump dash instead). Two worn Health Boost sources still
+ * cannot disagree about the amplifier: the highest applicable level must be the one
+ * applied, no matter which piece the collection loop reaches first, and a worn downgrade
+ * must really land instead of staying at the level another piece granted earlier. A finite
+ * Health Boost (a potion or another plugin's) is never hidden under the infinite worn one:
+ * the worn level is handed over when that effect expires or when Ender Shift's own finite
+ * one ends early. Replacing a level never takes away health the new max still allows, and
+ * never heals damage. The decision is tested directly; the wiring is read as source text,
+ * in the style of AntiGravityTest. No Bukkit server is loaded.
  */
 class HealthBoostWornTest {
 
@@ -30,18 +32,18 @@ class HealthBoostWornTest {
     private static final String ARMOR = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorEnchantments.java";
 
     @Test
-    void overloadAndNinjaMapALevelToTheSameHealthBoostAmplifier() throws IOException {
+    void overloadMapsHealthBoostAndNinjaHasNoWornPotion() throws IOException {
         final String manager = read(MANAGER);
         final int overload = healthBoostOffset(manager, "OVERLOAD");
-        final int ninja = healthBoostOffset(manager, "NINJA");
 
-        // Same offset, so the highest worn level is the strongest Health Boost.
         assertEquals(-1, overload, "Overload I is Health Boost I");
-        assertEquals(-1, ninja, "Ninja I is Health Boost I");
-
         assertEquals(0, ArmorEnchantments.jumpAmplifier(1, overload), "Overload I is amplifier 0");
         assertEquals(2, ArmorEnchantments.jumpAmplifier(3, overload), "Overload III is amplifier 2");
-        assertEquals(1, ArmorEnchantments.jumpAmplifier(2, ninja), "Ninja II is amplifier 1");
+
+        // Ninja's old infinite Speed and Health Boost are gone: it is a double-jump dash now.
+        assertFalse(manager.contains("CEnchantments.NINJA"), "Ninja must have no worn potion mapping");
+        assertFalse(manager.contains("NINJA).put(PotionEffectType.HEALTH_BOOST"), "Ninja no longer grants Health Boost");
+        assertFalse(manager.contains("NINJA).put(PotionEffectType.SPEED"), "Ninja no longer grants Speed");
     }
 
     @Test

@@ -65,8 +65,9 @@ class CombatOrderGuardTest {
         final String resolve = text.substring(text.indexOf("public void resolve("), text.indexOf("record Fold("));
         assertInOrder(resolve, "MeleeResolver.resolve",
                 "CombatMath.serverMelee(", "CombatMath.tenacityBase(", "StrengthDamage.strengthDamage(",
-                "attempt.bulwark(", "highest(hit, afterBulwark, attempt)", "foldDoubleStrike(",
-                "effects.bleed(", "attempt.monitor(", "effects.fireAspect(");
+                "attempt.bulwark(", "highest(hit, afterBulwark, attempt, secondHit)", "hooks.monitor(",
+                "effects.bleed(", "attempt.monitor(", "stateEffects.claimDoubleStrike(",
+                "effects.fireAspect(");
     }
 
     @Test

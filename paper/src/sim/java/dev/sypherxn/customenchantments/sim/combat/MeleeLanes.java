@@ -31,14 +31,16 @@ final class MeleeLanes {
     private final Hooks hooks;
     private final ToIntFunction<Hit> roll;
     private final MeleeStateEffects stateEffects;
+    private final boolean secondHit;
 
     MeleeLanes(final Hit hit, final HitState damage, final Hooks hooks, final ToIntFunction<Hit> roll,
-               final MeleeStateEffects stateEffects) {
+               final MeleeStateEffects stateEffects, final boolean secondHit) {
         this.hit = hit;
         this.damage = damage;
         this.hooks = hooks;
         this.roll = roll;
         this.stateEffects = stateEffects;
+        this.secondHit = secondHit;
     }
 
     private Values tuning(final String name) { return hit.tuning().enchant(name).tuning(); }
@@ -48,6 +50,14 @@ final class MeleeLanes {
 
     boolean procs(final String name, final int level) {
         return procs(hit, name, level, roll);
+    }
+
+    /**
+     * Eligible and enabled, with no chance roll even if the YAML still carries a
+     * {@code Chance-System} block: for always-on enchants whose Paper enum has no chance system.
+     */
+    static boolean available(final Hit hit, final String name, final int level) {
+        return level >= 1 && hit.policy().enchantEligible(name) && hit.tuning().enchant(name).enabled();
     }
 
     static boolean procs(final Hit hit, final String name, final int level, final ToIntFunction<Hit> roll) {
@@ -160,7 +170,7 @@ final class MeleeLanes {
             damage.addBonus(new ThunderingBlowSettings(tuning("Thundering Blow").number("HP-Per-Level")).bonusHp(thundering));
         }
         trace(Lane.THUNDERING_BLOW);
-        return sword ? stateEffects.procDoubleStrike(hit, damage.doubleStrikeBase()) : 0.0;
+        return sword ? stateEffects.procDoubleStrike(hit, damage.doubleStrikeBase(), secondHit) : 0.0;
     }
 
     boolean armor(final MeleeSaves.Attempt saves, final MeleeEffects effects) {

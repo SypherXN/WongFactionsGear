@@ -37,7 +37,7 @@ public enum CEnchantments {
     LONGBOW("Longbow", "Bow"),
     EAGLE_EYE("Eagle Eye", "Bow", 6, 3),
     INFERNAL("Infernal", "Bow", 6, 3),
-    EXPLOSIVE("Explosive", "Bow", 8, 3),
+    EXPLOSIVE("Explosive", "Bow"),
     HELLFIRE("Hellfire", "Bow"),
     SNIPER("Sniper", "Bow"),
     VIRUS("Virus", "Bow", 8, 4),

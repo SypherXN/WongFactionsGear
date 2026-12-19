@@ -52,6 +52,8 @@ public final class MeleeResolver implements HitResolver {
     private final MeleeStateEffects stateEffects;
     // FighterState identities are trial-local. Weak keys avoid keeping completed trials alive.
     private final Map<FighterState, Rage> rage = Collections.synchronizedMap(new WeakHashMap<>());
+    // Creeper Armor's heal cooldown for Boom blasts landed by melee hits.
+    private final Map<FighterState, Long> creeperHeals = Collections.synchronizedMap(new WeakHashMap<>());
 
     public MeleeResolver() { this(NO_HOOKS); }
 
@@ -79,12 +81,18 @@ public final class MeleeResolver implements HitResolver {
 
     @Override
     public void resolve(final Hit hit) {
+        resolve(hit, false, 0.0);
+    }
+
+    /** {@code secondHit} resolves Double Strike's scripted hit from {@code seededBase} (the event's starting damage). */
+    private void resolve(final Hit hit, final boolean secondHit, final double seededBase) {
         if (!melee(hit)) return;
 
         final var attempt = saves.begin(hit, roll, combinedRoll);
         attempt.refreshCurse();
         final int strength = hit.attacker().level(FighterState.Status.STRENGTH);
-        final double server = CombatMath.serverMelee(hit, strength, hooks.critical(hit));
+        final double server = secondHit ? CombatMath.safeBase(seededBase)
+                : CombatMath.serverMelee(hit, strength, hooks.critical(hit));
         hooks.trace(hit, Lane.SERVER, server);
         final double afterTenacity = CombatMath.tenacityBase(hit, server);
         hooks.trace(hit, Lane.TENACITY, afterTenacity);
@@ -95,24 +103,41 @@ public final class MeleeResolver implements HitResolver {
         final double afterBulwark = CombatMath.safeBase(hooks.bulwark(hit, attempt.bulwark(trimmed)));
         hooks.trace(hit, Lane.BULWARK, afterBulwark);
 
-        final Fold fold = highest(hit, afterBulwark, attempt);
+        final Fold fold = highest(hit, afterBulwark, attempt, secondHit);
         if (fold.cancelled) {
+            effects.dropLifesteal(hit);
             attempt.resolveReflection();
             attempt.resolved(0.0);
             return;
         }
 
-        final double monitoredBase = CombatMath.safeBase(hooks.monitor(hit, fold.preArmor, fold.doubleStrikeBase));
-        final double base = stateEffects.foldDoubleStrike(hit, fold.pendingStrike, monitoredBase,
-                () -> attempt.finalHpLoss(monitoredBase));
+        final double base = CombatMath.safeBase(hooks.monitor(hit, fold.preArmor, fold.doubleStrikeBase));
         // Armor's Blood Lust observer is registered before Axe's Bleed observer.
         final int bloodLustStacks = hit.defender().effects().level(FighterState.Status.BLEED, hit.tick());
         // Axe's annotated MONITOR observer precedes the late Feign retry and Undying.
         effects.bleed(hit, () -> attempt.finalHpLoss(base));
-        final var outcome = attempt.monitor(base);
+        // Explosive (cross-delivered bow enchant) folds its small blast into this hit; Creeper Armor trims it.
+        final double blast = explosiveBlast(hit);
+        double foldedBase = base;
+        if (blast > 0.0) {
+            final double removed = blast - BowDefense.reduceFoldedBlast(hit.tuning(), hit.defender().setup(), blast);
+            foldedBase = CombatMath.safeBase(base + blast - removed);
+            if (removed > 0.0) creeperHeal(hit);
+        }
+        final var outcome = attempt.monitor(foldedBase);
         hooks.trace(hit, Lane.MONITOR, outcome.base());
+        final double secondHitBase = secondHit ? 0.0
+                : stateEffects.claimDoubleStrike(hit, fold.pendingStrike, outcome);
+        if (outcome.cancelled()) effects.dropLifesteal(hit);
         if (!outcome.cancelled()) {
+            final double defenderHealthBefore = hit.defender().health();
             hit.defender().applyMitigated(outcome.damage().absorbed(), outcome.damage().healthLoss());
+            // Explosive's cooldown is spent by a landed hit that did damage before absorption (health loss
+            // or absorbed HP), matching Paper's effectiveDamage gate.
+            if (blast > 0.0 && (outcome.damage().healthLoss() > 0.0 || outcome.damage().absorbed() > 0.0)) {
+                hit.attacker().claimExplosive(hit.tick() * 50L, BowEffects.explosiveSettings(hit.tuning()).cooldownMillis());
+            }
+            effects.lifesteal(hit, outcome.damage().healthLoss(), defenderHealthBefore);
             effects.fireAspect(hit, outcome.damage());
             effects.bloodLustHit(hit, outcome.damage(), bloodLustStacks);
             effects.armorVulnerability(hit, outcome.base(), outcome.damage());
@@ -129,21 +154,53 @@ public final class MeleeResolver implements HitResolver {
         }
         stateEffects.thorns(hit, outcome);
         attempt.resolved(outcome.damage().healthLoss());
+        // Boom (a bow enchant; on a melee weapon only when an admin command added it) explodes after the landed hit, before any
+        // Double Strike follow-up, which is the next tick's own full hit.
+        if (!outcome.cancelled()) boomAfterHit(hit, outcome.damage().healthLoss());
+        if (secondHitBase > 0.0 && hit.attacker().alive() && hit.defender().alive()) {
+            resolve(hit, true, secondHitBase);
+        }
+    }
+
+    /** Explosive's blast HP for this melee hit: reliable, gated only by the shooter's shared cooldown. */
+    private double explosiveBlast(final Hit hit) {
+        final FighterState attacker = hit.attacker();
+        final int level = attacker.setup().weapon().enchants().getOrDefault("Explosive", 0);
+        if (!attacker.explosiveReady(hit.tick() * 50L) || !MeleeLanes.available(hit, "Explosive", level)) return 0.0;
+        return BowEffects.explosiveDamage(hit.tuning(), level);
+    }
+
+    /** Boom's post-hit explosion for a landed melee hit; the blast never rolls on-hit enchants again. */
+    double boomAfterHit(final Hit hit, final double healthLoss) {
+        return BoomBlast.afterHit(hit, healthLoss, roll, () -> creeperHeal(hit), hooks::retaliation);
+    }
+
+    private void creeperHeal(final Hit hit) {
+        final FighterState defender = hit.defender();
+        final int level = BowDefense.creeperArmorHighestLevel(defender.setup());
+        if (level < 3) return;
+        final long now = hit.tick() * 50_000_000L;
+        final Long last = creeperHeals.get(defender);
+        final double heal = BowDefense.creeperArmorSettings(hit.tuning()).healAmount(level, last, now,
+                defender.health(), defender.maxHealth());
+        if (heal <= 0.0) return;
+        defender.heal(heal);
+        creeperHeals.put(defender, now);
     }
 
     record Fold(double preArmor, double doubleStrikeBase, boolean cancelled, double pendingStrike, int repairLevel) {}
 
     /** Takes the already-adjusted NORMAL base so tests and later stages can reuse the HIGHEST fold. */
     Fold highest(final Hit hit, final double raw) {
-        return highest(hit, raw, saves.begin(hit, roll, combinedRoll));
+        return highest(hit, raw, saves.begin(hit, roll, combinedRoll), false);
     }
 
-    private Fold highest(final Hit hit, final double raw, final MeleeSaves.Attempt attempt) {
+    private Fold highest(final Hit hit, final double raw, final MeleeSaves.Attempt attempt, final boolean secondHit) {
         if (!melee(hit)) return new Fold(0.0, 0.0, true, 0.0, 0);
 
         final double original = CombatMath.safeBase(raw);
         final var state = new HitState(original, hit.tuning().damageModifiers().bonusDamageCapHp());
-        final var lanes = new MeleeLanes(hit, state, hooks, roll, stateEffects);
+        final var lanes = new MeleeLanes(hit, state, hooks, roll, stateEffects, secondHit);
         lanes.trace(Lane.PRE_HIGHEST);
         if (hooks.cancel(hit, Lane.PRE_HIGHEST, state) || attempt.negate(state.current())) return new Fold(0.0, 0.0, true, 0.0, 0);
 

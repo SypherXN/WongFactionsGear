@@ -75,7 +75,7 @@ class ParallelDeterminismTest {
     void theDocumentedFixedSeedResultHoldsAcrossThreadCounts() throws Exception {
         // The numbers pinned in docs/combat-sim.md (seed 1, 200 trials), reproduced on 1 and on 4 threads.
         for (final int threads : new int[]{1, 4}) {
-            assertEquals(new WinRate(100, 99, 1),
+            assertEquals(new WinRate(40, 158, 2),
                     matchup(threads).run(sample("sword-phantom"), sample("axe-yeti"), 200, 1L));
         }
     }

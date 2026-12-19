@@ -12,6 +12,7 @@ import dev.sypherxn.customenchantments.paper.api.managers.BowEnchantmentManager;
 import dev.sypherxn.customenchantments.paper.api.managers.ShopManager;
 import dev.sypherxn.customenchantments.paper.api.managers.WingsManager;
 import dev.sypherxn.customenchantments.paper.api.utils.BowUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.NinjaDash;
 import dev.sypherxn.customenchantments.paper.api.utils.SprintLock;
 import dev.sypherxn.customenchantments.paper.controllers.EnchantmentControl;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -38,6 +39,7 @@ public class Starter {
 
     // Plugin Utils.
     private BowUtils bowUtils;
+    private NinjaDash ninjaDash;
     private final SprintLock sprintLock = new SprintLock();
 
     // Plugin Support.
@@ -94,6 +96,7 @@ public class Starter {
 
         // Plugin Utils.
         this.bowUtils = new BowUtils();
+        this.ninjaDash = new NinjaDash(this.plugin, this);
 
         this.plugin.pluginManager.registerEvents(new EnchantmentControl(), this.plugin);
     }
@@ -174,5 +177,9 @@ public class Starter {
 
     public SprintLock getSprintLock() {
         return this.sprintLock;
+    }
+
+    public NinjaDash getNinjaDash() {
+        return this.ninjaDash;
     }
 }

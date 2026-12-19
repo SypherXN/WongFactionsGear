@@ -94,7 +94,8 @@ class CoverageGapsTest {
             "Arrow Break", // accepted but unmodeled; current locked axe loadouts do not carry it
             "Rogue",      // rear attacks are not possible
             "Clarity",    // blindness does not affect fixed targeting
-            "Gears"));    // speed does not affect fixed positioning or cadence
+            "Gears",      // speed does not affect fixed positioning or cadence
+            "Ninja"));    // double-jump dash needs spatial movement; no worn stat in the arena
 
     @Test
     void everyRosterEntryIsEitherModeledOrListedAsNaturallyInertWithAReason() {

@@ -70,7 +70,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
@@ -117,16 +116,26 @@ public class SwordEnchantments implements Listener {
     // removes its own token, and a death, quit or world change removes it to cancel the heal.
     private final ConcurrentHashMap<UUID, Object> vampirePending = new ConcurrentHashMap<>();
 
-    // Double Strike: a proc waits for MONITOR, so a hit cancelled after HIGHEST never deals the second hit.
+    // Double Strike: a proc waits for MONITOR, so a hit cancelled after HIGHEST never queues the second hit.
     private final Map<EntityDamageByEntityEvent, PendingStrike> pendingDoubleStrike = new ConcurrentHashMap<>();
+
+    // True only around the scheduled Double Strike second hit's damage call, so that hit cannot queue another.
+    private static final ThreadLocal<Boolean> DOUBLE_STRIKE_SECOND_HIT =
+            ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     // The record the cooldowns were claimed under; a reload publishes a new one.
     private volatile DoubleStrikeSettings doubleStrikeSettings;
 
     private volatile IceAspectSettings iceAspectSettings;
 
-    // The accepted second instance, in HP, folded into the event at MONITOR.
+    // The accepted second-hit amount, in HP, resolved on the next tick at MONITOR.
     private record PendingStrike(UUID attackerId, double amount) {}
+
+    // Lifesteal: an accepted proc waits for the explicit late MONITOR pass (registered in
+    // CustomEnchantments after Feign Death and Undying) so it reads the hit's final health loss.
+    private final Map<EntityDamageByEntityEvent, PendingLifesteal> pendingLifesteal = new ConcurrentHashMap<>();
+
+    private record PendingLifesteal(Player attacker, int level) {}
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDamage(EntityDamageByEntityEvent event) {
@@ -177,17 +186,10 @@ public class SwordEnchantments implements Listener {
         }
 
         if (damager.getHealth() > 0 && EnchantUtils.isEventActive(CEnchantments.LIFESTEAL, damager, item, enchantments)) {
-            final double heal = BlightState.reduced(damager, enchantments.get(CEnchantments.LIFESTEAL.getEnchantment()));
-
-            final double entityHealth = damager.getHealth();
-
-            Optional.ofNullable(damager.getAttribute(Attribute.MAX_HEALTH)).ifPresentOrElse(attribute -> {
-                final double maxHealth = attribute.getValue();
-
-                if (entityHealth + heal < maxHealth) damager.setHealth(entityHealth + heal);
-
-                if (entityHealth + heal >= maxHealth) damager.setHealth(maxHealth);
-            }, () -> this.fusion.log(Level.WARNING, "Player %s did not have the MAX_HEALTH attribute when using %s enchantment!", damager.getName(), "Lifesteal"));
+            // The proc is accepted here, but the heal waits for MONITOR: it is a share of the health
+            // the landed hit actually removed, which is unknown until every defense has run.
+            this.pendingLifesteal.put(event, new PendingLifesteal(damager,
+                    enchantments.get(CEnchantments.LIFESTEAL.getEnchantment())));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.NUTRITION, damager, item, enchantments)) {
@@ -321,10 +323,10 @@ public class SwordEnchantments implements Listener {
      * bonus draws on the one cumulative CE bonus budget
      * ({@link HitAccumulator#addBonus}), so no combination of lanes can
      * exceed the configured cap; Assassin's beyond-range penalty lowers the hit and
-     * never draws on that budget. Double Strike (chance-based) adds a second
-     * instance of the pre-multiplier damage once the hit has landed (see
-     * {@link #onDoubleStrikeResolved}). The caller established that this region owns
-     * the attacker.
+     * never draws on that budget. Double Strike (chance-based) queues a separate
+     * second hit for half of the pre-Rage and pre-sword-bonus damage once the hit
+     * has landed (see {@link #onDoubleStrikeResolved}). The caller established that
+     * this region owns the attacker.
      */
     private void applyDuelEnchants(
             final EntityDamageByEntityEvent event,
@@ -406,7 +408,7 @@ public class SwordEnchantments implements Listener {
             HitAccumulator.addBonus(event, TuningConfig.thunderingBlow().bonusHp(thunderingLevel));
         }
 
-        if (doubleStrikeLevel > 0) {
+        if (doubleStrikeLevel > 0 && !DOUBLE_STRIKE_SECOND_HIT.get()) {
             final DoubleStrikeSettings doubleStrike = TuningConfig.doubleStrike();
 
             // A reload publishes a new settings record; cooldowns claimed under the old
@@ -419,7 +421,7 @@ public class SwordEnchantments implements Listener {
             final UUID attackerId = damager.getUniqueId();
             final long now = System.nanoTime() / 1_000_000L;
 
-            // Defer both the second component and the cooldown claim until the hit survives to MONITOR.
+            // Defer the second hit and its cooldown claim until the hit survives to MONITOR.
             if (!doubleStrike.onCooldown(this.doubleStrikeCooldowns, attackerId, now)
                     && baseDamage > 0.0
                     && EnchantUtils.isEventActive(CEnchantments.DOUBLE_STRIKE, damager, item, enchantments)) {
@@ -429,19 +431,51 @@ public class SwordEnchantments implements Listener {
     }
 
     /**
-     * Double Strike's second instance, once the outer hit has really landed. A hit
-     * another plugin cancelled, or one that did no damage, adds nothing. The entry
-     * is removed unconditionally so a pass that finds nothing to do cannot leave it
-     * behind.
+     * Lifesteal's heal: a share of the health the landed hit actually removed (after armor,
+     * protection and absorption, and never more than the victim had left). Registered explicitly
+     * at MONITOR after Feign Death and Undying, including cancelled hits, so a pending proc is
+     * always consumed and a cancelled hit or one that removed no health heals nothing. The heal
+     * passes through Blight and Cauterize via {@link BlightState#reduced}.
+     */
+    public void onLifestealResolved(final EntityDamageByEntityEvent event) {
+        final PendingLifesteal pending = this.pendingLifesteal.remove(event);
+        if (pending == null || event.isCancelled() || SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
+        if (!(event.getEntity() instanceof LivingEntity victim)) return;
+
+        final double finalDamage = event.getFinalDamage();
+        if (!(finalDamage > 0.0)) return;
+
+        final Player attacker = pending.attacker();
+        if (!Bukkit.isOwnedByCurrentRegion(attacker) || !Bukkit.isOwnedByCurrentRegion(victim)) return;
+        if (!attacker.isOnline() || attacker.isDead()) return;
+
+        final var maxHealth = attacker.getAttribute(Attribute.MAX_HEALTH);
+        if (maxHealth == null) {
+            this.fusion.log(Level.WARNING, "Player %s did not have the MAX_HEALTH attribute when using %s enchantment!", attacker.getName(), "Lifesteal");
+            return;
+        }
+
+        final double health = attacker.getHealth();
+        // At MONITOR the victim's health is not yet reduced, so a lethal hit counts only what was left.
+        final double healthDamage = Math.min(finalDamage, victim.getHealth());
+        final double healed = TuningConfig.lifesteal().healedHealth(pending.level(), health, maxHealth.getValue(), healthDamage);
+        if (healed > health) attacker.setHealth(Math.min(maxHealth.getValue(), health + BlightState.reduced(attacker, healed - health)));
+    }
+
+    /**
+     * Double Strike's second hit, once the outer hit has really landed. A hit
+     * another plugin cancelled, or one that did no damage, queues nothing and spends
+     * no cooldown. The entry is removed unconditionally so a pass that finds nothing
+     * to do cannot leave it behind.
      *
-     * <p>The second instance is folded into the same event instead of being dealt as
-     * a nested hit. Paper dispatches the damage event before the victim's 20-tick
-     * hurt window is claimed, so a nested damage call from this handler claims the
-     * window first and the outer hit is then swallowed: the net result is one hit.
-     * Clearing that window is not allowed. Adding the instance to the event means
-     * the one hurt carries both, both are still reduced by armor and protection, and
-     * neither can be absorbed. The instance's amount includes shared damage-modifier
-     * results but excludes Rage and sword bonuses.</p>
+     * <p>The landed hit claims the attacker's cooldown and schedules the second hit
+     * for the next tick on the victim's entity scheduler. It is a real separate
+     * damage call for half the captured pre-Rage and pre-sword-bonus damage, so the
+     * full pipeline runs again: on-hit enchants can proc and armor, protection and
+     * defensive effects apply again. Calling it inside this event is unsafe because
+     * the victim's hurt window is about to claim the outer hit, so the next-tick
+     * task clears that window first. The second hit skips Double Strike itself (even
+     * at a 0s cooldown) via a scoped thread-local flag.</p>
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDoubleStrikeResolved(EntityDamageByEntityEvent event) {
@@ -453,7 +487,31 @@ public class SwordEnchantments implements Listener {
         final long now = System.nanoTime() / 1_000_000L;
         if (!doubleStrike.claim(this.doubleStrikeCooldowns, strike.attackerId(), now)) return;
 
-        event.setDamage(event.getDamage() + strike.amount());
+        if (!(event.getEntity() instanceof LivingEntity victim)) return;
+
+        final UUID attackerId = strike.attackerId();
+        final double amount = strike.amount() * DoubleStrikeSettings.SECOND_HIT_FRACTION;
+
+        try {
+            victim.getScheduler().runDelayed(this.plugin, scheduled -> {
+                final Player attacker = Bukkit.getPlayer(attackerId);
+                if (attacker == null || !attacker.isOnline()) return;
+                if (!Bukkit.isOwnedByCurrentRegion(victim) || !Bukkit.isOwnedByCurrentRegion(attacker)) return;
+                if (!victim.isValid() || victim.isDead() || !attacker.isValid() || attacker.isDead()) return;
+                if (this.support.isFriendly(attacker, victim)) return;
+
+                victim.setNoDamageTicks(0);
+                DOUBLE_STRIKE_SECOND_HIT.set(Boolean.TRUE);
+
+                try {
+                    victim.damage(amount, attacker);
+                } finally {
+                    DOUBLE_STRIKE_SECOND_HIT.remove();
+                }
+            }, null, 1L);
+        } catch (final IllegalPluginAccessException exception) {
+            if (this.plugin.isEnabled()) throw exception;
+        }
     }
 
     /**

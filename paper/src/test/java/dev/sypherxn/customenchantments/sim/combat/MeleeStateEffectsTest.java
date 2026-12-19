@@ -16,7 +16,9 @@ import dev.sypherxn.customenchantments.sim.data.SetupSpace;
 import dev.sypherxn.customenchantments.sim.data.SimTuning;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -52,23 +54,28 @@ class MeleeStateEffectsTest {
         final Probe probe = new Probe();
 
         probe.swing(attacker, defender, 0, 0);
-        assertEquals(8.0, probe.at(Lane.FINALIZER), EPS);
-        assertEquals(8.0, probe.lastCaptured, EPS);
-        assertEquals(16.0, probe.at(Lane.MONITOR), EPS);
-        assertEquals(start - 16.0, defender.health(), EPS);
-        assertEquals(1, probe.draws);
+        assertEquals(8.0, probe.at(0, Lane.FINALIZER), EPS);
+        assertEquals(8.0, probe.capturedBases.get(0), EPS);
+        assertEquals(4.0, probe.at(1, Lane.SERVER), EPS); // Half the captured pre-Rage base.
+        assertEquals(6.4, probe.at(1, Lane.FINALIZER), EPS); // Second hit takes Rage's next step (1.6x).
+        assertEquals(8.0, probe.at(0, Lane.MONITOR), EPS);
+        assertEquals(6.4, probe.at(1, Lane.MONITOR), EPS);
+        assertEquals(start - 8.0 - 6.4, defender.health(), EPS);
+        assertEquals(1, probe.draws); // The second hit consumes no extra Double Strike roll.
 
         probe.swing(attacker, defender, 10); // Cooldown suppresses the proc roll.
-        assertEquals(12.8, probe.at(Lane.FINALIZER), EPS);
-        assertEquals(12.8, probe.at(Lane.MONITOR), EPS);
-        assertEquals(start - 16.0 - 12.8, defender.health(), EPS);
+        assertEquals(1, probe.hitTraces.size());
+        assertEquals(17.6, probe.at(Lane.FINALIZER), EPS); // 8 * Rage 2.2.
+        assertEquals(17.6, probe.at(Lane.MONITOR), EPS);
+        assertEquals(start - 8.0 - 6.4 - 17.6, defender.health(), EPS);
         assertEquals(1, probe.draws);
 
         probe.swing(attacker, defender, 20, 0); // Exactly 20 ticks after the claim.
-        assertEquals(17.6, probe.at(Lane.FINALIZER), EPS);
-        assertEquals(8.0, probe.lastCaptured, EPS); // Still captured before Rage's 2.2x multiplier.
-        assertEquals(25.6, probe.at(Lane.MONITOR), EPS);
-        assertEquals(start - 16.0 - 12.8 - 25.6, defender.health(), EPS);
+        assertEquals(22.4, probe.at(0, Lane.FINALIZER), EPS); // 8 * Rage 2.8.
+        assertEquals(8.0, probe.capturedBases.get(0), EPS); // Still captured before Rage's multiplier.
+        assertEquals(4.0, probe.at(1, Lane.SERVER), EPS);
+        assertEquals(13.6, probe.at(1, Lane.MONITOR), EPS); // 4 * Rage 3.4.
+        assertEquals(start - 8.0 - 6.4 - 17.6 - 22.4 - 13.6, defender.health(), EPS);
         assertEquals(2, probe.draws);
     }
 
@@ -79,9 +86,12 @@ class MeleeStateEffectsTest {
                 Map.of(ArmorSlot.HEAD, armored, ArmorSlot.CHEST, armored, ArmorSlot.LEGS, armored, ArmorSlot.FEET, armored), null);
         final Probe shared = new Probe(0);
         shared.swing(fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Double Strike", 3))), fighter(defenderSetup), 0);
-        assertEquals(5.632, shared.lastCaptured, EPS); // 8 * (1 - 29.6 pp), before Rage and sword bonuses.
-        assertEquals(5.63, shared.at(Lane.FINALIZER), EPS);
-        assertEquals(11.262, shared.at(Lane.MONITOR), EPS);
+        assertEquals(5.632, shared.capturedBases.get(0), EPS); // 8 * (1 - 29.6 pp), before Rage and sword bonuses.
+        assertEquals(5.63, shared.at(0, Lane.FINALIZER), EPS);
+        assertEquals(5.63, shared.at(0, Lane.MONITOR), EPS);
+        assertEquals(5.632 * 0.5, shared.at(1, Lane.SERVER), EPS); // Half the captured pre-Rage base.
+        assertEquals(5.632 * 0.5 * 0.704, shared.capturedBases.get(1), EPS);
+        assertEquals(1.98, shared.at(1, Lane.MONITOR), EPS); // The shared layer applies again, rounded once.
         assertEquals(1, shared.draws);
 
         final Setup dodger = weapon(WeaponType.NETHERITE_SWORD, Map.of()).withPiece(ArmorSlot.CHEST,
@@ -92,29 +102,38 @@ class MeleeStateEffectsTest {
         final Probe cancelled = new Probe(0, 0); // Double Strike proc, then Dodge cancels at HIGHEST.
         cancelled.swing(attacker, defender, 0);
         assertEquals(before, defender.health(), EPS);
+        assertEquals(1, cancelled.hitTraces.size());
         assertEquals(2, cancelled.draws);
         cancelled.resetTrace();
-        cancelled.swing(attacker, defender, 10, 0, 99); // The pending hit never spent the cooldown.
-        assertEquals(16.0, cancelled.at(Lane.MONITOR), EPS);
-        final double landed = VanillaDamage.mitigate(16.0, defender.setup().armorPoints(),
+        cancelled.swing(attacker, defender, 10, 0, 99, 99); // The pending hit never spent the cooldown.
+        assertEquals(8.0, cancelled.at(0, Lane.MONITOR), EPS);
+        assertEquals(4.0, cancelled.at(1, Lane.SERVER), EPS); // Half the captured 8.0 base.
+        assertEquals(4.0, cancelled.at(1, Lane.MONITOR), EPS);
+        final double landed = VanillaDamage.mitigate(8.0, defender.setup().armorPoints(),
+                defender.setup().toughness(), 0, 0, false, 0, 0).healthLoss()
+                + VanillaDamage.mitigate(4.0, defender.setup().armorPoints(),
                 defender.setup().toughness(), 0, 0, false, 0, 0).healthLoss();
         assertEquals(before - landed, defender.health(), EPS);
-        assertEquals(4, cancelled.draws);
+        assertEquals(5, cancelled.draws);
     }
 
     @Test
-    void doubleStrikeFoldsAfterTheFinalizerWithoutScalingOrRetriggeringFastTurn() {
+    void doubleStrikeResolvesASeparateHalfBaseHitThroughTheFullPipeline() {
         final Setup attackerSetup = weapon(WeaponType.NETHERITE_SWORD, Map.of("Fast Turn", 1, "Double Strike", 3));
         final FighterState attacker = fighter(attackerSetup);
         final FighterState defender = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of()));
-        final Probe probe = new Probe(5, 0); // Fast Turn and Double Strike proc; no other roll.
+        final Probe probe = new Probe(5, 0, 5); // Fast Turn, Double Strike; the second hit rolls Fast Turn again.
         probe.swing(attacker, defender, 0);
         final double fast = 8.0 * (1.0 + 1.0 / 2.0); // Fast Turn Bonus-Damage-Divisor 2 -> x1.5 = 12.0
-        assertEquals(fast, probe.at(Lane.SWORD_MULTIPLIER), EPS);
-        assertEquals(12.0, probe.at(Lane.FINALIZER), EPS);
-        assertEquals(20.0, probe.at(Lane.MONITOR), EPS); // Double Strike folds the base 8.0 strike on top
-        assertEquals(20.0 - 20.0, defender.health(), EPS);
-        assertEquals(2, probe.draws); // No extra roll from the folded strike.
+        assertEquals(fast, probe.at(0, Lane.FAST_TURN), EPS);
+        assertEquals(12.0, probe.at(0, Lane.FINALIZER), EPS);
+        assertEquals(12.0, probe.at(0, Lane.MONITOR), EPS);
+        assertEquals(4.0, probe.at(1, Lane.SERVER), EPS); // Half the captured pre-bonus base.
+        assertEquals(6.0, probe.at(1, Lane.FAST_TURN), EPS); // The separate hit scales by Fast Turn again.
+        assertEquals(6.0, probe.at(1, Lane.FINALIZER), EPS);
+        assertEquals(6.0, probe.at(1, Lane.MONITOR), EPS);
+        assertEquals(20.0 - 12.0 - 6.0, defender.health(), EPS);
+        assertEquals(3, probe.draws); // No extra Double Strike roll from the second hit.
         assertTrue(probe.retaliations.isEmpty());
     }
 
@@ -290,7 +309,33 @@ class MeleeStateEffectsTest {
     }
 
     @Test
-    void retaliationAndDoubleStrikeNeverRecurseIntoOnHitProcs() {
+    void zeroCooldownDoubleStrikeStillDoesNotChainFromTheSecondHit(@TempDir final Path dir) throws Exception {
+        for (final String name : List.of("Enchantments.yml", "config.yml", "strength.yml", "sets.yml")) {
+            Files.copy(Path.of("src/main/resources").resolve(name), dir.resolve(name));
+        }
+        final String yaml = Files.readString(dir.resolve("Enchantments.yml"));
+        final int start = yaml.indexOf("  Double Strike:");
+        final int end = yaml.indexOf("#Do not change this line.", start);
+        assertTrue(start >= 0 && end > start);
+        final String block = yaml.substring(start, end).replace("Cooldown-Seconds: 1.0", "Cooldown-Seconds: 0.0");
+        assertTrue(block.contains("Cooldown-Seconds: 0.0"));
+        Files.writeString(dir.resolve("Enchantments.yml"), yaml.substring(0, start) + block + yaml.substring(end));
+
+        final SimTuning zero = SimTuning.load(dir);
+        final SetupSpace zeroSetups = new SetupSpace(zero);
+        final FighterState attacker = fighter(zeroSetups, weapon(WeaponType.NETHERITE_SWORD, Map.of("Double Strike", 3)));
+        final FighterState defender = fighter(zeroSetups, weapon(WeaponType.NETHERITE_SWORD, Map.of()));
+        final Probe probe = new Probe(0);
+        probe.resolver.resolve(new Hit(1L, 0, DuelPolicy.DEFAULT, zero, new SplittableRandom(1L), attacker, defender));
+        assertTrue(probe.rolls.isEmpty());
+        assertEquals(1, probe.draws); // Only the first hit rolls Double Strike.
+        assertEquals(2, probe.hitTraces.size()); // The second hit cannot queue a third.
+        assertEquals(4.0, probe.at(1, Lane.SERVER), EPS);
+        assertEquals(8.0, defender.health(), EPS); // 20 - 8 - 4.
+    }
+
+    @Test
+    void doubleStrikeSecondHitRunsOnHitProcsAndRetaliationsWithoutRecursing() {
         final Setup attackerSetup = weapon(WeaponType.NETHERITE_SWORD,
                 Map.of("Double Strike", 3, "Paralyze", 3, "Lifesteal", 5));
         final Setup defenderSetup = weapon(WeaponType.NETHERITE_SWORD, Map.of()).withPiece(ArmorSlot.CHEST,
@@ -299,15 +344,17 @@ class MeleeStateEffectsTest {
         final FighterState defender = fighter(defenderSetup);
         final List<String> labels = new ArrayList<>();
         final List<Setup> sources = new ArrayList<>();
+        final List<Double> monitorBases = new ArrayList<>();
+        final List<Double> serverBases = new ArrayList<>();
         final int[] draws = {0};
-        final double[] monitorBase = {Double.NaN};
         final Hooks hooks = new Hooks() {
             @Override public void retaliation(final Hit hit, final String effect, final Result damage) {
                 labels.add(effect);
                 sources.add(hit.attacker().setup());
             }
             @Override public void trace(final Hit hit, final Lane lane, final double base) {
-                if (lane == Lane.MONITOR) monitorBase[0] = base;
+                if (lane == Lane.MONITOR) monitorBases.add(base);
+                if (lane == Lane.SERVER) serverBases.add(base);
             }
         };
         final ToIntFunction<Hit> roll = hit -> {
@@ -316,13 +363,45 @@ class MeleeStateEffectsTest {
         };
         new MeleeResolver(hooks, roll).resolve(hit(attacker, defender, 0));
 
-        assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns"), labels);
-        assertEquals(List.of(attackerSetup, defenderSetup, defenderSetup, defenderSetup), sources);
-        // Lifesteal, Paralyze, Double Strike; Cactus, Stormcaller; Thorns chance + damage.
-        assertEquals(7, draws[0]);
-        assertEquals(16.0, monitorBase[0], EPS); // Double Strike folded exactly once.
-        assertEquals(11.0, attacker.health(), EPS); // 1 (Thorns) + 3 (Cactus) + 5 (Stormcaller).
+        assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns",
+                "Cactus", "Thorns"), labels);
+        assertEquals(List.of(attackerSetup, defenderSetup, defenderSetup, defenderSetup,
+                defenderSetup, defenderSetup), sources);
+        // First hit: Lifesteal, Paralyze, Double Strike; Cactus, Stormcaller; Thorns chance + damage.
+        // Second hit: Lifesteal; Cactus, Thorns chance + damage (Paralyze on cooldown, Double Strike skipped,
+        // Stormcaller on its per-wearer cooldown so it draws no roll).
+        assertEquals(11, draws[0]);
+        assertEquals(List.of(8.0, 4.0), monitorBases);
+        assertEquals(List.of(8.0, 4.0), serverBases); // The second hit starts from half the captured 8.0 base.
+        // 1 (Thorns) + 3 (Cactus) + 5 (Stormcaller), twice, leaves 2 HP; Lifesteal V heals 60% of each hit's
+        // actual health loss (the retaliations land before the heal), 5.594... HP in total.
+        assertEquals(12.59418181818182, attacker.health(), 1e-9);
         assertTrue(defender.alive());
+    }
+
+    @Test
+    void stormcallerIsOnAPerWearerFiveSecondCooldownSpentOnlyByAStrike() {
+        final Setup sword = weapon(WeaponType.NETHERITE_SWORD, Map.of());
+        final Setup stormDefender = sword.withPiece(ArmorSlot.HEAD,
+                armor(ArmorMaterial.DIAMOND, Map.of("Stormcaller", 1)));
+        final FighterState wearer = fighter(stormDefender);
+        final FighterState victim = fighter(sword);
+        final Probe miss = new Probe();
+        miss.monitorBase = 0.0;
+        miss.swing(victim, wearer, 0, 99); // failed roll spends nothing
+        assertTrue(miss.retaliations.isEmpty());
+        final Probe first = new Probe();
+        first.monitorBase = 0.0;
+        first.swing(victim, wearer, 1, 0);
+        assertEquals(1, first.retaliations.size());
+        final Probe cooling = new Probe();
+        cooling.monitorBase = 0.0;
+        cooling.swing(victim, wearer, 50); // 2.5 s later: still cooling down, no roll drawn
+        assertTrue(cooling.retaliations.isEmpty());
+        final Probe ready = new Probe();
+        ready.monitorBase = 0.0;
+        ready.swing(victim, wearer, 101, 0); // 5 s after the strike
+        assertEquals("Stormcaller", ready.retaliations.getFirst().effect);
     }
 
     @Test
@@ -349,15 +428,17 @@ class MeleeStateEffectsTest {
         assertEquals(0, attacker.level(Status.SLOWNESS));
 
         // The failed hit claimed no Double Strike or Paralyze cooldown, so the next hit can still proc both.
-        final Probe forced = new Probe(0, 0, 0, 0, 0, 0, 0);
+        final Probe forced = new Probe(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         forced.swing(attacker, defender, 0);
-        assertEquals(7, forced.draws);
-        assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns"),
+        assertEquals(11, forced.draws);
+        assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns",
+                "Cactus", "Thorns"),
                 forced.retaliations.stream().map(Retaliation::effect).toList());
-        assertEquals(16.0, forced.at(Lane.MONITOR), EPS);
+        assertEquals(8.0, forced.at(0, Lane.MONITOR), EPS);
+        assertEquals(4.0, forced.at(1, Lane.MONITOR), EPS);
         assertEquals(0, defender.level(Status.SLOWNESS));
         assertEquals(0, attacker.level(Status.STRENGTH));
-        assertEquals(11.0, attacker.health(), EPS);
+        assertEquals(12.59418181818182, attacker.health(), 1e-9);
     }
 
     @Test
@@ -367,14 +448,16 @@ class MeleeStateEffectsTest {
                 new ArmorPiece(ArmorMaterial.NETHERITE, 0, 0, 3, Map.of("Cactus", 1, "Stormcaller", 1)));
         final FighterState attacker = fighter(attackerSetup);
         final FighterState defender = fighter(defenderSetup);
-        final Probe probe = new Probe(0, 0, 0, 0, 0, 0);
+        final Probe probe = new Probe(0, 0, 0, 0, 0, 0, 0, 0, 0);
         probe.swing(attacker, defender, 0);
-        assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns"),
+        assertEquals(List.of("Paralyze", "Cactus", "Stormcaller", "Thorns",
+                "Cactus", "Thorns"),
                 probe.retaliations.stream().map(Retaliation::effect).toList());
-        assertEquals(6, probe.draws);
-        assertEquals(16.0, probe.at(Lane.MONITOR), EPS);
+        assertEquals(9, probe.draws);
+        assertEquals(8.0, probe.at(0, Lane.MONITOR), EPS);
+        assertEquals(4.0, probe.at(1, Lane.MONITOR), EPS);
         assertEquals(0, defender.level(Status.SLOWNESS));
-        assertEquals(13.0, attacker.health(), EPS); // Cactus 1 + Stormcaller 5 + Thorns 1 = 7 lost.
+        assertEquals(11.0, attacker.health(), EPS); // 7 lost on the first hit and 2 on the second (no Stormcaller bolt); no Lifesteal.
         defender.advanceTo(59);
         assertEquals(0, defender.level(Status.SLOWNESS));
         defender.advanceTo(60);
@@ -392,6 +475,11 @@ class MeleeStateEffectsTest {
     private static FighterState fighter(final Setup setup) {
         final Setup validated = setups.validate(setup);
         return new FighterState(validated, setups.gearEffects(validated));
+    }
+
+    private static FighterState fighter(final SetupSpace space, final Setup setup) {
+        final Setup validated = space.validate(setup);
+        return new FighterState(validated, space.gearEffects(validated));
     }
 
     private static FighterState tough(final Setup setup) {
@@ -412,6 +500,8 @@ class MeleeStateEffectsTest {
         final List<Retaliation> retaliations = new ArrayList<>();
         final Map<Lane, Double> trace = new EnumMap<>(Lane.class);
         final List<Lane> order = new ArrayList<>();
+        final List<Map<Lane, Double>> hitTraces = new ArrayList<>();
+        final List<Double> capturedBases = new ArrayList<>();
         int draws;
         Double monitorBase;
         double lastCaptured = Double.NaN;
@@ -431,6 +521,8 @@ class MeleeStateEffectsTest {
             defender.advanceTo(tick);
             order.clear();
             trace.clear();
+            hitTraces.clear();
+            capturedBases.clear();
             lastCaptured = Double.NaN;
             resolver.resolve(hit(attacker, defender, tick));
             assertTrue(rolls.isEmpty(), "Missing proc rolls: " + rolls);
@@ -438,9 +530,13 @@ class MeleeStateEffectsTest {
 
         double at(final Lane lane) { return trace.get(lane); }
 
+        double at(final int hit, final Lane lane) { return hitTraces.get(hit).get(lane); }
+
         void resetTrace() {
             order.clear();
             trace.clear();
+            hitTraces.clear();
+            capturedBases.clear();
             retaliations.clear();
             lastCaptured = Double.NaN;
         }
@@ -448,12 +544,15 @@ class MeleeStateEffectsTest {
         @Override
         public double monitor(final Hit hit, final double base, final double captured) {
             lastCaptured = captured;
+            capturedBases.add(captured);
             return monitorBase == null ? base : monitorBase;
         }
 
         @Override
         public void trace(final Hit hit, final Lane lane, final double base) {
             order.add(lane);
+            if (lane == Lane.SERVER || hitTraces.isEmpty()) hitTraces.add(new EnumMap<>(Lane.class));
+            hitTraces.get(hitTraces.size() - 1).put(lane, base);
             trace.put(lane, base);
         }
 

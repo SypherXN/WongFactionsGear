@@ -18,6 +18,7 @@ import static dev.sypherxn.customenchantments.sim.combat.BowKit.EPS;
 import static dev.sypherxn.customenchantments.sim.combat.BowKit.SETUPS;
 import static dev.sypherxn.customenchantments.sim.combat.BowKit.TUNING;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -183,7 +184,7 @@ class FireResistanceTest {
     @Test
     void fireResistancePreservesDirectBlastsAndExplosiveDoesNotIgnite() {
         final var policy = BowKit.policy(DuelPolicy.AimMode.HEAD, DuelPolicy.MainArrowHit.ALWAYS_HIT);
-        for (final var enchant : new String[]{"Infernal", "Hellfire", "Explosive"}) {
+        for (final var enchant : new String[]{"Infernal", "Explosive"}) {
             final var probe = new BowKit.Probe();
             probe.fallbackInt = 0;
             final Setup target = wearing(Map.of()).withWeapon(BowKit.bow(0, Map.of()).weapon());
@@ -200,5 +201,26 @@ class FireResistanceTest {
             assertEquals(enchant.equals("Explosive") ? 0 : 1, shielded.level(Status.FIRE), enchant);
             assertEquals(0.0, burn(shielded, shooter, 5, 200, new SplittableRandom(3L)), EPS, enchant);
         }
+    }
+
+    @Test
+    void hellfireDirectTargetAddsNoBlastAndStillBurnsBehindFireResistance() {
+        final var policy = BowKit.policy(DuelPolicy.AimMode.HEAD, DuelPolicy.MainArrowHit.ALWAYS_HIT);
+        final var probe = new BowKit.Probe();
+        final Setup target = wearing(Map.of()).withWeapon(BowKit.bow(0, Map.of()).weapon());
+        final var bare = BowKit.fighter(target);
+        final var shielded = BowKit.fighter(target.withPiece(ArmorSlot.HEAD,
+                target.armor().get(ArmorSlot.HEAD).withEnchants(Map.of("Obsidianshield", 1))));
+        final Setup bow = BowKit.bow(0, Map.of("Hellfire", 1));
+        probe.land(policy, BowKit.fighter(bow), bare, 4, BowKit.fullShot(false));
+        final var shooter = BowKit.fighter(bow);
+        probe.land(policy, shooter, shielded, 4, BowKit.fullShot(false));
+
+        assertFalse(probe.order.contains(BowResolver.Lane.BLAST_FOLD));
+        assertTrue(bare.health() < 20.0);
+        assertEquals(bare.health(), shielded.health(), EPS);
+        assertEquals(1, bare.level(Status.FIRE));
+        assertEquals(1, shielded.level(Status.FIRE));
+        assertEquals(0.0, burn(shielded, shooter, 5, 200, new SplittableRandom(3L)), EPS);
     }
 }

@@ -26,6 +26,8 @@ public final class FighterState {
     private Vulnerability vulnerability;
     private long blightExpiry;
     private double blightReduction;
+    private long cauterizeExpiry;
+    private double cauterizeReduction;
     private int shiftBoost;
     private final MeleeEffects.State effects = new MeleeEffects.State();
     private final MeleeSaves.State saves = new MeleeSaves.State();
@@ -37,6 +39,8 @@ public final class FighterState {
     private double minHealthFraction = 1.0;
     private double damageTaken;
     private int tick;
+    // Explosive's per-shooter cooldown, shared by melee and arrow hits.
+    private long explosiveReadyMillis = Long.MIN_VALUE;
 
     FighterState(final Setup setup, final SimTuning.GearSet gearEffects) {
         this.setup = setup;
@@ -56,6 +60,13 @@ public final class FighterState {
                 }
             }
         }
+    }
+
+    boolean explosiveReady(final long nowMillis) { return nowMillis >= explosiveReadyMillis; }
+
+    /** Spends Explosive's cooldown; call only for a landed hit that removed health. */
+    void claimExplosive(final long nowMillis, final long cooldownMillis) {
+        explosiveReadyMillis = nowMillis + cooldownMillis;
     }
 
     public Setup setup() { return setup; }
@@ -123,6 +134,13 @@ public final class FighterState {
         if (reduction <= 0.0) return;
         blightReduction = reduction;
         blightExpiry = (long) tick + ticks;
+    }
+
+    /** Hellfire's Cauterize window: a separate timed source, strongest active wins with Blight. */
+    void cauterize(final double reduction, final int ticks) {
+        if (reduction <= 0.0 || ticks <= 0) return;
+        cauterizeReduction = reduction;
+        cauterizeExpiry = (long) tick + ticks;
     }
 
     int shiftBoost() { return shiftBoost; }
@@ -226,7 +244,10 @@ public final class FighterState {
 
     public void heal(final double amount) {
         if (!alive() || !(amount > 0.0) || !Double.isFinite(amount)) return;
-        restore(amount * (tick < blightExpiry ? 1.0 - blightReduction : 1.0));
+        double reduction = 0.0;
+        if (tick < blightExpiry) reduction = Math.max(reduction, blightReduction);
+        if (tick < cauterizeExpiry) reduction = Math.max(reduction, cauterizeReduction);
+        restore(amount * (1.0 - reduction));
     }
 
     /** A direct health assignment such as Death God/Undying does not go through Blight. */

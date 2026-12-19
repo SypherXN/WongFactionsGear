@@ -10,6 +10,7 @@ import dev.sypherxn.customenchantments.paper.api.objects.enchants.EnchantmentTyp
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.NumberUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.enchantments.ToolEnchantments;
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
@@ -21,8 +22,6 @@ import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.craftbukkit.block.CraftBlock;
 import org.bukkit.craftbukkit.inventory.CraftItemStack;
-import org.bukkit.damage.DamageSource;
-import org.bukkit.damage.DamageType;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.Event;
@@ -425,18 +424,30 @@ public class Methods {
         world.playSound(location, Sound.ENTITY_GENERIC_EXPLODE, 1, 1);
     }
 
-    public void explode(@NotNull Entity shooter, @NotNull Entity arrow) {
-        explode(shooter, arrow, null);
-    }
-
-    public void explode(@NotNull Entity shooter, @NotNull Entity arrow, @Nullable Entity directVictim) {
+    /**
+     * Boom's extra explosion, run after a melee or ranged hit has landed (a next-tick task on
+     * the hit victim's scheduler). It is a separate blast, never part of the hit's damage: the
+     * direct victim's hurt window is cleared first so the hit that just landed cannot swallow it,
+     * and every target takes {@link SyntheticHit#damageBlast attributed blast damage}, which no
+     * CE handler treats as a hit, so Boom cannot proc itself or any other on-hit enchant.
+     * Bystanders are filtered by friendly, combat and region rules, and loose items are cleared.
+     *
+     * @param center blast centre: the arrow's impact point, or the victim's body for a melee hit
+     * @param onBlastVictim optional status-only follow-up run for each struck victim except the direct one
+     */
+    public void explodeAfterHit(@NotNull Player shooter, @Nullable LivingEntity directVictim, @NotNull Location center,
+                                @Nullable Consumer<LivingEntity> onBlastVictim) {
         final var settings = TuningConfig.fork().boom();
-        final Location location = arrow.getLocation();
-        final Vector vector = location.toVector();
+        final World world = center.getWorld();
 
-        spawnExplodeParticles(shooter.getWorld(), location);
+        if (world == null || !world.equals(shooter.getWorld()) || !shooter.isOnline()) return;
+        if (!this.support.isCombatEnabled(center)) return;
 
-        for (final Entity entity : getNearbyEntities(settings.radius(), arrow)) {
+        final Vector origin = center.toVector();
+
+        spawnExplodeParticles(world, center);
+
+        for (final Entity entity : world.getNearbyEntities(center, settings.radius(), settings.radius(), settings.radius())) {
             final Location entityLocation = entity.getLocation();
 
             if (!this.support.isCombatEnabled(entityLocation)) continue;
@@ -450,37 +461,35 @@ public class Methods {
                 continue;
             }
 
-            if (!(entity instanceof LivingEntity livingEntity)) continue;
-
+            if (!(entity instanceof LivingEntity livingEntity) || livingEntity instanceof ArmorStand) continue;
+            if (livingEntity.isDead() || !livingEntity.isValid()) continue;
+            if (livingEntity.getUniqueId().equals(shooter.getUniqueId())) continue;
             if (this.support.isFriendly(shooter, livingEntity)) continue;
 
-            final EntityDamageEvent event = new EntityDamageEvent(livingEntity, EntityDamageEvent.DamageCause.ENTITY_EXPLOSION, DamageSource.builder(DamageType.EXPLOSION).withCausingEntity(shooter).withDirectEntity(arrow).build(), settings.damageHp());
+            // The hit that triggered Boom just opened this victim's hurt window; the blast is its own hit.
+            if (directVictim != null && livingEntity.getUniqueId().equals(directVictim.getUniqueId())) livingEntity.setNoDamageTicks(0);
 
-            this.pluginManager.callEvent(event);
+            SyntheticHit.damageBlast(shooter, livingEntity, settings.damageHp());
 
-            if (event.isCancelled()) continue;
-            if (!Bukkit.isOwnedByCurrentRegion(livingEntity)) continue;
+            if (!Bukkit.isOwnedByCurrentRegion(livingEntity) || livingEntity.isDead()) continue;
 
-            if (livingEntity.equals(directVictim)) {
-                // Boom lands before the arrow. Let the blast see the existing hurt
-                // window, but don't let it consume or reduce the ensuing arrow hit.
-                final int hurtTicks = livingEntity.getNoDamageTicks();
-                final double lastDamage = livingEntity.getLastDamage();
-                try {
-                    livingEntity.damage(settings.damageHp());
-                } finally {
-                    if (Bukkit.isOwnedByCurrentRegion(livingEntity)) {
-                        livingEntity.setLastDamage(lastDamage);
-                        livingEntity.setNoDamageTicks(hurtTicks);
-                    }
-                }
-            } else {
-                livingEntity.damage(settings.damageHp());
+            // Status-only bow enchants for blast victims. The direct victim of a landed hit already
+            // took the arrow's own statuses, so only bystanders (and every victim of a block impact) get them.
+            if (onBlastVictim != null && (directVictim == null
+                    || !livingEntity.getUniqueId().equals(directVictim.getUniqueId()))) {
+                onBlastVictim.accept(livingEntity);
+
+                if (!Bukkit.isOwnedByCurrentRegion(livingEntity) || livingEntity.isDead()) continue;
             }
 
-            if (!Bukkit.isOwnedByCurrentRegion(livingEntity)) continue;
-            livingEntity.setVelocity(livingEntity.getLocation().toVector().subtract(vector).normalize()
-                    .multiply(settings.knockbackStrength()).setY(settings.knockbackUpward()));
+            Vector push = livingEntity.getLocation().toVector().subtract(origin);
+
+            // A centre on top of the victim has no direction: push away from the attacker instead.
+            if (push.lengthSquared() < 1.0E-4) push = livingEntity.getLocation().toVector().subtract(shooter.getLocation().toVector());
+            if (push.lengthSquared() < 1.0E-4) push = new Vector(0, 0, 0);
+            else push.normalize();
+
+            livingEntity.setVelocity(push.multiply(settings.knockbackStrength()).setY(settings.knockbackUpward()));
         }
     }
 
