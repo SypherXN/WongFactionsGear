@@ -218,11 +218,6 @@ public enum CEnchantments {
     private final int chance;
     private final int chanceIncrease;
 
-    /** @deprecated Registry lookups now follow the published snapshot without a separate cache. */
-    @Deprecated
-    public static void invalidateCachedEnchants() {
-    }
-
     /**
      * Looks an enchantment up by its display name, which may contain spaces.
      *

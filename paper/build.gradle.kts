@@ -20,6 +20,12 @@ tasks.register<JavaExec>("simulate") {
     workingDir = rootProject.projectDir
 }
 
+// Long-running study probes live outside src/test so :paper:test stays fast; run with :paper:probe.
+val probes = sourceSets.create("probes") {
+    compileClasspath += sourceSets.main.get().output + sim.output
+    runtimeClasspath += sourceSets.main.get().output + sim.output
+}
+
 repositories {
     exclusiveContent {
         forRepository {
@@ -80,6 +86,11 @@ dependencies {
     testImplementation(sim.output)
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    add(probes.implementationConfigurationName, "io.papermc.paper:paper-api:${libs.versions.paper.get()}")
+    add(probes.implementationConfigurationName, sim.output)
+    add(probes.implementationConfigurationName, libs.junit.jupiter)
+    add(probes.runtimeOnlyConfigurationName, libs.junit.platform.launcher)
 }
 
 tasks {
@@ -107,6 +118,14 @@ tasks {
 
     test {
         useJUnitPlatform()
+    }
+
+    register<Test>("probe") {
+        group = "verification"
+        description = "Run the long-running sim study probes."
+        useJUnitPlatform()
+        testClassesDirs = probes.output.classesDirs
+        classpath = probes.runtimeClasspath
     }
 
     runServer {

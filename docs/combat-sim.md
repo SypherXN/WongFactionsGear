@@ -159,7 +159,7 @@ $env:EA_ONLY="Ender Shift,Cactus"
 $env:EA_OUT="reports/enchant-analysis-netherite-720s-endershift"
 $env:EA_SCRATCH="build/ea-scratch-endershift"
 $env:EA_N=512; $env:EA_NBASE=2048; $env:EA_NMIRROR=8192
-.\gradlew.bat :paper:cleanTest :paper:test --tests "*EnchantAnalysisProbe*" --console=plain
+.\gradlew.bat :paper:probe --tests "*EnchantAnalysisProbe*" --console=plain
 ```
 
 Omit `EA_ONLY` for a full run. `EA_OUT`, `EA_SCRATCH`, `EA_N` (ordinary cells), `EA_NBASE` (baseline row/col cells) and `EA_NMIRROR` (none-vs-none) configure the output, work directory and trial counts.

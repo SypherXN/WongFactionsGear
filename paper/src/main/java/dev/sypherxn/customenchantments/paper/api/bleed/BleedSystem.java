@@ -11,7 +11,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
-import org.bukkit.craftbukkit.entity.CraftEntity;
+import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -296,8 +296,8 @@ public final class BleedSystem implements Listener {
         // The public scheduler refuses disabled plugins. Keep the lease and task
         // until this terminal owner hop (or an already-queued pulse) can clean up.
         try {
-            if (!((CraftEntity) lease.victim).taskScheduler.schedule(
-                    entity -> cleanupOnOwner(lease), entity -> retire(lease), 1L)) retire(lease);
+            if (!EntityUtils.scheduleTerminal(
+                    lease.victim, entity -> cleanupOnOwner(lease), () -> retire(lease))) retire(lease);
         } catch (final RuntimeException exception) {
             plugin().getLogger().log(Level.WARNING, "Could not queue Bleed cleanup for " + lease.victimId, exception);
         }

@@ -92,44 +92,6 @@ public class BossBarController {
     }
 
     /**
-     * Updates the boss bar repeatedly in order to make it appear smooth.
-     * @param intervals amount of times that the
-     * boss bar is updated to get to the final value
-     * @see #updateBossBar
-     */
-    public void updateBossBarGradually(Player player, String text, float progress, int intervals) {
-        if (!player.isOnline()) return;
-
-        Component newText = ColorUtils.legacyTranslateColourCodes(text);
-        final UUID uuid = player.getUniqueId();
-        BossBar bossBar = bossBars.get(uuid);
-
-        if (bossBar == null) {
-            bossBar = createBossBars(player, newText, progress);
-        } else {
-            bossBar = bossBars.computeIfPresent(uuid, (id, current) -> {
-                final BossBar updated = current.name(newText);
-                float from = updated.progress();
-                float difference = (progress - from) / intervals;
-
-                if (from != progress) {
-                    for (int i = 0; i < intervals; ++i) {
-                        from += difference;
-
-                        if (from > 1f || from < 0f) break;
-
-                        updated.progress(from);
-                    }
-                }
-
-                return updated.progress(progress);
-            });
-        }
-
-        if (bossBar != null && bossBars.get(uuid) == bossBar && player.isOnline()) player.showBossBar(bossBar);
-    }
-
-    /**
      * Removes the players boss bar
      * @param player the {@link Player} whose boss bar you wish to remove
      */

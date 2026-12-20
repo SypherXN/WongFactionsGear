@@ -61,17 +61,10 @@ class BossBarShutdownTest {
         assertTrue(source.contains("if (bossBar != null && bossBars.get(uuid) == bossBar && player.isOnline()) player.showBossBar(bossBar);"),
                 "update null-checks and verifies current state before showing");
 
-        final int gradual = source.indexOf("public void updateBossBarGradually(", update);
-        final String updateBody = source.substring(update, gradual);
+        final String updateBody = source.substring(update, source.indexOf("public void removeBossBar(", update));
 
         assertFalse(updateBody.contains("hasBossBar(player)"), "update does not double-read state");
         assertFalse(updateBody.contains("getBossBar(player)"), "update does not fetch the bar twice");
-        final String gradualBody = source.substring(gradual, source.indexOf("public void removeBossBar(", gradual));
-
-        assertFalse(gradualBody.contains("getBossBar(player)"), "gradual update also reads the bar once");
-        assertTrue(gradualBody.contains("bossBars.computeIfPresent(uuid"), "gradual update is one atomic map operation");
-        assertFalse(gradualBody.contains("bossBars.replace("), "no mutate/replace race remains");
-        assertTrue(gradualBody.contains("return updated.progress(progress);"), "final state is name+progress");
     }
 
     @Test

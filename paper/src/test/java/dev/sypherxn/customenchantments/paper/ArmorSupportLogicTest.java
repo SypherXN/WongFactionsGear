@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ArmorEnchantLogicTest3 {
+class ArmorSupportLogicTest {
 
     private static final UUID WEARER = new UUID(0, 1);
     private static final UUID OTHER = new UUID(0, 2);
@@ -311,7 +311,8 @@ class ArmorEnchantLogicTest3 {
         assertTrue(finish.contains("run.task.cancel()") && finish.contains("removeSpirit(blaze,"));
         final String remove = method(support, "removeSpirit");
         assertTrue(remove.contains("Bukkit.isOwnedByCurrentRegion(blaze)"));
-        assertTrue(remove.contains(".taskScheduler.schedule("), "retirement and disable retain the terminal owner hop");
+        assertTrue(remove.contains("EntityUtils.scheduleTerminal("), "retirement and disable retain the terminal owner hop");
+        assertTrue(method(read(JAVA + "api/utils/EntityUtils.java"), "scheduleTerminal").contains(".taskScheduler.schedule("));
     }
 
     @Test

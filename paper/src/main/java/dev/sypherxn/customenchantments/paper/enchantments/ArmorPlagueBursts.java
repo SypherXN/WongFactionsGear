@@ -8,7 +8,7 @@ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.craftbukkit.entity.CraftEntity;
+import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -291,6 +291,6 @@ final class ArmorPlagueBursts {
             }
         }
 
-        ((CraftEntity) summon).taskScheduler.schedule(entity -> entity.getBukkitEntity().remove(), null, 1L);
+        EntityUtils.scheduleTerminal(summon, Entity::remove, null);
     }
 }

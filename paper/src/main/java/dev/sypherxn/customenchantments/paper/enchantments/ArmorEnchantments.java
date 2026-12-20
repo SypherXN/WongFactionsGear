@@ -52,7 +52,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.craftbukkit.entity.CraftEntity;
+import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.ArmorStand;
@@ -1720,7 +1720,7 @@ public class ArmorEnchantments implements Listener {
             return;
         }
 
-        ((CraftEntity) entity).taskScheduler.schedule(scheduled -> action.run(), null, 1L);
+        EntityUtils.scheduleTerminal(entity, scheduled -> action.run(), null);
     }
 
     /**

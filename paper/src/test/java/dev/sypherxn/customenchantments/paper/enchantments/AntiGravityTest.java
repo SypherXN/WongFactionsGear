@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Anti Gravity is meant to be the stronger boots jump: Springs I/II/III apply Jump Boost
  * I/II/III, while Anti Gravity I/II/III apply Jump Boost III/IV/V (starting two levels
  * higher and reaching the same Jump Boost as Springs III at level I). Listener behaviour
- * is guarded by reading the source as text, in the style of ArmorEnchantLogicTest2. No
+ * is guarded by reading the source as text, in the style of ArmorDefensiveLogicTest. No
  * Bukkit server is loaded.
  */
 class AntiGravityTest {

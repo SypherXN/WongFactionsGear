@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * source as text, in the style of DefensiveArmorLogicTest and
  * AxeEnchantLogicTest. No Bukkit server is loaded.
  */
-class ArmorEnchantLogicTest2 {
+class ArmorDefensiveLogicTest {
 
     private static final double EPS = 1.0e-9;
 

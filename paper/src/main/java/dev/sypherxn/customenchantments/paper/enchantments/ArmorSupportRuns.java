@@ -13,7 +13,7 @@ import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
-import org.bukkit.craftbukkit.entity.CraftEntity;
+import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import org.bukkit.entity.Blaze;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -306,7 +306,7 @@ final class ArmorSupportRuns {
         } else {
             // The public scheduler rejects new work from a disabled plugin. Queue only this
             // terminal removal on the owning thread, even during disable or scheduler retirement.
-            ((CraftEntity) blaze).taskScheduler.schedule(entity -> entity.getBukkitEntity().remove(), null, 1L);
+            EntityUtils.scheduleTerminal(blaze, Entity::remove, null);
         }
     }
 

@@ -466,7 +466,8 @@ class ArmorFixLogicTest {
         assertTrue(release.contains("runOnOwner.accept(viewer,"), "on the viewer's owning region");
         assertTrue(source.contains("new ArmorFeignDeath(this.plugin, this.fusion, this.armorPieces,\n"
                 + "            ArmorEnchantments::runOnOwner, this::staleProc, () -> this.supportStopped)"));
-        assertTrue(method(source, "runOnOwner").contains(".taskScheduler.schedule("), "terminal owner hops work during disable");
+        assertTrue(method(source, "runOnOwner").contains("EntityUtils.scheduleTerminal("), "terminal owner hops work during disable");
+        assertTrue(method(read(JAVA + "api/utils/EntityUtils.java"), "scheduleTerminal").contains(".taskScheduler.schedule("));
     }
 
     @Test

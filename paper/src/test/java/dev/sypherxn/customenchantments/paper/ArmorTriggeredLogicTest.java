@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * Curse, Destruction, Plague Carrier and Feign Death: pure tables, predicates
  * and source guards. No Bukkit is loaded.
  */
-class ArmorEnchantLogicTest4 {
+class ArmorTriggeredLogicTest {
 
     private static final UUID WEARER = new UUID(0, 3);
     private static final UUID OTHER = new UUID(0, 4);
@@ -590,7 +590,8 @@ class ArmorEnchantLogicTest4 {
         assertTrue(method(source, "stopAllPlague").contains("this.plagueRuns.keySet().forEach(id -> stopPlague(id, false));"));
         final String remove = method(source, "removeSummon");
         assertTrue(remove.contains("if (Bukkit.isOwnedByCurrentRegion(summon)) {\n            if (!summon.isValid()) return;"));
-        assertTrue(remove.contains("if (mayRemoveDirectly)") && remove.contains(".taskScheduler.schedule("));
+        assertTrue(remove.contains("if (mayRemoveDirectly)") && remove.contains("EntityUtils.scheduleTerminal("));
+        assertTrue(method(read(JAVA + "api/utils/EntityUtils.java"), "scheduleTerminal").contains(".taskScheduler.schedule("));
     }
 
     @Test

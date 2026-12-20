@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * reads it: enabled, a real tier, its category, a roman range that matches MaxPower, a description that
  * quotes the tuning, and an item type that can take it. No Bukkit server is loaded.
  */
-class TodoEnchantRegistryTest {
+class ForkEnchantRegistryTest {
 
     private record Row(String constant, String name, String type, String tier, int max, int[] chance, List<String> items) { }
 
