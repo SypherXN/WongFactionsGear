@@ -267,10 +267,11 @@ class BowProjectileHitTest {
                 "EXPLOSIVE", "INFERNAL", "BOOM", "HitAccumulator", "SyntheticHit", ".damage("}) {
             assertFalse(statuses.contains(excluded), "status-only: " + excluded);
         }
-        final String blastBody = method(read(JAVA + "Methods.java"), "public void explodeAfterHit(");
-        assertTrue(blastBody.contains("onBlastVictim.accept(livingEntity)"));
-        assertTrue(blastBody.contains("directVictim == null")
-                        && blastBody.contains("!livingEntity.getUniqueId().equals(directVictim.getUniqueId())"),
+        final String methods = read(JAVA + "Methods.java");
+        final String blast = method(methods, "public void explodeAfterHit(");
+        assertTrue(blast.contains("onBlastVictim.accept(livingEntity)"));
+        assertTrue(blast.contains("directVictim == null")
+                        && blast.contains("!livingEntity.getUniqueId().equals(directVictim.getUniqueId())"),
                 "the direct victim of a landed hit already took the arrow's own statuses");
         assertTrue(blockImpact.indexOf("isCombatEnabled(impact)") < blockImpact.indexOf("applyBoomAtBlock("));
 
@@ -288,12 +289,23 @@ class BowProjectileHitTest {
         assertTrue(boom.contains("applyBlastStatuses(shooter, bow, enchantments, victim)"));
         assertFalse(boom.contains("WeaponHit.arrow") || boom.contains("Material"), "no item-type gate: melee must work");
 
-        final String blast = method(read(JAVA + "Methods.java"), "public void explodeAfterHit(");
         assertTrue(blast.contains("setNoDamageTicks(0)"), "the hit's own hurt window must not swallow the blast");
         assertTrue(blast.contains("SyntheticHit.damageBlast(shooter, livingEntity, settings.damageHp())"),
                 "attributed synthetic blast: no recursive Boom or on-hit enchants");
-        assertTrue(blast.contains("isFriendly(shooter, livingEntity)") && blast.contains("isCombatEnabled(")
-                && blast.contains("isOwnedByCurrentRegion(entity)") && blast.contains("entity.remove()"));
+        assertTrue(blast.contains("isFriendly(shooter, livingEntity)") && blast.contains("isCombatEnabled(center)"));
+
+        final String prefilter = method(methods, "private boolean isBlastCandidate(");
+        final int combat = prefilter.indexOf("isCombatEnabled(entity.getLocation())");
+        final int ownership = prefilter.indexOf("&& Bukkit.isOwnedByCurrentRegion(entity)");
+        assertTrue(combat >= 0 && ownership > combat, "check combat at the candidate before region ownership");
+        for (final String lane : new String[]{blast, method(methods, "public void explode(")}) {
+            final int query = lane.indexOf("getNearbyEntities(");
+            final int guard = lane.indexOf("if (!isBlastCandidate(entity)) continue;");
+            final int item = lane.indexOf("entity.getType() == EntityType.ITEM");
+            final int remove = lane.indexOf("entity.remove()");
+            assertTrue(query >= 0 && guard > query && item > guard && remove > item,
+                    "both blast loops must prefilter each candidate before loose-item removal");
+        }
     }
 
     @Test

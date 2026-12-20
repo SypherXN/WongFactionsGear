@@ -191,6 +191,10 @@ public final class SimTuning {
             return (int) value;
         }
 
+        public int integerOrDefault(final String key, final int fallback, final int min, final int max) {
+            return values.containsKey(key) ? integer(key, min, max) : fallback;
+        }
+
         public double number(final String key) {
             return finite(path(key), values.get(key));
         }

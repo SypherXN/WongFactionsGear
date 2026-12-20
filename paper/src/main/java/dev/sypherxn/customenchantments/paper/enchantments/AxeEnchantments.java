@@ -374,8 +374,11 @@ public class AxeEnchantments implements Listener {
                     settings.durationTicks(enchantments.get(CEnchantments.CURSED.getEnchantment())), settings.amplifier()));
         }
 
-        if (EnchantUtils.isEventActive(CEnchantments.CONFUSION, damager, item, enchantments))
-            entity.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, (enchantments.get(CEnchantments.CONFUSION.getEnchantment()) + 9) * 20, 0));
+        if (EnchantUtils.isEventActive(CEnchantments.CONFUSION, damager, item, enchantments)) {
+            final var settings = TuningConfig.fork().confusion();
+            entity.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA,
+                    settings.durationTicks(enchantments.get(CEnchantments.CONFUSION.getEnchantment())), settings.amplifier()));
+        }
 
         if (EnchantUtils.isEventActive(CEnchantments.BATTLECRY, damager, item, enchantments) && Bukkit.isOwnedByCurrentRegion(damager)) {
             final var settings = TuningConfig.fork().battleCry();

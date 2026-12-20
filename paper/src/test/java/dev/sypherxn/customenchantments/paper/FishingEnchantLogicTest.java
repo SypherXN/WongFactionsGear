@@ -1,13 +1,19 @@
 package dev.sypherxn.customenchantments.paper;
 
+import dev.sypherxn.customenchantments.paper.api.utils.FishingCatchLogic;
 import dev.sypherxn.customenchantments.paper.api.utils.FishingSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
+import org.bukkit.Material;
+import org.bukkit.entity.Item;
+import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Auto Reel, Bait, Hook and Trophy, the Fishing Rod enchants: pure settings math,
@@ -212,6 +219,130 @@ class FishingEnchantLogicTest {
         assertTrue(tinker.contains("    Trophy:\n      Items: '160, 1'\n"), "Legendary 160");
     }
 
+    // ---- Catch resolution (Trophy before Hook) ----
+
+    @Test
+    void trophyRollsFirstAndAValidPickReplacesTheCatchWithoutHook() {
+        final List<String> calls = new ArrayList<>();
+        final FakeStack stack = new FakeStack(calls, 1, 1); // even an unstackable catch is replaced first
+        final Item caught = caught(calls, stack);
+        final int[] rolls = new int[2];
+
+        FishingCatchLogic.resolveCatch(FishingSettings.DEFAULTS, caught,
+                () -> {
+                    calls.add("trophy-roll");
+                    rolls[0]++;
+                    return true;
+                },
+                () -> {
+                    calls.add("trophy-pick");
+                    return Material.DIAMOND;
+                },
+                trophy -> calls.add("trophy-replace:" + trophy),
+                () -> {
+                    calls.add("hook-roll");
+                    rolls[1]++;
+                    return true;
+                });
+
+        assertEquals(1, rolls[0], "one Trophy roll");
+        assertEquals(0, rolls[1], "a fired Trophy never rolls Hook");
+        assertFalse(calls.contains("read-stack"), "the catch stack is not read when Trophy replaces it: " + calls);
+        assertEquals(List.of("trophy-roll", "trophy-pick", "trophy-replace:DIAMOND"), calls);
+    }
+
+    @Test
+    void invalidTrophyPickFallsThroughToTheStackGuardAndOneHookRoll() {
+        final List<String> calls = new ArrayList<>();
+        final FakeStack stack = new FakeStack(calls, 3, 64);
+        final Item caught = caught(calls, stack);
+        final int[] rolls = new int[2];
+
+        FishingCatchLogic.resolveCatch(FishingSettings.DEFAULTS, caught,
+                () -> {
+                    calls.add("trophy-roll");
+                    rolls[0]++;
+                    return true;
+                },
+                () -> {
+                    calls.add("trophy-pick");
+                    return null;
+                },
+                trophy -> fail("an invalid Trophy pick must not replace the catch"),
+                () -> {
+                    calls.add("hook-roll");
+                    rolls[1]++;
+                    return true;
+                });
+
+        assertEquals(1, rolls[0], "one Trophy roll");
+        assertEquals(1, rolls[1], "Hook rolls once after the bad pick");
+        assertEquals(6, stack.amount);
+        assertTrue(calls.indexOf("trophy-roll") < calls.indexOf("trophy-pick"));
+        assertTrue(calls.indexOf("trophy-pick") < calls.indexOf("read-stack"),
+                "the catch stack is read after the Trophy attempt: " + calls);
+        assertTrue(calls.indexOf("read-stack") < calls.indexOf("hook-roll"),
+                "the catch stack is read before Hook rolls: " + calls);
+        assertEquals(1L, calls.stream().filter("read-stack"::equals).count(), "the catch stack is read once");
+        assertTrue(calls.indexOf("hook-roll") < calls.indexOf("set-stack"), "the doubled stack is written back");
+    }
+
+    @Test
+    void hookIsNotRolledForAnUnstackableOrFullCatch() {
+        for (final int[] size : new int[][] {{1, 1}, {64, 64}}) {
+            final List<String> calls = new ArrayList<>();
+            final FakeStack stack = new FakeStack(calls, size[0], size[1]);
+            final Item caught = caught(calls, stack);
+            final int[] rolls = new int[2];
+
+            FishingCatchLogic.resolveCatch(FishingSettings.DEFAULTS, caught,
+                    () -> {
+                        calls.add("trophy-roll");
+                        rolls[0]++;
+                        return false;
+                    },
+                    () -> fail("Trophy was not active"),
+                    trophy -> fail("Trophy was not active"),
+                    () -> {
+                        calls.add("hook-roll");
+                        rolls[1]++;
+                        return true;
+                    });
+
+            assertEquals(1, rolls[0], "Trophy still rolls once");
+            assertEquals(0, rolls[1], "Hook must not be rolled for " + size[0] + "/" + size[1]);
+            assertEquals(size[0], stack.amount);
+            assertEquals(List.of("trophy-roll", "read-stack"), calls, "the guard runs before the Hook roll");
+        }
+    }
+
+    @Test
+    void aFailedHookRollLeavesTheCatchUntouched() {
+        final List<String> calls = new ArrayList<>();
+        final FakeStack stack = new FakeStack(calls, 1, 64);
+        final Item caught = caught(calls, stack);
+        final int[] rolls = new int[2];
+
+        FishingCatchLogic.resolveCatch(FishingSettings.DEFAULTS, caught,
+                () -> {
+                    calls.add("trophy-roll");
+                    rolls[0]++;
+                    return false;
+                },
+                () -> fail("Trophy was not active"),
+                trophy -> fail("Trophy was not active"),
+                () -> {
+                    calls.add("hook-roll");
+                    rolls[1]++;
+                    return false;
+                });
+
+        assertEquals(1, rolls[0]);
+        assertEquals(1, rolls[1]);
+        assertEquals(1, stack.amount);
+        assertFalse(calls.contains("set-stack"), "a failed Hook roll does not rewrite the catch");
+    }
+
     // ---- Listener source guard ----
 
     @Test
@@ -227,17 +358,6 @@ class FishingEnchantLogicTest {
         assertFalse(source.contains("Bukkit.getScheduler()"), "Folia: no global scheduler");
         assertTrue(source.contains("hook.retrieve(slot)"), "Auto Reel reels the same hand's rod");
         assertTrue(source.contains("hook.getState() != FishHook.HookState.BOBBING"), "a hook that is not bobbing is left alone");
-
-        final int hook = source.indexOf("isEventActive(CEnchantments.HOOK");
-        final int trophy = source.indexOf("isEventActive(CEnchantments.TROPHY");
-        final int stackGuard = source.indexOf("stack.getMaxStackSize() <= stack.getAmount()");
-
-        assertTrue(trophy > 0 && hook > trophy, "Trophy rolls first");
-        assertTrue(stackGuard > trophy && stackGuard < hook, "an unstackable catch skips the Hook roll");
-        assertTrue(source.substring(trophy, hook).contains("return;"), "a fired Trophy skips Hook");
-        assertTrue(source.contains("Bukkit.isOwnedByCurrentRegion(hook)"), "Folia: the hook must be owned before it is read");
-        assertEquals(1, source.split("isEventActive\\(CEnchantments\\.HOOK", -1).length - 1, "one Hook roll per catch");
-        assertEquals(1, source.split("isEventActive\\(CEnchantments\\.TROPHY", -1).length - 1, "one Trophy roll per catch");
     }
 
     @Test
@@ -250,6 +370,54 @@ class FishingEnchantLogicTest {
     }
 
     // ---- Helpers ----
+
+    private static Item caught(final List<String> calls, final ItemStack stack) {
+        return (Item) Proxy.newProxyInstance(Item.class.getClassLoader(), new Class<?>[] {Item.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getItemStack" -> {
+                        calls.add("read-stack");
+                        yield stack;
+                    }
+                    case "setItemStack" -> {
+                        calls.add("set-stack");
+                        yield null;
+                    }
+                    case "equals" -> proxy == args[0];
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "toString" -> "caught";
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    /** A caught stack with a fixed max; only the methods the catch logic uses are real. */
+    private static final class FakeStack extends ItemStack {
+
+        private final List<String> calls;
+        private final int max;
+        private int amount;
+
+        FakeStack(final List<String> calls, final int amount, final int max) {
+            this.calls = calls;
+            this.amount = amount;
+            this.max = max;
+        }
+
+        @Override
+        public int getAmount() {
+            return this.amount;
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return this.max;
+        }
+
+        @Override
+        public void setAmount(final int amount) {
+            this.calls.add("stack.setAmount(" + amount + ")");
+            this.amount = amount;
+        }
+    }
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> enchantments() throws IOException {

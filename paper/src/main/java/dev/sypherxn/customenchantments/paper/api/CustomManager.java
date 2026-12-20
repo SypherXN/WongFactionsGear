@@ -29,6 +29,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.EnchantmentKeys;
 import dev.sypherxn.customenchantments.paper.api.utils.LoreLines;
 import dev.sypherxn.customenchantments.paper.api.utils.MetaphysicalSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.NumberUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.PotionUtil;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.api.utils.WingsUtils;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -336,6 +337,7 @@ public class CustomManager {
         // with no enchant warn once and never throw.
         final ConfigurationSection section = enchants.getConfigurationSection("Enchantments");
         if (section != null) TuningConfig.validate(section.getKeys(false), known, enchants::get, rarities, this::warn);
+        EnchantConfigDiagnostics.warn(enchants, known, this::warn);
 
         for (CEnchantments cEnchantment : CEnchantments.values()) {
             String name = cEnchantment.getName();
@@ -985,14 +987,12 @@ public class CustomManager {
             // one is left alone so the removing tick cannot clamp the wearer's health. A finite
             // effect is a potion or another plugin's; the expiry listener hands the worn level
             // over, so no infinite effect is hidden under it. The public path is unchanged.
-            if (worn && key.equals(PotionEffectType.HEALTH_BOOST) && present != null) {
-                if (present.getDuration() != PotionEffect.INFINITE_DURATION && present.getAmplifier() >= value) {
-                    continue; // an equal or stronger buff is not ours to replace
-                }
-
-                if (present.getDuration() == PotionEffect.INFINITE_DURATION && present.getAmplifier() == value) {
-                    continue; // already the worn level
-                }
+            if (worn && key.equals(PotionEffectType.HEALTH_BOOST)
+                    && PotionUtil.wornBoostAction(present != null,
+                            present == null ? 0 : present.getAmplifier(),
+                            present != null && present.getDuration() == PotionEffect.INFINITE_DURATION,
+                            value) == PotionUtil.WornBoost.KEEP) {
+                continue;
             }
 
             player.removePotionEffect(key);

@@ -1,6 +1,7 @@
 package dev.sypherxn.customenchantments.paper.enchantments;
 
-import dev.sypherxn.customenchantments.paper.enchantments.ArmorEnchantments.WornBoost;
+import dev.sypherxn.customenchantments.paper.api.utils.PotionUtil;
+import dev.sypherxn.customenchantments.paper.api.utils.PotionUtil.WornBoost;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -31,6 +32,8 @@ class HealthBoostWornTest {
 
     private static final String ARMOR = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorEnchantments.java";
 
+    private static final String WORN = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorWornRuns.java";
+
     @Test
     void overloadMapsHealthBoostAndNinjaHasNoWornPotion() throws IOException {
         final String manager = read(MANAGER);
@@ -60,23 +63,23 @@ class HealthBoostWornTest {
 
     @Test
     void aWornLevelChangeReplacesTheInfiniteWornEffect() {
-        assertEquals(WornBoost.REPLACE, ArmorEnchantments.wornBoostAction(true, 2, true, 0),
+        assertEquals(WornBoost.REPLACE, PotionUtil.wornBoostAction(true, 2, true, 0),
                 "Overload III dropped to Overload I really goes down to I, not staying III");
-        assertEquals(WornBoost.REPLACE, ArmorEnchantments.wornBoostAction(true, 0, true, 2),
+        assertEquals(WornBoost.REPLACE, PotionUtil.wornBoostAction(true, 0, true, 2),
                 "a weaker infinite level is raised to the worn one");
-        assertEquals(WornBoost.KEEP, ArmorEnchantments.wornBoostAction(true, 2, true, 2),
+        assertEquals(WornBoost.KEEP, PotionUtil.wornBoostAction(true, 2, true, 2),
                 "an equal infinite level is never removed and re-added, so health is not clamped");
-        assertEquals(WornBoost.ADD, ArmorEnchantments.wornBoostAction(false, 0, false, 0),
+        assertEquals(WornBoost.ADD, PotionUtil.wornBoostAction(false, 0, false, 0),
                 "nothing present: the worn level is added");
     }
 
     @Test
     void aFiniteBuffIsOnlyReplacedWhenTheWornLevelBeatsIt() {
-        assertEquals(WornBoost.KEEP, ArmorEnchantments.wornBoostAction(true, 3, false, 0),
+        assertEquals(WornBoost.KEEP, PotionUtil.wornBoostAction(true, 3, false, 0),
                 "a stronger potion is preserved");
-        assertEquals(WornBoost.KEEP, ArmorEnchantments.wornBoostAction(true, 1, false, 1),
+        assertEquals(WornBoost.KEEP, PotionUtil.wornBoostAction(true, 1, false, 1),
                 "an equal finite buff is left to expire instead of becoming infinite");
-        assertEquals(WornBoost.REPLACE, ArmorEnchantments.wornBoostAction(true, 1, false, 2),
+        assertEquals(WornBoost.REPLACE, PotionUtil.wornBoostAction(true, 1, false, 2),
                 "a weaker finite buff is raised to the worn level");
     }
 
@@ -115,14 +118,17 @@ class HealthBoostWornTest {
     @Test
     void anEarlyEndOfEnderShiftsBoostHandsTheWornLevelBack() throws IOException {
         final String armor = read(ARMOR);
-        final int start = armor.indexOf("private void endEnderShift");
+        final String runs = read(WORN);
+        final int start = runs.indexOf("private void endEnderShift");
 
         assertTrue(start > 0, "endEnderShift must exist");
 
-        final String shift = armor.substring(start, armor.indexOf("\n    }", start));
+        final String shift = runs.substring(start, runs.indexOf("\n    }", start));
 
-        assertTrue(shift.contains("handBackWornHealthBoost(wearer)"),
+        assertTrue(shift.contains("this.handBackWornHealthBoost.accept(wearer)"),
                 "Ending a shift early (health recovered, piece removed) hands the worn level back next tick");
+        assertTrue(armor.contains("this::staleProc, ArmorEnchantments::runOnOwner, this::handBackWornHealthBoost);"),
+                "the facade wires its hand-over into the worn runs");
     }
 
     @Test
@@ -140,13 +146,25 @@ class HealthBoostWornTest {
     @Test
     void theWornRefreshKeepsASameOrStrongerHealthBoost() throws IOException {
         final String manager = read(MANAGER);
+        final String armor = read(ARMOR);
 
-        assertTrue(manager.contains("present.getDuration() != PotionEffect.INFINITE_DURATION && present.getAmplifier() >= value"),
-                "an equal or stronger finite buff is never replaced by the refresh");
-        assertTrue(manager.contains("present.getDuration() == PotionEffect.INFINITE_DURATION && present.getAmplifier() == value"),
-                "an equal worn level is re-added without a removing tick");
-        assertTrue(manager.contains("player.removePotionEffect(key);"),
-                "any other worn level is removed first, so addPotionEffect never has to merge");
+        final int refreshGuard = manager.indexOf("PotionUtil.wornBoostAction(");
+        final int refreshRemove = manager.indexOf("player.removePotionEffect(key);", refreshGuard);
+        final int refreshAdd = manager.indexOf("player.addPotionEffect(", refreshRemove);
+
+        assertTrue(refreshGuard > 0, "checkPotions must delegate the worn Health Boost decision to PotionUtil");
+        assertTrue(refreshRemove > refreshGuard, "the PotionUtil guard must run before removing the existing effect");
+        assertTrue(refreshAdd > refreshRemove, "any other worn level is removed first, so addPotionEffect never has to merge");
+
+        final int applyStart = armor.indexOf("private void applyWornHealthBoost(");
+        final int applyGuard = armor.indexOf("PotionUtil.wornBoostAction(", applyStart);
+        final int applyRemove = armor.indexOf("if (action == WornBoost.REPLACE) player.removePotionEffect(PotionEffectType.HEALTH_BOOST);", applyGuard);
+        final int applyAdd = armor.indexOf("MetaphysicalSettings.runSelfInflicted(", applyRemove);
+
+        assertTrue(applyStart > 0 && applyGuard > applyStart,
+                "applyWornHealthBoost must delegate the worn Health Boost decision to PotionUtil");
+        assertTrue(applyRemove > applyGuard, "the PotionUtil guard must precede removal in applyWornHealthBoost");
+        assertTrue(applyAdd > applyRemove, "the PotionUtil guard and conditional removal must precede add in applyWornHealthBoost");
     }
 
     @Test

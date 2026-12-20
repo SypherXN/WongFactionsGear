@@ -728,7 +728,8 @@ Categories: #You can make as many different categories as you want
       LvlRange: # Deprecated: book levels roll 1..MaxPower for the enchant, independent of tier.
         Max: 8
         Min: 1
-CosmicEnchants: #FORK Global values only. Per-enchant effect numbers live in Enchantments.yml under <enchant>.Tuning.
+CosmicEnchants:
+  # Canonical global damage caps, shared by Paper and the simulator.
   DamageModifiers:
     # FORK Maximum percentage points of incoming damage one hit may lose from CE reductions.
     Incoming-Reduction-Cap-PP: 80.0
@@ -737,5 +738,5 @@ CosmicEnchants: #FORK Global values only. Per-enchant effect numbers live in Enc
     # 0.0 disables the cap, which is the shipped default: the incoming reduction layer
     # already shrinks the hit, so capping the bonus on top would leave attackers doing little.
     Bonus-Damage-Cap-HP: 0.0
-  # Per-enchant effect numbers moved to Enchantments.yml under <enchant>.Tuning.
-  # A value left here is still read, once, with a deprecation warning.
+  # Per-enchant settings belong in Enchantments.yml under <enchant>.Tuning.
+  # Old per-enchant keys here are deprecated fallbacks when the new key is absent.

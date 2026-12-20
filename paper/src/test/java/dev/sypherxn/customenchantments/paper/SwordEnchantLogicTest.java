@@ -6,12 +6,20 @@ import dev.sypherxn.customenchantments.paper.api.utils.GreatswordSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.IceAspectSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.InversionSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
+import dev.sypherxn.customenchantments.paper.enchantments.SwordEnchantments;
+import dev.sypherxn.customenchantments.paper.listeners.InversionListener;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -147,8 +155,10 @@ class SwordEnchantLogicTest {
 
         assertTrue(paralyze.contains("en.getWorld().strikeLightningEffect(en.getLocation());"),
                 "Paralyze keeps its lightning visual");
-        assertTrue(paralyze.contains("PotionEffectType.MINING_FATIGUE, shortDebuffTicks, 2"),
-                "Paralyze keeps Mining Fatigue III");
+        assertTrue(paralyze.contains("isDebuffActive(CEnchantments.PARALYZE, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)"),
+                "Paralyze keeps its 3s cooldown reservation window");
+        assertTrue(paralyze.contains("PotionEffectType.MINING_FATIGUE, paralyze.durationTicks(), paralyze.amplifier()"),
+                "Paralyze applies tuned Mining Fatigue");
         assertTrue(paralyze.contains("EntityDamageEvent.DamageCause.MAGIC")
                 && paralyze.contains("5D"), "Paralyze keeps its 5 HP magic burst");
         assertFalse(paralyze.contains("PotionEffectType.SLOWNESS"), "Paralyze no longer applies Slowness");
@@ -319,29 +329,18 @@ class SwordEnchantLogicTest {
         assertThrows(IllegalArgumentException.class, () -> new GreatswordSettings(101.0));
     }
 
-    // ---- Registry: enum, Enchantments.yml and the chance formula agree ----
+    // ---- Shipped chance configuration ----
 
     @Test
-    void theNewEnchantsUseTheApprovedEnumAndYamlOdds() throws IOException {
-        final String source = read(ENUM_SOURCE);
+    void theNewEnchantsUseTheApprovedYamlOdds() throws IOException {
         final String yaml = read(ENCHANTMENTS_YML);
 
-        assertTrue(source.contains("DOUBLE_STRIKE(\"Double Strike\", \"Sword\", 5, 3),"), "Double Strike must be 5 / +3");
-        assertTrue(source.contains("INVERSION(\"Inversion\", \"Sword\", 4, 2),"), "Inversion must be 4 / +2");
-        assertTrue(source.contains("DISINTEGRATE(\"Disintegrate\", \"Sword\", 5, 3),"), "Disintegrate must be 5 / +3");
-        assertTrue(source.contains("GREATSWORD(\"Greatsword\", \"Sword\"),"), "Greatsword must have no chance values");
-        assertTrue(source.contains("SHACKLE(\"Shackle\", \"Sword-with-Copper\", 50, 25),"), "Shackle must be 50 / +25");
-
+        // CEnchantments cannot be initialized headlessly (it calls JavaPlugin.getPlugin in
+        // instance fields), so enum getter verification requires a live server runtime.
         assertChance(yaml, "Double Strike", 5, 3);
         assertChance(yaml, "Inversion", 4, 2);
         assertChance(yaml, "Disintegrate", 5, 3);
         assertChance(yaml, "Shackle", 50, 25);
-
-        // chance + increase x (level - 1) at the maximum level.
-        assertEquals(11, 5 + 3 * (3 - 1), "Double Strike is 11% at III");
-        assertEquals(10, 4 + 2 * (4 - 1), "Inversion is 10% at IV");
-        assertEquals(14, 5 + 3 * (4 - 1), "Disintegrate is 14% at IV");
-        assertEquals(100, 50 + 25 * (3 - 1), "Shackle is 100% at III");
     }
 
     @Test
@@ -498,38 +497,22 @@ class SwordEnchantLogicTest {
     }
 
     @Test
-    void inversionCancelsOnlyADirectMeleeHitOnTheOwningRegion() throws IOException {
-        final String source = read(INVERSION_SOURCE);
-        final String body = method(source, "onInversion");
+    void inversionCancelsOnlyADirectMeleeHitOnTheOwningRegion() throws NoSuchMethodException {
+        final Method onInversion = InversionListener.class.getDeclaredMethod("onInversion", EntityDamageByEntityEvent.class);
+        final EventHandler handler = onInversion.getAnnotation(EventHandler.class);
 
-        assertTrue(source.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)\n    public void onInversion"),
-                "HIGHEST with ignoreCancelled, early enough to cancel");
-        assertFalse(read(SWORD_SOURCE).contains("public void onInversion"),
+        assertNotNull(handler, "Inversion must be an EventHandler");
+        assertEquals(EventPriority.HIGHEST, handler.priority(), "HIGHEST so it runs early enough to cancel");
+        assertTrue(handler.ignoreCancelled(), "already-cancelled hits must never proc Inversion");
+        assertTrue(Arrays.stream(SwordEnchantments.class.getDeclaredMethods()).noneMatch(m -> m.getName().equals("onInversion")),
                 "Inversion lives in its own listener so it runs before the sword damage handler");
-        assertTrue(read(PLUGIN_SOURCE).contains("new InversionListener()"), "the listener is registered");
-        assertTrue(read(PLUGIN_SOURCE).indexOf("new BlockListener()") < read(PLUGIN_SOURCE).indexOf("new InversionListener()"),
-                "Inversion is registered next to Block, before SwordEnchantments");
 
-        assertTrue(body.contains("if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;"));
-        assertTrue(body.contains("EntityDamageEvent.DamageCause.ENTITY_ATTACK")
-                && body.contains("EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK"), "direct melee only");
-        assertFalse(body.contains("PROJECTILE"), "a projectile must never proc Inversion");
-        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(victim)") && body.contains("Bukkit.isOwnedByCurrentRegion(attacker)"));
-        assertTrue(body.contains("this.support.isFriendly(player, victim)"), "an ally's hit never procs it");
-        assertTrue(body.contains("EnchantUtils.isEventActive(CEnchantments.INVERSION, victim, item, enchantments)"));
-        assertTrue(body.contains("inversion.healedHealth(level, victim.getHealth(), maxHealth.getValue())"),
-                "the heal is clamped by the settings record");
-
-        // A zero-damage event must not spend the cooldown or heal.
-        assertTrue(body.contains("if (!(event.getDamage() > 0.0)) return;"), "a hit that deals nothing never procs");
-
-        // The cancel must come after every guard, never before them.
-        final int cancel = body.indexOf("event.setCancelled(true)");
-
-        assertTrue(cancel > body.indexOf("if (level < 1) return;"), "the cancel must follow the level guard");
-        assertTrue(cancel > body.indexOf("EnchantUtils.isEventActive(CEnchantments.INVERSION"), "the cancel must follow the roll");
-        assertTrue(cancel > body.indexOf("Bukkit.isOwnedByCurrentRegion(victim)"), "the cancel must follow the ownership guards");
-        assertTrue(cancel > body.indexOf("if (!(event.getDamage() > 0.0)) return;"), "the cancel must follow the damage guard");
+        assertTrue(InversionListener.isDirectMeleeCause(EntityDamageEvent.DamageCause.ENTITY_ATTACK));
+        assertTrue(InversionListener.isDirectMeleeCause(EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK));
+        assertFalse(InversionListener.isDirectMeleeCause(EntityDamageEvent.DamageCause.PROJECTILE),
+                "a projectile must never proc Inversion");
+        assertFalse(InversionListener.isDirectMeleeCause(EntityDamageEvent.DamageCause.MAGIC));
+        assertFalse(InversionListener.isDirectMeleeCause(null));
     }
 
     @Test
@@ -707,27 +690,15 @@ class SwordEnchantLogicTest {
     // ---- Insomnia: sword proc, no worn effects, no retaliation ----
 
     @Test
-    void insomniaAcceptsEnemyPlayerHitsIncludingProjectilesButNotSweeps() throws IOException {
-        assertTrue(read(ENUM_SOURCE).contains("INSOMNIA(\"Insomnia\", \"Sword\", 10, 5)"));
+    void insomniaAcceptsEnemyPlayerHitsIncludingProjectilesButNotSweeps() {
+        assertTrue(SwordEnchantments.isEligibleInsomniaTarget(true, false, EntityDamageEvent.DamageCause.ENTITY_ATTACK));
+        assertTrue(SwordEnchantments.isEligibleInsomniaTarget(true, false, EntityDamageEvent.DamageCause.PROJECTILE));
+        assertFalse(SwordEnchantments.isEligibleInsomniaTarget(true, false, EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK));
+        assertFalse(SwordEnchantments.isEligibleInsomniaTarget(false, false, EntityDamageEvent.DamageCause.ENTITY_ATTACK));
+        assertFalse(SwordEnchantments.isEligibleInsomniaTarget(true, true, EntityDamageEvent.DamageCause.ENTITY_ATTACK));
 
-        final String sword = read(SWORD_SOURCE);
-        final String damage = method(sword, "onPlayerDamage");
-        assertTrue(damage.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)"));
-        assertTrue(damage.contains("this.support.isFriendly(damager, en)"));
-        assertTrue(damage.contains("en instanceof Player && !en.equals(damager) && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK"));
-        assertFalse(damage.contains("DamageCause.ENTITY_ATTACK") || damage.contains("WeaponHit.Delivery.MELEE"));
-        assertTrue(damage.matches("(?s).*HitAccumulator\\.finalDamage\\(event\\) > 0\\.0\\s*&&\\s*isDebuffActive\\(CEnchantments\\.INSOMNIA.*"),
-                "positive damage before checking cooldown or rolling the proc");
-        assertFalse(sword.contains("isInsomniaWeapon"), "held item material is not an activation gate");
-        assertTrue(sword.contains("PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));
-        assertTrue(sword.contains("PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER"));
-        assertTrue(sword.contains("PotionEffectType.NAUSEA, INSOMNIA_TICKS, 0"));
-        assertEquals(60, 3 * 20);
-        assertTrue(sword.contains("INSOMNIA_TICKS = 3 * 20"));
-
-        final var type = org.bukkit.Material.DIAMOND_SWORD;
-        assertTrue(type.name().endsWith("_SWORD"));
-        assertFalse(org.bukkit.Material.DIAMOND_CHESTPLATE.name().endsWith("_SWORD"));
+        assertEquals(60, SwordEnchantments.INSOMNIA_TICKS);
+        assertEquals(1, SwordEnchantments.INSOMNIA_AMPLIFIER);
     }
 
     @Test

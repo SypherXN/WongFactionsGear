@@ -403,6 +403,9 @@ Enchantments:
       - 'Ultimate'
   #Do not change this line.
   Blind:
+    Tuning:
+      Duration-Ticks: 60
+      Amplifier: 0 # Base amplifier at level I; adds 1 per level above I.
     Enabled: true
     Rarity: 'Elite'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -424,6 +427,9 @@ Enchantments:
       - 'Elite'
   #Do not change this line.
   Poison:
+    Tuning:
+      Duration-Ticks: 100
+      Amplifier: 1 # Base amplifier at level I (Poison II); adds 1 per level above I.
     Enabled: true
     Rarity: 'Elite'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -488,6 +494,9 @@ Enchantments:
       - 'Legendary'
   #Do not change this line.
   Featherweight:
+    Tuning:
+      Duration-Ticks: 100
+      Amplifier: 0 # Base amplifier at level I; adds 1 per level above I.
     Enabled: true
     Rarity: 'Unique'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -897,6 +906,9 @@ Enchantments:
       - 'Unique'
   #Do not change this line.
   Confusion:
+    Tuning:
+      Base-Duration-Seconds: 9 # Adds one second per enchantment level.
+      Amplifier: 0
     Enabled: true
     Rarity: 'Simple'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -1488,6 +1500,9 @@ Enchantments:
       - 'Simple'
   #Do not change this line.
   Paralyze:
+    Tuning:
+      Duration-Ticks: 60 # Potion effect only; cooldown reservation stays 3s.
+      Amplifier: 2
     Enabled: true
     Rarity: 'Elite'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -1733,6 +1748,11 @@ Enchantments:
       - 'Legendary'
   #Do not change this line.
   Recover:
+    Tuning:
+      Absorption-Duration-Ticks: 160
+      Absorption-Amplifier: 2
+      Regeneration-Duration-Ticks: 100
+      Regeneration-Amplifier: 1
     Enabled: true
     Rarity: 'Simple'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2446,6 +2466,8 @@ Enchantments:
   Charge:
     Tuning:
       Base-Radius: 4 # Adds one block per enchantment level.
+      Speed-Duration-Ticks: 200
+      Speed-Amplifier: 1
     Enabled: true
     Rarity: 'Unique'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2467,6 +2489,12 @@ Enchantments:
   Revenge:
     Tuning:
       Radius: 10
+      Speed-Duration-Ticks: 100
+      Speed-Amplifier: 1
+      Regeneration-Duration-Ticks: 100
+      Regeneration-Amplifier: 0
+      Haste-Duration-Ticks: 100
+      Haste-Amplifier: 1
     Enabled: true
     Rarity: 'Unique'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -3747,10 +3775,9 @@ Enchantments:
       Description:
         - '&7Arrow hits or melee strikes with this'
         - '&7bow can extend timed Poison and Wither'
-        - '&7by &c25%&7 of remaining time per level,'
-        - '&7up to &c20 seconds&7 by default, and'
-        - '&7raise their strength (up to level III'
-        - '&7by default) so they deal damage faster.'
+        - '&7based on remaining time and level,'
+        - '&7and raise their strength up to a'
+        - '&7configured cap so they tick faster.'
         - '&7At least one must be active; a proc'
         - '&7also strips Regeneration.'
         - '&7Stacking: Only the attacking weapon counts.'
@@ -4103,12 +4130,9 @@ Enchantments:
       Name: '&e&lCurse &7(&bI-&bV&7)'
       Description:
         - '&7Hitting the wearer can curse the'
-        - '&7attacker with Mining Fatigue for'
-        - '&c3/4/5/6/7 seconds&7 at levels I-V'
-        - '&7(Mining Fatigue II at IV and V),'
-        - '&7slowing their digging and attacks.'
-        - '&7Chance: &c10%&7 + &c5%&7 per level.'
-        - '&7Cooldown: &c6 seconds&7.'
+        - '&7attacker with Mining Fatigue scaling'
+        - '&7with level, slowing their digging'
+        - '&7and attacks (has a cooldown).'
         - '&7Stacking: One eligible armor slot; copies do not stack.'
         - ''
         - '&6Enchantable Items: &aChestplate'

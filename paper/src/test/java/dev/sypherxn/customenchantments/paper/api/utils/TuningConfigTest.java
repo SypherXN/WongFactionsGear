@@ -36,7 +36,8 @@ class TuningConfigTest {
             "Multi Arrow", "Sticky Shot", "Vein Miner", "Green Thumb", "Charge",
             "Famished", "Fast Turn", "Revenge", "Blight", "Last Stand", "Prospector", "Bounty", "Magnet",
             "Overdraw", "Straight Shot", "Tether", "Trap", "Quickdraw", "Bulwark", "Undying", "Tenacity",
-            "Stripper", "Wade", "Ninja", "Lightning");
+            "Stripper", "Wade", "Ninja", "Lightning",
+            "Blind", "Featherweight", "Paralyze", "Poison", "Recover", "Confusion");
 
     /** The map is hand-written on purpose: a rename that breaks it must fail here, not at runtime. */
     private static Map<String, String> expected() {
@@ -183,19 +184,51 @@ class TuningConfigTest {
         assertEquals(2, settings.auras().get("Blizzard").amplifierAt(3));
         assertEquals(1, settings.auras().get("Acid Rain").amplifierAt(3));
         assertEquals(240, settings.cursed().durationTicks(3));
+        assertEquals(60, settings.blind().durationTicks());
+        assertEquals(0, settings.blind().amplifierAt(1));
+        assertEquals(1, settings.blind().amplifierAt(2));
+        assertEquals(100, settings.featherweight().durationTicks());
+        assertEquals(2, settings.featherweight().amplifierAt(3));
+        assertEquals(60, settings.paralyze().durationTicks());
+        assertEquals(2, settings.paralyze().amplifier());
+        assertEquals(100, settings.poison().durationTicks());
+        assertEquals(1, settings.poison().amplifierAt(1));
+        assertEquals(3, settings.poison().amplifierAt(3));
+        assertEquals(100, settings.revenge().speed().durationTicks());
+        assertEquals(1, settings.revenge().speed().amplifier());
+        assertEquals(100, settings.revenge().regeneration().durationTicks());
+        assertEquals(0, settings.revenge().regeneration().amplifier());
+        assertEquals(100, settings.revenge().haste().durationTicks());
+        assertEquals(1, settings.revenge().haste().amplifier());
+        assertEquals(200, settings.charge().speed().durationTicks());
+        assertEquals(1, settings.charge().speed().amplifier());
+        assertEquals(160, settings.recover().absorption().durationTicks());
+        assertEquals(2, settings.recover().absorption().amplifier());
+        assertEquals(100, settings.recover().regeneration().durationTicks());
+        assertEquals(1, settings.recover().regeneration().amplifier());
+        assertEquals(200, settings.confusion().durationTicks(1));
+        assertEquals(240, settings.confusion().durationTicks(3));
+        assertEquals(0, settings.confusion().amplifier());
         assertTrue(warnings.isEmpty(), warnings.toString());
     }
 
     @Test
     void forkSettingsAcceptOverridesAndWarnForInvalidValues() {
-        final Map<String, Object> moved = Map.of(
-                "Enchantments.Boom.Tuning.Damage-HP", 7.5,
-                "Enchantments.Blizzard.Tuning.Radius", 4.0,
-                "Enchantments.Vein Miner.Tuning.Max-Blocks", 14,
-                "Enchantments.Hulk.Tuning.Duration-Ticks", 240,
-                "Enchantments.Nursery.Tuning.Interval-Ticks", 1.5,
-                "Enchantments.Famished.Tuning.Amplifier", "invalid",
-                "Enchantments.Radiant.Tuning.Duration-Ticks", Double.POSITIVE_INFINITY);
+        final Map<String, Object> moved = Map.ofEntries(
+                Map.entry("Enchantments.Boom.Tuning.Damage-HP", 7.5),
+                Map.entry("Enchantments.Blizzard.Tuning.Radius", 4.0),
+                Map.entry("Enchantments.Vein Miner.Tuning.Max-Blocks", 14),
+                Map.entry("Enchantments.Hulk.Tuning.Duration-Ticks", 240),
+                Map.entry("Enchantments.Nursery.Tuning.Interval-Ticks", 1.5),
+                Map.entry("Enchantments.Famished.Tuning.Amplifier", "invalid"),
+                Map.entry("Enchantments.Radiant.Tuning.Duration-Ticks", Double.POSITIVE_INFINITY),
+                Map.entry("Enchantments.Blind.Tuning.Duration-Ticks", 120),
+                Map.entry("Enchantments.Poison.Tuning.Amplifier", 2),
+                Map.entry("Enchantments.Paralyze.Tuning.Duration-Ticks", 80),
+                Map.entry("Enchantments.Revenge.Tuning.Haste-Duration-Ticks", 140),
+                Map.entry("Enchantments.Charge.Tuning.Speed-Duration-Ticks", 260),
+                Map.entry("Enchantments.Recover.Tuning.Absorption-Amplifier", 3),
+                Map.entry("Enchantments.Confusion.Tuning.Base-Duration-Seconds", 5));
         final List<String> warnings = new ArrayList<>();
         final var source = new TuningConfig.Source(path -> 99, path -> true, moved::get, moved::containsKey, warnings::add);
         final ForkEnchantSettings settings = ForkEnchantSettings.load(source::get, warnings::add);
@@ -204,6 +237,18 @@ class TuningConfigTest {
         assertEquals(4.0, settings.maxAuraRadius(), EPS);
         assertEquals(14, settings.veinMiner().maxBlocks());
         assertEquals(240, settings.hulkDurationTicks());
+        assertEquals(120, settings.blind().durationTicks());
+        assertEquals(2, settings.poison().amplifierAt(1));
+        assertEquals(4, settings.poison().amplifierAt(3));
+        assertEquals(80, settings.paralyze().durationTicks());
+        assertEquals(140, settings.revenge().haste().durationTicks());
+        assertEquals(260, settings.charge().speed().durationTicks());
+        assertEquals(3, settings.recover().absorption().amplifier());
+        assertEquals(160, settings.confusion().durationTicks(3));
+        assertEquals(0, new ForkEnchantSettings.ScaledEffect(60, 0).amplifierAt(0));
+        assertEquals(0, new ForkEnchantSettings.ScaledEffect(60, 0).amplifierAt(Integer.MIN_VALUE));
+        assertEquals(255, new ForkEnchantSettings.ScaledEffect(100, 254).amplifierAt(5));
+        assertEquals(255, new ForkEnchantSettings.ScaledEffect(100, 255).amplifierAt(Integer.MAX_VALUE));
         assertEquals(ForkEnchantSettings.DEFAULTS.nursery(), settings.nursery());
         assertEquals(ForkEnchantSettings.DEFAULTS.famished(), settings.famished());
         assertEquals(ForkEnchantSettings.DEFAULTS.auras().get("Radiant"), settings.auras().get("Radiant"));

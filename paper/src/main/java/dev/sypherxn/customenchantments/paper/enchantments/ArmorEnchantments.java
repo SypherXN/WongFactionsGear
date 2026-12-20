@@ -11,40 +11,27 @@ import dev.sypherxn.customenchantments.paper.api.bleed.BleedTickLandedEvent;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.events.AuraActiveEvent;
 import dev.sypherxn.customenchantments.paper.api.managers.ArmorEnchantmentManager;
-import dev.sypherxn.customenchantments.paper.api.objects.AllyMob;
 import dev.sypherxn.customenchantments.paper.api.objects.ArmorEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.objects.PotionEffects;
 import dev.sypherxn.customenchantments.paper.api.utils.AegisSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.AngelicSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.BloodLustSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.BowBlastContext;
 import dev.sypherxn.customenchantments.paper.api.utils.CreeperArmorSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.ChestplateDamageLogic;
 import dev.sypherxn.customenchantments.paper.api.utils.CurseSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.DestructionSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
-import dev.sypherxn.customenchantments.paper.api.utils.EnderShiftSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.FeignDeathSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.ForkEnchantSettings.LastStand;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
-import dev.sypherxn.customenchantments.paper.api.utils.ImplantsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.RocketEscapeSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.WitherSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.FeignVisibility;
-import dev.sypherxn.customenchantments.paper.api.utils.LifebloomSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.MetaphysicalSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.PlagueCarrierSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.PotionUtil;
+import dev.sypherxn.customenchantments.paper.api.utils.PotionUtil.WornBoost;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.api.utils.RagdollSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.StormcallerSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.SpiritLinkSettings;
-import dev.sypherxn.customenchantments.paper.api.utils.SpiritsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
-import dev.sypherxn.customenchantments.paper.api.utils.ExplosionHelper;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -58,7 +45,6 @@ import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import io.papermc.paper.persistence.PersistentDataContainerView;
-import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -66,22 +52,16 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.Particle;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
-import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.craftbukkit.entity.CraftEntity;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Blaze;
-import org.bukkit.entity.Creeper;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
-import org.bukkit.entity.Tameable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
@@ -107,13 +87,14 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
-import java.util.function.LongConsumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import static dev.sypherxn.customenchantments.paper.enchantments.ArmorPieces.highest;
 
 public class ArmorEnchantments implements Listener {
 
@@ -143,6 +124,19 @@ public class ArmorEnchantments implements Listener {
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
 
+    private final ArmorPieces armorPieces = new ArmorPieces(this.enchantmentBookSettings);
+    private final ArmorChestplateDefense chestplateDefense = new ArmorChestplateDefense(this.armorPieces);
+    private final ArmorFeignDeath feignDeath = new ArmorFeignDeath(this.plugin, this.fusion, this.armorPieces,
+            ArmorEnchantments::runOnOwner, this::staleProc, () -> this.supportStopped);
+    private final ArmorAllyPolicy allyPolicy = new ArmorAllyPolicy(this.support, this.starter::getAllyManager);
+    private final ArmorSupportRuns supportRuns = new ArmorSupportRuns(this.plugin, this.armorPieces, this.allyPolicy,
+            () -> this.supportStopped, () -> this.registryUnpublished, () -> this.reloadEpoch.get(), this::staleProc);
+    private final ArmorPlagueBursts plagueBursts = new ArmorPlagueBursts(this.plugin, this.support, this.allyPolicy,
+            () -> this.supportStopped);
+    private final ArmorWornRuns wornRuns = new ArmorWornRuns(this.plugin, this.armorPieces, this.support, this.allyPolicy,
+            this.plagueBursts, () -> this.supportStopped, () -> this.registryUnpublished, () -> this.reloadEpoch.get(),
+            this::staleProc, ArmorEnchantments::runOnOwner, this::handBackWornHealthBoost);
+
     // Plugin Managers.
     @NotNull
     private final ArmorEnchantmentManager armorEnchantmentManager = this.starter.getArmorEnchantmentManager();
@@ -155,19 +149,6 @@ public class ArmorEnchantments implements Listener {
     private final ConcurrentHashMap<UUID, Long> fallImmunityUntil = new ConcurrentHashMap<>();
 
     private final ConcurrentHashMap<UUID, Long> bloodLustCooldowns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Long> lastStandCooldowns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Long> bulwarkCooldowns = new ConcurrentHashMap<>();
-    /** Last damage-driven worn-run recovery check per wearer (nanoTime); lifecycle callers bypass it. */
-    private final ConcurrentHashMap<UUID, Long> wornDamageChecks = new ConcurrentHashMap<>();
-    private static final long WORN_DAMAGE_CHECK_NANOS = 1_000_000_000L;
-    private final ConcurrentHashMap<UUID, Long> undyingCooldowns = new ConcurrentHashMap<>();
-
-    // Bulwark applies at NORMAL but may only spend its cooldown if the event is
-    // still an uncancelled, applied hit at MONITOR.
-    private final Map<EntityDamageEvent, BulwarkClaim> pendingBulwark = Collections.synchronizedMap(new WeakHashMap<>());
-    private final Set<UUID> pendingBulwarkIds = ConcurrentHashMap.newKeySet();
-
-    private record BulwarkClaim(UUID wearer, long now) {}
 
     // Aegis: wearer -> (distinct attacker -> hit times inside the window). At most
     // TuningConfig.MAX_ANTI_GANK_HISTORY attackers are kept per wearer and an entry that
@@ -189,13 +170,6 @@ public class ArmorEnchantments implements Listener {
     // Creeper Armor: wearer -> nanoTime of the last heal. Cleared by the same lifecycle as Aegis.
     private final ConcurrentHashMap<UUID, Long> creeperHeals = new ConcurrentHashMap<>();
 
-    private final NamespacedKey spiritBlazeKey = new NamespacedKey("customenchantments", "spirit_blaze");
-    private final NamespacedKey wadeWaterKey = new NamespacedKey("customenchantments", "wade_water");
-    private final NamespacedKey wadeLandKey = new NamespacedKey("customenchantments", "wade_land");
-    private final ConcurrentHashMap<UUID, SupportRun> angelicRuns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, SupportRun> spiritsRuns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Long> spiritsCooldowns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Long> spiritLinkCooldowns = new ConcurrentHashMap<>();
     private volatile boolean supportStopped;
 
     // True from the moment CustomManager#load starts replacing the tuning records and
@@ -269,150 +243,8 @@ public class ArmorEnchantments implements Listener {
         return this.registryUnpublished || this.reloadEpoch.get() != epoch;
     }
 
-    // Destruction, Plague Carrier and Feign Death. Every run is read and
-    // mutated only on the wearer's own region thread.
-    private final NamespacedKey plagueCreeperKey = new NamespacedKey("customenchantments", "plague_creeper");
-    private final ConcurrentHashMap<UUID, TickingRun> destructionRuns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, TickingRun> plagueTicking = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, TickingRun> implantsRuns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, TickingRun> enderShiftRuns = new ConcurrentHashMap<>();
-
     // Rocket Escape: wearer -> nanoTime of the last accepted launch. Cleared by the combat-state lifecycle.
     private final ConcurrentHashMap<UUID, Long> rocketCooldowns = new ConcurrentHashMap<>();
-    // Rocket Escape: wearer -> the 50-tick heal run an accepted launch starts. Cleared by the combat-state lifecycle.
-    private final ConcurrentHashMap<UUID, SupportRun> rocketHealRuns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, PlagueRun> plagueRuns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, FeignRun> feignRuns = new ConcurrentHashMap<>();
-
-    // Feign Death: one entry per viewer session, holding whether this plugin hides
-    // each target from it. A rejoin builds a new session, so a record is never
-    // inherited across clients.
-    private final ConcurrentHashMap<UUID, FeignView> feignViews = new ConcurrentHashMap<>();
-
-    private final ConcurrentHashMap<UUID, Long> plagueCooldowns = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, Long> feignCooldowns = new ConcurrentHashMap<>();
-
-    // Plague Carrier's "already triggered, waiting for recovery" latch, timestamped so a
-    // player who disconnects without recovering cannot pin it forever.
-    private final ConcurrentHashMap<UUID, Long> plagueSpent = new ConcurrentHashMap<>();
-
-    // AllyManager keeps its mobs in a plain ArrayList that other regions add to and remove
-    // from. Copying it per candidate (Angelic, Spirit Link, Spirits, Destruction, the Plague
-    // burst and its poison) is both O(allies) and unsafe while it is mutated, so the exact
-    // ally is resolved through a bounded index rebuilt at most once per tick. The index is
-    // local to this handler; AllyManager itself is not changed.
-    private static final long ALLY_INDEX_NANOS = 50_000_000L; // one tick
-    private volatile AllyIndex allyIndex;
-
-    private record AllyIndex(Map<UUID, AllyMob> byAlly, long takenAt) {}
-
-    private static final class SupportRun {
-        private final List<Blaze> blazes = new CopyOnWriteArrayList<>();
-        private volatile ScheduledTask task;
-        private long age;
-    }
-
-    /**
-     * One wearer's repeating always-on enchant (Destruction, Plague Carrier, Implants, Ender Shift).
-     */
-    private static final class TickingRun {
-        private final Player wearer;
-
-        // The settings snapshot this run was built with. A reload builds a new record, so a
-        // reconcile retires a run whose snapshot is no longer the current one.
-        private Object settings;
-        private volatile ScheduledTask task;
-        private long age;
-        private long lastRefresh = -1_000L;
-        private int level;
-        private Runnable finished = () -> {};
-
-        // Implants: the run age of the last restore. A run starts at zero, so the first restore
-        // comes one full interval after the helmet went on.
-        private long lastFire;
-
-        // Ender Shift: whether the shift is active, and the effects this run added and still owns.
-        private boolean shifted;
-        private boolean speedOwned;
-        private boolean boostOwned;
-        private boolean regenOwned;
-        private int speedAmplifier;
-        private int boostAmplifier;
-        private int regenAmplifier;
-        private int effectTicks;
-
-        private TickingRun(final Player wearer) {
-            this.wearer = wearer;
-        }
-    }
-
-    /**
-     * Plague Carrier: the creepers and fuse tasks of one trigger.
-     */
-    private static final class PlagueRun {
-        private final Player wearer;
-        private final List<Creeper> creepers = new CopyOnWriteArrayList<>();
-        private final List<ScheduledTask> fuses = new CopyOnWriteArrayList<>();
-
-        // The settings snapshot this burst was started under. A reload builds a new
-        // record, so reconciliation retires a burst whose stamp is no longer current.
-        private PlagueCarrierSettings settings;
-        // Atomic: a fuse callback, a world change, a death and a reload can all claim the
-        // retirement at once, and exactly one of them must win.
-        private final AtomicBoolean retired = new AtomicBoolean();
-
-        private PlagueRun(final Player wearer) {
-            this.wearer = wearer;
-        }
-    }
-
-    /**
-     * Feign Death: the vanish of one wearer.
-     */
-    private static final class FeignRun {
-        private final Player wearer;
-
-        // The settings snapshot this vanish was built with.
-        private Object settings;
-        private volatile ScheduledTask task;
-        private int level;
-        private int hits;
-
-        private FeignRun(final Player wearer) {
-            this.wearer = wearer;
-        }
-    }
-
-    /**
-     * One connected client session. Hides are recorded per target for this exact
-     * session, so a rejoin starts with nothing hidden and a replacement vanish can
-     * never double-hide the same target.
-     */
-    private static final class FeignView {
-        private final Player player;
-        private final FeignVisibility visibility;
-
-        private FeignView(final Player player, final FeignVisibility.Visibility visibility) {
-            this.player = player;
-            this.visibility = new FeignVisibility(visibility);
-        }
-    }
-
-    /**
-     * Production visibility: Paper's per-player hide/show, which is scoped to this
-     * plugin, the viewer and the target.
-     */
-    private final FeignVisibility.Visibility bukkitVisibility = new FeignVisibility.Visibility() {
-        @Override
-        public void hide(final Player viewer, final Player target) {
-            viewer.hideEntity(ArmorEnchantments.this.plugin, target);
-        }
-
-        @Override
-        public void show(final Player viewer, final Player target) {
-            viewer.showEntity(ArmorEnchantments.this.plugin, target);
-        }
-    };
 
     public ArmorEnchantments() {
         // Reload reconciliation is triggered by CustomManager#load after it publishes the new
@@ -426,57 +258,42 @@ public class ArmorEnchantments implements Listener {
         for (final Player player : Bukkit.getOnlinePlayers()) {
             if (!player.isConnected()) continue;
 
-            this.feignViews.putIfAbsent(player.getUniqueId(), new FeignView(player, this.bukkitVisibility));
+            this.feignDeath.seedViewer(player);
         }
     }
 
     public void stop() {
         this.supportStopped = true;
         this.debuffCooldown.clear();
-        this.angelicRuns.forEach((id, run) -> finishSupportRun(this.angelicRuns, id, run, true));
-        this.spiritsRuns.forEach((id, run) -> finishSupportRun(this.spiritsRuns, id, run, true));
-        this.spiritsCooldowns.clear();
-        this.spiritLinkCooldowns.clear();
+        this.supportRuns.stopAllSupportRuns();
         this.aegisHits.clear();
         this.ragdollCooldowns.clear();
         this.stormcallerCooldowns.clear();
         this.ragdollSessions.clear();
         this.creeperHeals.clear();
-        this.destructionRuns.forEach((id, run) -> finishRun(this.destructionRuns, id, run));
-        this.plagueTicking.forEach((id, run) -> finishRun(this.plagueTicking, id, run));
-        this.implantsRuns.forEach((id, run) -> finishRun(this.implantsRuns, id, run));
-        this.enderShiftRuns.forEach((id, run) -> finishRun(this.enderShiftRuns, id, run));
+        this.wornRuns.stopAllRuns();
         this.rocketCooldowns.clear();
-        this.rocketHealRuns.forEach((id, run) -> finishSupportRun(this.rocketHealRuns, id, run, true));
+        this.supportRuns.stopAllRocketEscapeHeals();
         this.fallImmunityUntil.clear();
-        this.plagueRuns.keySet().forEach(id -> stopPlague(id, false));
-        this.feignRuns.forEach((id, run) -> endFeign(id, run));
-
-        // Release every hide still recorded, then drop the sessions. A viewer whose client
-        // is already gone cannot be shown; clearing the map leaves no record behind.
-        for (final FeignView view : this.feignViews.values()) releaseAll(view);
-
-        this.feignViews.clear();
-        this.plagueCooldowns.clear();
-        this.feignCooldowns.clear();
-        this.plagueSpent.clear();
+        this.plagueBursts.stopAllPlague();
+        this.feignDeath.endAllRuns();
+        this.feignDeath.releaseViewers();
+        this.wornRuns.clearPlagueCooldowns();
+        this.feignDeath.clearCooldowns();
+        this.wornRuns.clearPlagueSpent();
         this.bloodLustCooldowns.clear();
-        this.lastStandCooldowns.clear();
-        this.bulwarkCooldowns.clear();
-        this.undyingCooldowns.clear();
-        this.pendingBulwark.clear();
-        this.pendingBulwarkIds.clear();
+        this.chestplateDefense.clear();
 
         // Transient Wade modifiers are never persisted; drop them from online
         // players on disable so a reload/disable does not leave a stale amount.
         for (final Player player : Bukkit.getOnlinePlayers()) {
             try {
-                removeWade(player);
+                this.wornRuns.removeWade(player);
             } catch (final RuntimeException ignored) {
                 // The server may already be tearing the player down.
             }
         }
-        this.wornDamageChecks.clear();
+        this.wornRuns.clearDamageChecks();
     }
 
     @EventHandler
@@ -521,7 +338,7 @@ public class ArmorEnchantments implements Listener {
 
         if (staleProc(epoch)) return;
 
-        startWornRuns(player);
+        this.wornRuns.startWornRuns(player);
     }
 
     /**
@@ -587,32 +404,6 @@ public class ArmorEnchantments implements Listener {
         }
     }
 
-    /** What the worn Health Boost does to the effect the wearer already has. */
-    enum WornBoost { ADD, KEEP, REPLACE }
-
-    /**
-     * The worn level wins over an infinite effect of the type: CE always applies its worn levels
-     * infinite, so an infinite one is ours - including the level another piece granted a moment
-     * ago, which a downgrade therefore really replaces. An infinite effect from another plugin is
-     * indistinguishable and treated the same, which matches the milk/world-switch refresh. A
-     * finite effect is a potion or another plugin's: it is never replaced by an equal or weaker
-     * worn level, so no infinite effect hides under it and outlives the armor, and the expiry
-     * hand-over applies the worn level once it is gone. A stronger finite effect is left alone
-     * for the same reason.
-     *
-     * @param present           whether the wearer already has a Health Boost
-     * @param presentAmplifier  its amplifier, ignored when absent
-     * @param presentInfinite   whether it is an infinite (worn) level rather than a finite buff
-     * @param wornAmplifier     the amplifier the worn armor grants
-     */
-    static WornBoost wornBoostAction(final boolean present, final int presentAmplifier,
-                                     final boolean presentInfinite, final int wornAmplifier) {
-        if (!present) return WornBoost.ADD;
-        if (presentInfinite) return presentAmplifier == wornAmplifier ? WornBoost.KEEP : WornBoost.REPLACE;
-
-        return presentAmplifier < wornAmplifier ? WornBoost.REPLACE : WornBoost.KEEP;
-    }
-
     /**
      * The health a wearer keeps when the worn Health Boost changes: never more than they held, so
      * damage is never healed, and never more than the new max health allows, so a downgrade does
@@ -637,7 +428,7 @@ public class ArmorEnchantments implements Listener {
      */
     private void applyWornHealthBoost(final Player player, final int amplifier) {
         final PotionEffect present = player.getPotionEffect(PotionEffectType.HEALTH_BOOST);
-        final WornBoost action = wornBoostAction(present != null,
+        final WornBoost action = PotionUtil.wornBoostAction(present != null,
                 present == null ? 0 : present.getAmplifier(),
                 present != null && present.getDuration() == PotionEffect.INFINITE_DURATION,
                 amplifier);
@@ -950,23 +741,15 @@ public class ArmorEnchantments implements Listener {
             final CurseSettings curse = TuningConfig.curse();
             final Integer curseLevel = enchants.get(CEnchantments.CURSE.getEnchantment());
 
-            if (curseLevel != null && !staleProc(epoch)
-                    && this.debuffCooldown.tryProc(wearerId, CEnchantments.CURSE, curse.debuffWindowTicks(),
-                    () -> !staleProc(epoch) && !curseWouldBeKept(damager, curse, curseLevel)
-                            && EnchantUtils.isEventActive(CEnchantments.CURSE, player, armor, enchants) && !staleProc(epoch))) {
-                final int curseTicks = curse.durationTicks(curseLevel);
-                final int curseAmplifier = curse.amplifier(curseLevel);
-
-                runOnOwner(damager, () -> {
-                    if (!damager.isValid() || damager.isDead()) return;
-
-                    final PotionEffect current = damager.getPotionEffect(PotionEffectType.MINING_FATIGUE);
-
-                    if (CurseSettings.shouldApply(current == null ? -1 : current.getAmplifier(),
-                            current == null ? 0 : current.getDuration(), curseAmplifier, curseTicks)) {
-                        damager.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, curseTicks, curseAmplifier));
-                    }
-                });
+            if (curseLevel != null) {
+                tryCurseProc(player, damager, curse, curseLevel, this.debuffCooldown, CEnchantments.CURSE,
+                        () -> staleProc(epoch),
+                        target -> Bukkit.isOwnedByCurrentRegion(target) ? readMiningFatigue(target) : null,
+                        () -> EnchantUtils.isEventActive(CEnchantments.CURSE, player, armor, enchants),
+                        ArmorEnchantments::runOnOwner,
+                        ArmorEnchantments::readMiningFatigue,
+                        (target, effect) -> target.addPotionEffect(
+                                new PotionEffect(PotionEffectType.MINING_FATIGUE, effect.durationTicks(), effect.amplifier())));
             }
 
             // One cooldown per wearer, shared by every worn piece. It is read before the chance
@@ -1171,30 +954,9 @@ public class ArmorEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onTenacity(EntityDamageEvent event) {
-        if (this.supportStopped || this.registryUnpublished || SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
+        if (this.supportStopped || this.registryUnpublished) return;
 
-        final double damage = event.getFinalDamage();
-
-        if (!(damage > 0.0)) return;
-
-        final ItemStack chestplate = wearer.getEquipment().getChestplate();
-
-        if (chestplate == null || chestplate.isEmpty()) return;
-
-        final int level = wornLevel(wearer, CEnchantments.TENACITY, chestplate);
-
-        if (level < 1) return;
-
-        final AttributeInstance maxHealth = wearer.getAttribute(Attribute.MAX_HEALTH);
-
-        if (maxHealth == null) return;
-
-        final double reduction = TuningConfig.fork().tenacity().reduction(level, wearer.getHealth(), maxHealth.getValue());
-
-        if (reduction <= 0.0) return;
-
-        targetFinalDamage(event, damage * (1.0 - reduction));
+        this.chestplateDefense.onTenacity(event);
     }
 
     /**
@@ -1204,41 +966,9 @@ public class ArmorEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onBulwark(EntityDamageEvent event) {
-        if (this.supportStopped || this.registryUnpublished || SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
+        if (this.supportStopped || this.registryUnpublished) return;
 
-        final double damage = event.getFinalDamage();
-
-        if (!(damage > 0.0)) return;
-
-        final ItemStack chestplate = wearer.getEquipment().getChestplate();
-
-        if (chestplate == null || chestplate.isEmpty()) return;
-
-        final int level = wornLevel(wearer, CEnchantments.BULWARK, chestplate);
-
-        if (level < 1) return;
-
-        final var settings = TuningConfig.fork().bulwark();
-        final UUID id = wearer.getUniqueId();
-        final long now = System.currentTimeMillis();
-
-        if (!ChestplateDamageLogic.ready(this.bulwarkCooldowns.get(id), now, settings.cooldownMillis())) return;
-
-        final double absorb = settings.absorb(level);
-
-        if (absorb <= 0.0) return;
-        if (!this.pendingBulwarkIds.add(id)) return;
-
-        if (!EnchantUtils.isArmorEventActive(wearer, CEnchantments.BULWARK, chestplate)) {
-            this.pendingBulwarkIds.remove(id);
-
-            return;
-        }
-
-        this.pendingBulwark.put(event, new BulwarkClaim(id, now));
-
-        targetFinalDamage(event, damage * (1.0 - absorb));
+        this.chestplateDefense.onBulwark(event);
     }
 
     /**
@@ -1247,15 +977,7 @@ public class ArmorEnchantments implements Listener {
      * hit never spends it.
      */
     public void onBulwarkResolved(final EntityDamageEvent event) {
-        final BulwarkClaim claim = this.pendingBulwark.remove(event);
-
-        if (claim == null) return;
-
-        this.pendingBulwarkIds.remove(claim.wearer());
-
-        if (event.isCancelled() || !(event.getFinalDamage() > 0.0)) return;
-
-        this.bulwarkCooldowns.put(claim.wearer(), claim.now());
+        this.chestplateDefense.onBulwarkResolved(event);
     }
 
     /**
@@ -1264,40 +986,9 @@ public class ArmorEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onLastStand(EntityDamageEvent event) {
-        if (this.supportStopped || this.registryUnpublished || SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
+        if (this.supportStopped || this.registryUnpublished) return;
 
-        final ItemStack chestplate = wearer.getEquipment().getChestplate();
-
-        if (chestplate == null || chestplate.isEmpty()) return;
-
-        if (wornLevel(wearer, CEnchantments.LAST_STAND, chestplate) < 1) return;
-
-        final AttributeInstance maxHealth = wearer.getAttribute(Attribute.MAX_HEALTH);
-
-        if (maxHealth == null) return;
-
-        final LastStand settings = TuningConfig.fork().lastStand();
-
-        if (!settings.triggers(wearer.getHealth() - HitAccumulator.finalDamage(event), maxHealth.getValue())) return;
-
-        final UUID id = wearer.getUniqueId();
-        final long now = System.currentTimeMillis();
-        final Long last = this.lastStandCooldowns.get(id);
-
-        if (last != null && now < last + settings.cooldownMillis()) return;
-        if (!EnchantUtils.isArmorEventActive(wearer, CEnchantments.LAST_STAND, chestplate)) return;
-
-        this.lastStandCooldowns.put(id, now);
-
-        // Commit the lanes folded so far before Absorption/Resistance change the
-        // event's modifier functions, so they are not recomputed under effects that
-        // were not active when they were earned. A LastStand proc therefore writes
-        // twice: here and at the finalizer.
-        HitAccumulator.flush(event);
-
-        wearer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, settings.absorptionSeconds() * 20, settings.absorptionAmplifier()));
-        wearer.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, settings.resistanceSeconds() * 20, settings.resistanceAmplifier()));
+        this.chestplateDefense.onLastStand(event);
     }
 
     /**
@@ -1311,64 +1002,9 @@ public class ArmorEnchantments implements Listener {
      * totem works normally.
      */
     public void onUndying(EntityDamageEvent event) {
-        if (this.supportStopped || this.registryUnpublished || SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
+        if (this.supportStopped || this.registryUnpublished) return;
 
-        final double health = wearer.getHealth();
-        final double damage = event.getFinalDamage();
-
-        if (!(damage > 0.0) || !(health > 0.0)) return;
-
-        final var settings = TuningConfig.fork().undying();
-
-        if (!settings.saves(health, damage)) return;
-
-        final ItemStack chestplate = wearer.getEquipment().getChestplate();
-
-        if (chestplate == null || chestplate.isEmpty()) return;
-
-        if (wornLevel(wearer, CEnchantments.UNDYING, chestplate) < 1) return;
-
-        final UUID id = wearer.getUniqueId();
-        final long now = System.currentTimeMillis();
-
-        if (!ChestplateDamageLogic.ready(this.undyingCooldowns.get(id), now, settings.cooldownMillis())) return;
-        if (!EnchantUtils.isArmorEventActive(wearer, CEnchantments.UNDYING, chestplate)) return;
-
-        final double after = settings.damageAfterSave(health);
-
-        targetFinalDamage(event, after);
-
-        // A wearer below the leave threshold would keep less than the configured
-        // health after a zero-damage save; restore just enough to reach it.
-        if (after <= 0.0 && health < settings.leaveHealthHp()) {
-            final AttributeInstance maxHealth = wearer.getAttribute(Attribute.MAX_HEALTH);
-            final double cap = maxHealth == null ? settings.leaveHealthHp() : maxHealth.getValue();
-
-            wearer.setHealth(Math.min(settings.leaveHealthHp(), cap));
-        }
-
-        this.undyingCooldowns.put(id, now);
-    }
-
-    /**
-     * Targets a final-damage value exactly: Bukkit recomputes armor, resistance
-     * and absorption from the base damage, so a raw base scale would not leave
-     * the wanted final amount. The shared helper searches the base whose final
-     * damage is the target, never above it.
-     */
-    private static void targetFinalDamage(final EntityDamageEvent event, final double targetFinal) {
-        if (!(targetFinal > 0.0)) {
-            event.setDamage(0.0);
-
-            return;
-        }
-
-        event.setDamage(DamageModifiers.baseForFinal(event.getDamage(), targetFinal, candidate -> {
-            event.setDamage(candidate);
-
-            return event.getFinalDamage();
-        }));
+        this.chestplateDefense.onUndying(event);
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -1442,8 +1078,9 @@ public class ArmorEnchantments implements Listener {
             }
 
             if (EnchantUtils.isEventActive(CEnchantments.RECOVER, player, item, enchantments)) {
-                killer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, 8 * 20, 2));
-                killer.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 5 * 20, 1));
+                final var recover = TuningConfig.fork().recover();
+                killer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, recover.absorption().durationTicks(), recover.absorption().amplifier()));
+                killer.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, recover.regeneration().durationTicks(), recover.regeneration().amplifier()));
             }
         }
     }
@@ -1454,7 +1091,7 @@ public class ArmorEnchantments implements Listener {
 
         if (!DamageCause.FALL.equals(event.getCause())) return;
 
-        if (wornLevel(player, CEnchantments.ANTIGRAVITY, player.getEquipment().getBoots()) > 0) {
+        if (this.armorPieces.wornLevel(CEnchantments.ANTIGRAVITY, player.getEquipment().getBoots()) > 0) {
             event.setCancelled(true);
             return;
         }
@@ -1478,104 +1115,6 @@ public class ArmorEnchantments implements Listener {
 
     private static boolean isDirectMelee(final DamageCause cause) {
         return cause == DamageCause.ENTITY_ATTACK || cause == DamageCause.ENTITY_SWEEP_ATTACK;
-    }
-
-    /**
-     * Levels of the worn pieces of {@code enchant} that are active, one entry per enchanted piece
-     * (so they can be summed). Each piece goes through {@link EnchantUtils#isEventActive}, which
-     * also honours the deny permission and fires the use event.
-     */
-    private int[] pieceLevels(final Player wearer, final CEnchantments enchant, final ItemStack... gear) {
-        final CEnchantment key = enchant.getEnchantment();
-
-        if (key == null || !key.isActivated()) return new int[0];
-
-        final int[] levels = new int[gear.length];
-        int found = 0;
-
-        for (final ItemStack item : gear) {
-            if (item == null || item.isEmpty()) continue;
-
-            final Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(item);
-            final int level = enchants.getOrDefault(key, 0);
-
-            if (level < 1 || !EnchantUtils.isEventActive(enchant, wearer, item, enchants)) continue;
-
-            levels[found++] = level;
-        }
-
-        return Arrays.copyOf(levels, found);
-    }
-
-    /**
-     * One attempt for an enchant worn on several pieces. The per-piece odds combine into the
-     * probability that at least one piece procs, then a single roll and a single use event
-     * decide the whole proc, so one cancelled event vetoes it. Only enchant reads that treat
-     * a set of worn pieces as one proc use this; per-piece procs roll through
-     * {@link #pieceLevels}.
-     *
-     * @return the highest level among the pieces that carry the enchant, or 0 when the single
-     *         attempt did not proc or the wearer denied it
-     */
-    private int combinedPieceAttempt(final Player wearer, final CEnchantments enchant, final ItemStack... gear) {
-        final CEnchantment key = enchant.getEnchantment();
-
-        if (key == null || !key.isActivated()) return 0;
-        if (EnchantUtils.denied(wearer, enchant)) return 0;
-
-        final double[] chances = new double[gear.length];
-        int found = 0;
-        int highest = 0;
-        ItemStack strongest = null;
-
-        for (final ItemStack item : gear) {
-            if (item == null || item.isEmpty()) continue;
-
-            final Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(item);
-            final int level = enchants.getOrDefault(key, 0);
-
-            if (level < 1) continue;
-
-            if (level > highest) {
-                highest = level;
-                strongest = item;
-            }
-
-            chances[found++] = AngelicSettings.procChancePp(key.getChance(), key.getChanceIncrease(), level);
-        }
-
-        if (highest < 1 || strongest == null) return 0;
-
-        // A single roll decides the combined attempt, including for operators.
-        // The session-only proc test skips the roll, never the checks above it.
-        if (!ProcTest.isEnabled(wearer.getUniqueId())
-                && ThreadLocalRandom.current().nextDouble()
-                >= AngelicSettings.combinedChance(Arrays.copyOf(chances, found))) return 0;
-
-        if (!EnchantUtils.normalEnchantEvent(enchant, wearer, strongest)) return 0;
-
-        return highest;
-    }
-
-    private int highest(final int... levels) {
-        int highest = 0;
-
-        for (final int level : levels) highest = Math.max(highest, level);
-
-        return highest;
-    }
-
-    /**
-     * Highest level of an always-on enchant across the given pieces, without rolling a
-     * chance or firing a use event. Bookkeeping that must not proc (Aegis history) uses
-     * this; chance enchants roll through {@link #pieceLevels}.
-     */
-    private int wornHighest(final Player wearer, final CEnchantments enchant, final ItemStack... gear) {
-        int highest = 0;
-
-        for (final ItemStack item : gear) highest = Math.max(highest, wornLevel(wearer, enchant, item));
-
-        return highest;
     }
 
     /**
@@ -1611,7 +1150,7 @@ public class ArmorEnchantments implements Listener {
         // Friendship providers read live state, so they run only for an attacker this region owns.
         if (Bukkit.isOwnedByCurrentRegion(attacker) && this.support.isFriendly(attacker, wearer)) return;
 
-        final int level = highest(pieceLevels(wearer, CEnchantments.AEGIS, wearer.getEquipment().getArmorContents()));
+        final int level = highest(this.armorPieces.pieceLevels(wearer, CEnchantments.AEGIS, wearer.getEquipment().getArmorContents()));
 
         if (level < 1) return;
 
@@ -1638,7 +1177,7 @@ public class ArmorEnchantments implements Listener {
         if (attacker.getUniqueId().equals(wearer.getUniqueId()) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
 
         // No roll and no use event here: the history is bookkeeping, not a proc.
-        if (wornHighest(wearer, CEnchantments.AEGIS, wearer.getEquipment().getArmorContents()) < 1) return;
+        if (this.armorPieces.wornHighest(wearer, CEnchantments.AEGIS, wearer.getEquipment().getArmorContents()) < 1) return;
 
         if (Bukkit.isOwnedByCurrentRegion(attacker) && this.support.isFriendly(attacker, wearer)) return;
 
@@ -1672,7 +1211,7 @@ public class ArmorEnchantments implements Listener {
 
         if (!(finalDamage > 0.0)) return;
 
-        final int[] levels = pieceLevels(wearer, CEnchantments.CREEPER_ARMOR, wearer.getEquipment().getArmorContents());
+        final int[] levels = this.armorPieces.pieceLevels(wearer, CEnchantments.CREEPER_ARMOR, wearer.getEquipment().getArmorContents());
 
         if (levels.length == 0) return;
 
@@ -1724,7 +1263,7 @@ public class ArmorEnchantments implements Listener {
         if (!(blastHp > 0.0)) return;
         if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
 
-        final int[] levels = pieceLevels(wearer, CEnchantments.CREEPER_ARMOR, wearer.getEquipment().getArmorContents());
+        final int[] levels = this.armorPieces.pieceLevels(wearer, CEnchantments.CREEPER_ARMOR, wearer.getEquipment().getArmorContents());
 
         if (levels.length == 0) return;
 
@@ -1758,7 +1297,7 @@ public class ArmorEnchantments implements Listener {
         if (event.getCause() != EntityKnockbackEvent.Cause.EXPLOSION) return;
         if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
 
-        final int level = highest(pieceLevels(wearer, CEnchantments.CREEPER_ARMOR, wearer.getEquipment().getArmorContents()));
+        final int level = highest(this.armorPieces.pieceLevels(wearer, CEnchantments.CREEPER_ARMOR, wearer.getEquipment().getArmorContents()));
 
         if (TuningConfig.creeperArmor().cancelsKnockback(level)) event.setCancelled(true);
     }
@@ -1829,7 +1368,7 @@ public class ArmorEnchantments implements Listener {
         if (!Bukkit.isOwnedByCurrentRegion(wearer) || !Bukkit.isOwnedByCurrentRegion(damager)) return;
         if (this.support.isFriendly(damager, wearer)) return;
 
-        final int level = highest(pieceLevels(wearer, CEnchantments.RAGDOLL, wearer.getEquipment().getArmorContents()));
+        final int level = highest(this.armorPieces.pieceLevels(wearer, CEnchantments.RAGDOLL, wearer.getEquipment().getArmorContents()));
 
         if (level < 1) return;
 
@@ -1865,7 +1404,7 @@ public class ArmorEnchantments implements Listener {
         if (this.registryUnpublished) return;
         if (!(event.getEntity() instanceof Player wearer) || !Bukkit.isOwnedByCurrentRegion(wearer)) return;
 
-        final int level = highest(pieceLevels(wearer, CEnchantments.METAPHYSICAL, wearer.getEquipment().getBoots()));
+        final int level = highest(this.armorPieces.pieceLevels(wearer, CEnchantments.METAPHYSICAL, wearer.getEquipment().getBoots()));
 
         if (level < 1) return;
 
@@ -1888,11 +1427,11 @@ public class ArmorEnchantments implements Listener {
         // discarded: no show is needed or possible. A record for a target that is merely
         // offline while its viewer is online is kept instead - that rule lives in
         // FeignVisibility#release and is not touched here.
-        this.feignViews.computeIfPresent(id, (key, view) -> view.player == player ? null : view);
+        this.feignDeath.discardViewer(player, id);
 
-        stopSupportRuns(id);
+        this.supportRuns.stopSupportRuns(id);
         stopRuns(id);
-        removeWade(player);
+        this.wornRuns.removeWade(player);
         clearCombatState(id);
         // Plague Carrier and Feign Death cooldowns, and Plague's re-arm flag, survive the
         // reconnect: clearing them let a player drop and rejoin to bypass both cooldowns and
@@ -1913,18 +1452,11 @@ public class ArmorEnchantments implements Listener {
         this.stormcallerCooldowns.remove(id);
         this.ragdollSessions.remove(id);
         this.bloodLustCooldowns.remove(id);
-        this.lastStandCooldowns.remove(id);
-        this.bulwarkCooldowns.remove(id);
-        this.undyingCooldowns.remove(id);
-        this.wornDamageChecks.remove(id);
-
-        synchronized (this.pendingBulwark) {
-            this.pendingBulwark.values().removeIf(claim -> claim.wearer().equals(id));
-        }
-
-        this.pendingBulwarkIds.remove(id);
+        this.chestplateDefense.clearCooldowns(id);
+        this.wornRuns.resetDamageCheck(id);
+        this.chestplateDefense.clearPendingBulwark(id);
         this.rocketCooldowns.remove(id);
-        stopRocketEscapeHeal(id);
+        this.supportRuns.stopRocketEscapeHeal(id);
         this.fallImmunityUntil.remove(id);
     }
 
@@ -1946,7 +1478,7 @@ public class ArmorEnchantments implements Listener {
 
         final Player player = event.getPlayer();
 
-        stopSupportRuns(player.getUniqueId());
+        this.supportRuns.stopSupportRuns(player.getUniqueId());
         stopRuns(player.getUniqueId());
 
         rearmWornRuns(player);
@@ -1962,7 +1494,7 @@ public class ArmorEnchantments implements Listener {
         final Player player = event.getPlayer();
 
         try {
-            player.getScheduler().runDelayed(this.plugin, task -> startWornRuns(player), null, 1L);
+            player.getScheduler().runDelayed(this.plugin, task -> this.wornRuns.startWornRuns(player), null, 1L);
         } catch (final IllegalPluginAccessException ignored) {
             // The player is already leaving or the scheduler is shutting down.
         }
@@ -1977,13 +1509,13 @@ public class ArmorEnchantments implements Listener {
         if (this.supportStopped || !player.isConnected()) return;
 
         if (Bukkit.isOwnedByCurrentRegion(player)) {
-            startWornRuns(player);
+            this.wornRuns.startWornRuns(player);
 
             return;
         }
 
         try {
-            player.getScheduler().run(this.plugin, task -> startWornRuns(player), null);
+            player.getScheduler().run(this.plugin, task -> this.wornRuns.startWornRuns(player), null);
         } catch (final IllegalPluginAccessException ignored) {
             // The player is already leaving or the scheduler is shutting down.
         }
@@ -2000,60 +1532,7 @@ public class ArmorEnchantments implements Listener {
         // decided against the replaced registry is dropped instead of surviving.
         final long epoch = this.reloadEpoch.get();
 
-        final Entity attacker = attacker(event);
-        final UUID attackerId = attacker == null ? null : attacker.getUniqueId();
-        if (attackerId != null && EventUtils.isIgnoredUUID(attackerId)) return;
-
-        final UUID id = wearer.getUniqueId();
-        final ItemStack[] armor = wearer.getEquipment().getArmorContents();
-
-        // One hostile-source rule for Angelic, Spirit Link and Spirits: a living attacker that is
-        // owned by this region, is not the wearer and is not an ally. Nonliving sources (TNT, end
-        // crystals) and self-inflicted damage never qualify. The ally provider is a lazy argument,
-        // so an attacker that is the wearer or owned by another region never reaches it at all.
-        final boolean hostile = attacker instanceof LivingEntity && SpiritsSettings.hostileSource(
-                id.equals(attackerId), Bukkit.isOwnedByCurrentRegion(attacker), () -> isSupportAlly(wearer, attacker));
-
-        // Re-check after the eligibility work: the gate can close while this handler runs, and every
-        // branch below reads tuning and would otherwise mix a new settings record with an old decision.
-        if (staleProc(epoch)) return;
-
-        if (hostile) {
-            // One attempt for the whole set of pieces, one roll and one use event: the pieces
-            // are alternatives, so a cancelled event now vetoes the proc instead of one of
-            // several rolls. No second run is started while one is already healing.
-            if (!this.angelicRuns.containsKey(id) && combinedPieceAttempt(wearer, CEnchantments.ANGELIC, armor) > 0
-                    && !staleProc(epoch)) {
-                startAngelic(wearer, id);
-            }
-
-            final SpiritLinkSettings settings = TuningConfig.spiritLink();
-            final long now = System.nanoTime();
-
-            // Eligibility before the roll: an enchant on cooldown must neither roll nor fire
-            // its use event. The claim only happens once the roll accepted the proc.
-            if (settings.ready(this.spiritLinkCooldowns, id, now)) {
-                final int link = highest(pieceLevels(wearer, CEnchantments.SPIRIT_LINK, wearer.getEquipment().getChestplate()));
-
-                if (link > 0 && !staleProc(epoch) && settings.claim(this.spiritLinkCooldowns, id, now)) {
-                    healAllies(wearer, wearer, attackerId, settings.radius(), settings.heal(link), false);
-                }
-            }
-        }
-
-        // Spirits only answers damage from another entity: fall, fire, void and self-inflicted
-        // damage must not summon blazes or burn the 30 second cooldown. The cooldown is checked
-        // before anything rolls or fires a use event, and the whole worn set is one attempt:
-        // one roll and one cancellable event for the selected piece.
-        if (hostile && !this.spiritsRuns.containsKey(id)) {
-            final SpiritsSettings settings = TuningConfig.spirits();
-            final long now = System.nanoTime();
-
-            if (settings.ready(this.spiritsCooldowns, id, now)) {
-                final int spirits = combinedPieceAttempt(wearer, CEnchantments.SPIRITS, armor);
-                if (spirits > 0 && !staleProc(epoch)) startSpirits(wearer, id, attackerId, spirits);
-            }
-        }
+        this.supportRuns.onSupportDamage(wearer, attacker(event), epoch);
     }
 
     private static Entity attacker(final EntityDamageEvent event) {
@@ -2065,279 +1544,24 @@ public class ArmorEnchantments implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSupportDeath(final PlayerDeathEvent event) {
         final Player wearer = event.getEntity();
-        stopSupportRuns(wearer.getUniqueId());
+        this.supportRuns.stopSupportRuns(wearer.getUniqueId());
         if (this.registryUnpublished || this.supportStopped || EventUtils.isIgnoredEvent(event)) return;
-        if (pieceLevels(wearer, CEnchantments.LIFEBLOOM, wearer.getEquipment().getLeggings()).length == 0) return;
-
-        final Entity causing = event.getDamageSource().getCausingEntity();
-        final Player killer = causing == null ? wearer.getKiller() : null;
-        final UUID attacker = causing != null ? causing.getUniqueId()
-                : killer != null && Bukkit.isOwnedByCurrentRegion(killer) ? killer.getUniqueId() : null;
-        healAllies(wearer, wearer, attacker,
-                TuningConfig.lifebloom().radius(), Double.POSITIVE_INFINITY, false);
-    }
-
-    private void startAngelic(final Player wearer, final UUID id) {
-        if (this.supportStopped || !wearer.isValid() || wearer.isDead()) return;
-        final AngelicSettings settings = TuningConfig.angelic();
-        final SupportRun run = new SupportRun();
-        if (!AngelicSettings.claim(this.angelicRuns, id, run)) return;
-
-        scheduleSupportRun(wearer, id, this.angelicRuns, run, settings.durationTicks(),
-                () -> settings == TuningConfig.angelic(), age -> {
-                    if (age % AngelicSettings.PULSE_TICKS == 0) heal(wearer, settings.healPerSecond());
-                });
-    }
-
-    private void startSpirits(final Player wearer, final UUID id, final UUID attacker, final int level) {
-        if (this.supportStopped || !wearer.isValid() || wearer.isDead()) return;
-        final SpiritsSettings settings = TuningConfig.spirits();
-        final long now = System.nanoTime();
-        if (!settings.claim(this.spiritsCooldowns, id, now)) return;
-
-        final SupportRun run = new SupportRun();
-        if (this.spiritsRuns.putIfAbsent(id, run) != null) return;
-
-        try {
-            spawnSpirits(wearer.getLocation(), id, run, settings.blazeCount(level));
-            if (!run.blazes.isEmpty()) {
-                scheduleSupportRun(wearer, id, this.spiritsRuns, run, settings.lifetimeTicks(),
-                        () -> settings == TuningConfig.spirits(), age -> {
-                            if (age % settings.cadenceTicks() != 0) return;
-
-                            // The blazes are invulnerable, so the only way one disappears is a
-                            // chunk unload or another plugin removing it. Retire the run once the
-                            // last one is gone instead of holding the registry entry and the
-                            // cooldown until the lifetime expires.
-                            boolean living = false;
-
-                            for (final Blaze blaze : run.blazes) {
-                                if (!Bukkit.isOwnedByCurrentRegion(blaze)) {
-                                    // A blaze another region owns cannot be read here. It still
-                                    // belongs to this run, so this pulse does not retire it.
-                                    living = true;
-                                    continue;
-                                }
-
-                                if (!blaze.isValid() || blaze.isDead()) {
-                                    run.blazes.remove(blaze);
-                                    continue;
-                                }
-
-                                living = true;
-
-                                healAllies(wearer, blaze, attacker, settings.radius(), settings.heal(), true);
-                            }
-
-                            if (!living) finishSupportRun(this.spiritsRuns, id, run, true);
-                        });
-            } else {
-                this.spiritsCooldowns.remove(id, now);
-            }
-        } finally {
-            if (run.task == null) finishSupportRun(this.spiritsRuns, id, run, true);
-        }
-    }
-
-    private void scheduleSupportRun(final Player wearer, final UUID id, final ConcurrentHashMap<UUID, SupportRun> active,
-                                    final SupportRun run, final long duration, final BooleanSupplier current,
-                                    final LongConsumer pulse) {
-        try {
-            if (this.supportStopped || active.get(id) != run) return;
-            run.task = wearer.getScheduler().runAtFixedRate(this.plugin, task -> {
-                if (this.supportStopped || active.get(id) != run || !current.getAsBoolean()
-                        || wearer.isDead() || !wearer.isValid()) {
-                    finishSupportRun(active, id, run, true);
-                    return;
-                }
-
-                // No heal pulse may straddle registry publication, matching the always-on runs.
-                if (this.registryUnpublished) return;
-
-                try {
-                    pulse.accept(++run.age);
-                } finally {
-                    if (run.age >= duration) finishSupportRun(active, id, run, true);
-                }
-            }, () -> finishSupportRun(active, id, run, false), 1L, 1L);
-        } catch (final IllegalPluginAccessException exception) {
-            if (this.plugin.isEnabled()) throw exception;
-        } finally {
-            if (this.supportStopped || run.task == null) finishSupportRun(active, id, run, true);
-            if (active.get(id) != run && run.task != null) run.task.cancel();
-        }
-    }
-
-    private void spawnSpirits(final Location center, final UUID id, final SupportRun run, final int count) {
-        final var world = center.getWorld();
-        final int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-        for (final int[] offset : offsets) {
-            if (run.blazes.size() >= count || this.supportStopped || this.spiritsRuns.get(id) != run) return;
-            for (final int dy : new int[]{0, 1, -1, 2}) {
-                final Location at = new Location(world, center.getBlockX() + offset[0] + 0.5,
-                        center.getBlockY() + dy, center.getBlockZ() + offset[1] + 0.5);
-                if (at.getBlockY() < world.getMinHeight() || at.getBlockY() + 1 >= world.getMaxHeight()) continue;
-                if (!Bukkit.isOwnedByCurrentRegion(at) || !world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
-                if (!at.getBlock().getType().isAir() || !at.getBlock().getRelative(0, 1, 0).getType().isAir()) continue;
-
-                final Blaze blaze = world.spawn(at, Blaze.class, SpawnReason.CUSTOM, false, this::configureSpirit);
-                if (blaze == null || !blaze.isValid()) continue; // another plugin can cancel the spawn, or Paper returns null
-                run.blazes.add(blaze);
-                if (this.supportStopped || this.spiritsRuns.get(id) != run) {
-                    removeSpirit(blaze, true);
-                    return;
-                }
-                break;
-            }
-        }
-    }
-
-    private void configureSpirit(final Blaze blaze) {
-        blaze.getPersistentDataContainer().set(this.spiritBlazeKey, PersistentDataType.BOOLEAN, true);
-        blaze.setAI(false);
-        blaze.setAware(false);
-        blaze.setTarget(null);
-        blaze.setAggressive(false);
-        blaze.setInvulnerable(true);
-        blaze.setCollidable(false);
-        blaze.setGravity(false);
-        blaze.setRemoveWhenFarAway(false);
-        blaze.setPersistent(false);
-        blaze.setLootTable(null);
-    }
-
-    private boolean isSpirit(final Entity entity) {
-        return entity instanceof Blaze && Bukkit.isOwnedByCurrentRegion(entity)
-                && entity.getPersistentDataContainer().has(this.spiritBlazeKey, PersistentDataType.BOOLEAN);
+        this.supportRuns.onSupportDeath(event, wearer);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpiritTarget(final EntityTargetEvent event) {
-        if (event.getTarget() != null && (isSpirit(event.getEntity()) || isSpirit(event.getTarget()))) {
-            event.setCancelled(true);
-        }
+        this.supportRuns.onSpiritTarget(event);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onSpiritDamage(final EntityDamageEvent event) {
-        if (isSpirit(event.getEntity()) || isSpirit(attacker(event))) event.setCancelled(true);
+        this.supportRuns.onSpiritDamage(event, ArmorEnchantments::attacker);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onSpiritDeath(final EntityDeathEvent event) {
-        if (!isSpirit(event.getEntity())) return;
-        event.getDrops().clear();
-        event.setDroppedExp(0);
-    }
-
-    private void stopSupportRuns(final UUID id) {
-        final SupportRun angelic = this.angelicRuns.get(id);
-        if (angelic != null) finishSupportRun(this.angelicRuns, id, angelic, true);
-        final SupportRun spirits = this.spiritsRuns.get(id);
-        if (spirits != null) finishSupportRun(this.spiritsRuns, id, spirits, true);
-    }
-
-    private static void finishSupportRun(final ConcurrentHashMap<UUID, SupportRun> active, final UUID id,
-                                         final SupportRun run, final boolean mayRemoveDirectly) {
-        if (!active.remove(id, run)) return;
-        if (run.task != null) run.task.cancel();
-        for (final Blaze blaze : run.blazes) removeSpirit(blaze, mayRemoveDirectly);
-    }
-
-    private static void removeSpirit(final Blaze blaze, final boolean mayRemoveDirectly) {
-        if (mayRemoveDirectly && Bukkit.isOwnedByCurrentRegion(blaze)) {
-            if (blaze.isValid()) blaze.remove();
-        } else {
-            // The public scheduler rejects new work from a disabled plugin. Queue only this
-            // terminal removal on the owning thread, even during disable or scheduler retirement.
-            ((CraftEntity) blaze).taskScheduler.schedule(entity -> entity.getBukkitEntity().remove(), null, 1L);
-        }
-    }
-
-    private void healAllies(final Player wearer, final LivingEntity center, final UUID attacker, final double radius,
-                            final double amount, final boolean includeWearer) {
-        if (!Bukkit.isOwnedByCurrentRegion(wearer) || !Bukkit.isOwnedByCurrentRegion(center)) return;
-
-        final Location origin = center.getLocation();
-        final double radiusSquared = radius * radius;
-        for (final LivingEntity target : origin.getWorld().getNearbyLivingEntities(origin, radius)) {
-            if (!Bukkit.isOwnedByCurrentRegion(target) || (target == center && target != wearer)) continue;
-            if (target.getLocation().distanceSquared(origin) > radiusSquared) continue;
-            final boolean dead = target.isDead() || target.getHealth() <= 0.0;
-            final boolean self = target == wearer;
-            // Self-inflicted triggers pass the wearer as the attacker; that must not exclude the wearer from their own heal.
-            final boolean hitBy = !self && target.getUniqueId().equals(attacker);
-            final boolean friendly = !dead && !hitBy && !self && isSupportAlly(wearer, target);
-            if (LifebloomSettings.eligible(dead, hitBy, self, includeWearer, friendly)) heal(target, amount);
-        }
-    }
-
-    private boolean isSupportAlly(final Player wearer, final Entity target) {
-        if (this.support.isFriendly(wearer, target)) return true;
-        if (target instanceof Player) return false;
-
-        if (target instanceof Tameable pet) {
-            final UUID ownerId = pet.getOwnerUniqueId();
-            if (ownerId != null) {
-                if (ownerId.equals(wearer.getUniqueId())) return true;
-                final Player owner = Bukkit.getPlayer(ownerId);
-                if (owner != null && Bukkit.isOwnedByCurrentRegion(owner) && this.support.isFriendly(wearer, owner)) return true;
-            }
-        }
-
-        // The older ally registry is shared and its iterator fails fast across Folia regions.
-        // Resolve only the exact entity through the bounded per-tick index, which is built from
-        // one snapshot of that list and never read the list on the hot path.
-        final AllyMob ally = allyIndex().get(target.getUniqueId());
-
-        if (ally == null) return false;
-
-        final Player owner = ally.getOwner();
-
-        return owner == wearer || (owner != null && Bukkit.isOwnedByCurrentRegion(owner) && this.support.isFriendly(wearer, owner));
-    }
-
-    /**
-     * The ally mobs by their entity's UUID, rebuilt from one snapshot of
-     * {@link dev.sypherxn.customenchantments.paper.api.managers.AllyManager#getAllyMobs()}
-     * at most once per tick. The list is mutated from other regions, so it is copied once
-     * here instead of once per candidate, and a snapshot that cannot be taken leaves the
-     * previous index in place.
-     */
-    private Map<UUID, AllyMob> allyIndex() {
-        final long now = System.nanoTime();
-        final AllyIndex current = this.allyIndex;
-
-        if (current != null && now - current.takenAt() < ALLY_INDEX_NANOS) return current.byAlly();
-
-        final Map<UUID, AllyMob> byAlly = new HashMap<>();
-
-        try {
-            for (final Object entry : this.starter.getAllyManager().getAllyMobs().toArray()) {
-                if (!(entry instanceof AllyMob ally)) continue;
-
-                final LivingEntity entity = ally.getAlly();
-
-                if (entity != null) byAlly.putIfAbsent(entity.getUniqueId(), ally);
-            }
-        } catch (final RuntimeException mutation) {
-            // A concurrent add or remove can make the plain list throw mid-copy. The previous
-            // index is still correct enough for this tick; the next pulse tries again.
-            return current == null ? Map.of() : current.byAlly();
-        }
-
-        final AllyIndex next = new AllyIndex(Map.copyOf(byAlly), now);
-
-        this.allyIndex = next;
-
-        return next.byAlly();
-    }
-
-    private static void heal(final LivingEntity entity, final double amount) {
-        if (!Bukkit.isOwnedByCurrentRegion(entity) || entity.isDead()) return;
-        final double health = entity.getHealth();
-        final double healed = LifebloomSettings.healedHealth(false, health, entity.getMaxHealth(), BlightState.reduced(entity, amount));
-        if (healed > health) entity.setHealth(healed);
+        this.supportRuns.onSpiritDeath(event);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -2349,34 +1573,22 @@ public class ArmorEnchantments implements Listener {
         final Player player = event.getPlayer();
 
         // A rejoin is a new client session: nothing hidden from a previous session carries over.
-        this.feignViews.put(player.getUniqueId(), new FeignView(player, this.bukkitVisibility));
+        this.feignDeath.joinViewer(player);
 
         if (Bukkit.isOwnedByCurrentRegion(player)) {
-            hideActiveVanishFrom(player);
-            startWornRuns(player);
+            this.feignDeath.hideActiveVanishFrom(player);
+            this.wornRuns.startWornRuns(player);
 
             return;
         }
 
         try {
             player.getScheduler().run(this.plugin, task -> {
-                hideActiveVanishFrom(player);
-                startWornRuns(player);
+                this.feignDeath.hideActiveVanishFrom(player);
+                this.wornRuns.startWornRuns(player);
             }, null);
         } catch (final IllegalPluginAccessException ignored) {
             // The player is already leaving or the scheduler is shutting down.
-        }
-    }
-
-    /**
-     * A viewer who joins while a vanish is running must not see the wearer: every
-     * active run reconciles its hide onto the joining viewer, on that viewer's region.
-     */
-    private void hideActiveVanishFrom(final Player viewer) {
-        for (final FeignRun run : this.feignRuns.values()) {
-            if (run.wearer.getUniqueId().equals(viewer.getUniqueId())) continue;
-
-            reconcileViewer(run.wearer, viewer);
         }
     }
 
@@ -2413,41 +1625,13 @@ public class ArmorEnchantments implements Listener {
         clearCombatState(id, false);
 
         // Retire only the runs whose settings snapshot is no longer the current record.
-        final FeignRun feign = this.feignRuns.get(id);
+        this.feignDeath.reconcileRun(id);
 
-        if (feign != null && feign.settings != TuningConfig.feignDeath()) endFeign(id, feign);
+        this.wornRuns.reconcileRuns(id);
 
-        final TickingRun destruction = this.destructionRuns.get(id);
+        this.plagueBursts.reconcileRun(id);
 
-        if (destruction != null && destruction.settings != TuningConfig.destruction()) finishRun(this.destructionRuns, id, destruction);
-
-        final TickingRun plague = this.plagueTicking.get(id);
-
-        if (plague != null && plague.settings != TuningConfig.plagueCarrier()) finishRun(this.plagueTicking, id, plague);
-
-        final TickingRun implants = this.implantsRuns.get(id);
-
-        if (implants != null && implants.settings != TuningConfig.implants()) finishRun(this.implantsRuns, id, implants);
-
-        final TickingRun enderShift = this.enderShiftRuns.get(id);
-
-        if (enderShift != null && enderShift.settings != TuningConfig.enderShift()) finishRun(this.enderShiftRuns, id, enderShift);
-
-        // A live burst started under the old record must go too: leaving it registered
-        // would reject the next proc (the registry entry is per wearer) and its creepers
-        // would outlive the reload. Retirement is idempotent and removes the entry first,
-        // so a fresh burst is admitted immediately afterwards.
-        final PlagueRun burst = this.plagueRuns.get(id);
-
-        if (burst != null && burst.settings != TuningConfig.plagueCarrier()) {
-            stopPlague(id, true);
-            // stopPlague is idempotent but returns early once another thread claimed retirement, so a
-            // claimed-but-not-yet-removed entry could survive and reject the next burst. Detach the
-            // exact entry we checked; a different run inserted meanwhile is left alone.
-            this.plagueRuns.remove(id, burst);
-        }
-
-        startWornRuns(player);
+        this.wornRuns.startWornRuns(player);
     }
 
     /**
@@ -2463,169 +1647,71 @@ public class ArmorEnchantments implements Listener {
         // is limited to one check per wearer per second; the first hit is always checked.
         if (this.registryUnpublished || !wearer.isValid()) return; // gate closed: keep the window for the real check
 
-        // The handler runs on the wearer's owning region, so a plain get/put is enough and the
-        // throttled path allocates nothing. The first hit is always checked.
-        final UUID id = wearer.getUniqueId();
-        final long now = System.nanoTime();
-        final Long last = this.wornDamageChecks.get(id);
-
-        if (last != null && now - last < WORN_DAMAGE_CHECK_NANOS) return;
-
-        this.wornDamageChecks.put(id, now);
-        startWornRuns(wearer);
+        this.wornRuns.recoverOnDamage(wearer);
     }
 
-    private void startWornRuns(final Player player) {
-        // Admission is part of the reload gate: a run admitted while the registry is being
-        // replaced would be stamped with the new settings and then survive reconciliation,
-        // even though its eligibility was decided against the old registry.
-        if (this.supportStopped || this.registryUnpublished || player.isDead() || !player.isValid()) return;
-
-        final UUID id = player.getUniqueId();
-
-        // A slot with no enchantment payload can never start a run, so plain gear
-        // costs no parse on every hit. Runs that already exist are never restarted.
-        if (!this.destructionRuns.containsKey(id) && hasEnchantData(player.getEquipment().getHelmet())) startDestruction(player);
-        if (!this.plagueTicking.containsKey(id) && hasEnchantData(player.getEquipment().getLeggings())) startPlagueTicker(player);
-        if (!this.implantsRuns.containsKey(id) && hasEnchantData(player.getEquipment().getHelmet())) startImplants(player);
-        if (!this.enderShiftRuns.containsKey(id)
-                && (hasEnchantData(player.getEquipment().getHelmet()) || hasEnchantData(player.getEquipment().getBoots()))) startEnderShift(player);
-
-        updateWade(player);
-    }
+    /** Snapshot of an entity's Mining Fatigue amplifier and remaining duration in ticks. */
+    public record CurseEffect(int amplifier, int durationTicks) { }
 
     /**
-     * Wade: the two native movement attributes are applied as transient player
-     * modifiers, never persisted to player data. The amount is recomputed from
-     * the worn boots on join, equip, respawn, world change and reload; removing
-     * the boots (or the enchant) removes both keys.
+     * Runs Curse's shared-cooldown, stronger-effect no-op skip, chance roll and attacker-only
+     * Mining Fatigue application. The wearer is only used for the per-wearer cooldown key.
      */
-    private void updateWade(final Player player) {
-        final ItemStack boots = player.getEquipment().getBoots();
-        final int level = wornLevel(player, CEnchantments.WADE, boots);
-        final var settings = TuningConfig.fork().wade();
+    public static <E> boolean tryCurseProc(final Player wearer, final LivingEntity attacker,
+                                           final CurseSettings curse, final Integer curseLevel,
+                                           final DebuffCooldown<E> cooldown, final E cooldownKey,
+                                           final BooleanSupplier stale,
+                                           final Function<LivingEntity, CurseEffect> preRollEffect,
+                                           final BooleanSupplier roll,
+                                           final BiConsumer<LivingEntity, Runnable> scheduleOnOwner,
+                                           final Function<LivingEntity, CurseEffect> ownerEffect,
+                                           final BiConsumer<LivingEntity, CurseEffect> applyEffect) {
+        if (curseLevel == null || stale.getAsBoolean()) return false;
 
-        setWadeModifier(player, Attribute.WATER_MOVEMENT_EFFICIENCY, this.wadeWaterKey, settings.waterEfficiency(level));
-        setWadeModifier(player, Attribute.MOVEMENT_EFFICIENCY, this.wadeLandKey, settings.landEfficiency(level));
-    }
+        final int curseTicks = curse.durationTicks(curseLevel);
+        final int curseAmplifier = curse.amplifier(curseLevel);
 
-    private void setWadeModifier(final Player player, final Attribute attribute, final NamespacedKey key, final double amount) {
-        final AttributeInstance instance = player.getAttribute(attribute);
-
-        if (instance == null) return;
-
-        final AttributeModifier current = instance.getModifier(key);
-
-        if (amount <= 0.0) {
-            if (current != null) instance.removeModifier(key);
-
-            return;
+        if (!cooldown.tryProc(wearer.getUniqueId(), cooldownKey, curse.debuffWindowTicks(),
+                () -> !stale.getAsBoolean()
+                        && !curseWouldBeKept(preRollEffect.apply(attacker), curseAmplifier, curseTicks)
+                        && roll.getAsBoolean()
+                        && !stale.getAsBoolean())) {
+            return false;
         }
 
-        if (current != null && current.getAmount() == amount
-                && current.getOperation() == AttributeModifier.Operation.ADD_NUMBER) return;
+        scheduleOnOwner.accept(attacker, () -> {
+            if (!attacker.isValid() || attacker.isDead()) return;
 
-        if (current != null) instance.removeModifier(key);
+            final CurseEffect current = ownerEffect.apply(attacker);
 
-        instance.addTransientModifier(new AttributeModifier(key, amount, AttributeModifier.Operation.ADD_NUMBER));
+            if (CurseSettings.shouldApply(current == null ? -1 : current.amplifier(),
+                    current == null ? 0 : current.durationTicks(), curseAmplifier, curseTicks)) {
+                applyEffect.accept(attacker, new CurseEffect(curseAmplifier, curseTicks));
+            }
+        });
+        return true;
     }
 
-    /** Removes both Wade keys. The keys are exclusively plugin-owned. */
-    private void removeWade(final Player player) {
-        final AttributeInstance water = player.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
-        final AttributeInstance land = player.getAttribute(Attribute.MOVEMENT_EFFICIENCY);
+    private static CurseEffect readMiningFatigue(final LivingEntity target) {
+        final PotionEffect current = target.getPotionEffect(PotionEffectType.MINING_FATIGUE);
 
-        if (water != null && water.getModifier(this.wadeWaterKey) != null) water.removeModifier(this.wadeWaterKey);
-        if (land != null && land.getModifier(this.wadeLandKey) != null) land.removeModifier(this.wadeLandKey);
-    }
-
-    /**
-     * Whether the slot carries any CustomEnchantments payload at all. Same cheap
-     * check the ticking runs use, so nothing is inferred from the item type.
-     */
-    private static boolean hasEnchantData(final ItemStack item) {
-        return item != null && !item.isEmpty()
-                && item.getPersistentDataContainer().has(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
-    }
-
-    private static boolean hasFeignDeathPayload(final Player player) {
-        final var inventory = player.getInventory();
-
-        return hasEnchantData(inventory.getHelmet()) || hasEnchantData(inventory.getChestplate())
-                || hasEnchantData(inventory.getLeggings()) || hasEnchantData(inventory.getBoots());
+        return current == null ? null : new CurseEffect(current.getAmplifier(), current.getDuration());
     }
 
     /**
-     * Level of an always-on enchant on a worn piece, without rolling a chance or
-     * firing the use event. Chance enchants roll through {@link #pieceLevels}.
+     * Whether the attacker already has a Mining Fatigue Curse would not improve. {@code null}
+     * means either no current effect or an off-region attacker whose effect is checked on its
+     * owning region when applied.
      */
-    private int wornLevel(final Player wearer, final CEnchantments enchant, final ItemStack item) {
-        if (item == null || item.isEmpty()) return 0;
-
-        final CEnchantment key = enchant.getEnchantment();
-
-        if (key == null || !key.isActivated()) return 0;
-
-        return this.enchantmentBookSettings.getEnchantments(item).getOrDefault(key, 0);
-    }
-
-    /**
-     * Runs {@code pulse} once per tick on the wearer's own scheduler (Folia), so
-     * the work never leaves the region that owns the wearer. The run ends when
-     * the settings record is replaced by a reload, when the wearer dies, or when
-     * the pulse ends it; {@code run.finished} runs exactly once, then.
-     */
-    private void scheduleRun(final Player wearer, final UUID id, final ConcurrentHashMap<UUID, TickingRun> active,
-                             final TickingRun run, final BooleanSupplier current, final LongConsumer pulse) {
-        try {
-            if (this.supportStopped || active.get(id) != run) return;
-
-            run.task = wearer.getScheduler().runAtFixedRate(this.plugin, task -> {
-                if (this.supportStopped || active.get(id) != run || !current.getAsBoolean()
-                        || wearer.isDead() || !wearer.isValid()) {
-                    finishRun(active, id, run);
-                    return;
-                }
-
-                // No proc may straddle registry publication; the run stays alive and
-                // simply skips its pulses until the reload gate opens.
-                if (this.registryUnpublished) return;
-
-                pulse.accept(++run.age);
-            }, () -> finishRun(active, id, run), 1L, 1L);
-        } catch (final IllegalPluginAccessException exception) {
-            if (this.plugin.isEnabled()) throw exception;
-        } finally {
-            if (this.supportStopped || run.task == null) finishRun(active, id, run);
-            if (active.get(id) != run && run.task != null) run.task.cancel();
-        }
-    }
-
-    private void finishRun(final ConcurrentHashMap<UUID, TickingRun> active, final UUID id, final TickingRun run) {
-        if (!active.remove(id, run)) return;
-
-        if (run.task != null) run.task.cancel();
-
-        run.finished.run();
-    }
-
-    /**
-     * Whether the attacker already has a Mining Fatigue Curse would not improve. Only read when the
-     * attacker is on this region; an attacker owned elsewhere is rechecked where the effect is applied.
-     */
-    private static boolean curseWouldBeKept(final LivingEntity attacker, final CurseSettings curse, final int level) {
-        if (!Bukkit.isOwnedByCurrentRegion(attacker)) return false;
-
-        final PotionEffect current = attacker.getPotionEffect(PotionEffectType.MINING_FATIGUE);
-
-        return current != null && !CurseSettings.shouldApply(current.getAmplifier(), current.getDuration(),
-                curse.amplifier(level), curse.durationTicks(level));
+    private static boolean curseWouldBeKept(final CurseEffect current, final int amplifier, final int ticks) {
+        return current != null && !CurseSettings.shouldApply(current.amplifier(), current.durationTicks(),
+                amplifier, ticks);
     }
 
     /**
      * Runs {@code action} on the entity's owning region thread, now when this is
-     * that thread. The fallback is the same terminal hop {@link #removeSpirit}
-     * uses: the public scheduler refuses new work from a disabled plugin.
+     * that thread. The fallback uses the native scheduler because the public
+     * scheduler refuses new work from a disabled plugin.
      */
     private static void runOnOwner(final Entity entity, final Runnable action) {
         if (Bukkit.isOwnedByCurrentRegion(entity)) {
@@ -2665,7 +1751,7 @@ public class ArmorEnchantments implements Listener {
                 if (!origin.getWorld().equals(target.getWorld())) return;
                 if (target.getLocation().distanceSquared(origin) > radiusSquared) return;
                 if (EventUtils.isIgnoredUUID(target.getUniqueId())) return;
-                if (isSupportAlly(wearer, target)) return;
+                if (this.allyPolicy.isSupportAlly(wearer, target)) return;
                 if (!this.support.isCombatEnabled(target.getLocation())) return;
 
                 for (final PotionEffect effect : applied) target.addPotionEffect(effect);
@@ -2692,7 +1778,7 @@ public class ArmorEnchantments implements Listener {
         final double power = settings.velocity(level);
 
         this.rocketCooldowns.put(id, System.nanoTime());
-        startRocketEscapeHeal(wearer);
+        this.supportRuns.startRocketEscapeHeal(wearer);
 
         // The hit's own knockback lands after this event, so the launch waits one tick to win.
         // Only the wearer is touched, on the wearer's own region; the attacker is never read.
@@ -2713,700 +1799,19 @@ public class ArmorEnchantments implements Listener {
         wearer.getWorld().spawnParticle(Particle.EXPLOSION, wearer.getLocation(), 1);
     }
 
-    /**
-     * Heals the wearer {@link RocketEscapeSettings#HEAL_PER_TICK} HP on each of the next
-     * {@link RocketEscapeSettings#HEAL_TICKS} ticks after an accepted launch (10 HP, capped at
-     * current max health), using the normal healing helper on the wearer's own scheduler.
-     * A second launch replaces the run, extending the heal to the later end. Death, quit,
-     * world change, reload and disable cancel it through the combat-state lifecycle.
-     */
-    private void startRocketEscapeHeal(final Player wearer) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        final UUID id = wearer.getUniqueId();
-        final long epoch = this.reloadEpoch.get();
-        final SupportRun run = new SupportRun();
-        final SupportRun previous = this.rocketHealRuns.put(id, run);
-
-        if (previous != null && previous.task != null) previous.task.cancel();
-
-        scheduleSupportRun(wearer, id, this.rocketHealRuns, run, RocketEscapeSettings.HEAL_TICKS,
-                () -> this.reloadEpoch.get() == epoch, age -> heal(wearer, RocketEscapeSettings.HEAL_PER_TICK));
-    }
-
-    private void stopRocketEscapeHeal(final UUID id) {
-        final SupportRun run = this.rocketHealRuns.get(id);
-
-        if (run != null) finishSupportRun(this.rocketHealRuns, id, run, true);
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Implants: always-on helmet. Heals and feeds the wearer on a fixed interval, capped.
-    // ---------------------------------------------------------------------------------------------
-
-    private void startImplants(final Player wearer) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        // Same admission rule as Destruction: an eligibility read against the old registry must not
-        // produce a run stamped with the record a reload just published.
-        final long epoch = this.reloadEpoch.get();
-
-        if (wornLevel(wearer, CEnchantments.IMPLANTS, wearer.getEquipment().getHelmet()) < 1) return;
-
-        final ImplantsSettings settings = TuningConfig.implants();
-        final TickingRun run = new TickingRun(wearer);
-
-        run.settings = settings;
-
-        if (this.implantsRuns.putIfAbsent(wearer.getUniqueId(), run) != null) return;
-
-        if (staleProc(epoch)) {
-            finishRun(this.implantsRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        scheduleRun(wearer, wearer.getUniqueId(), this.implantsRuns, run,
-                () -> settings == TuningConfig.implants(), age -> tickImplants(wearer, settings, run));
-    }
-
-    private void tickImplants(final Player wearer, final ImplantsSettings settings, final TickingRun run) {
-        if (run.age % ImplantsSettings.POLL_TICKS != 0) return;
-
-        final ItemStack helmet = wearer.getEquipment().getHelmet();
-        final int level = wornLevel(wearer, CEnchantments.IMPLANTS, helmet);
-
-        if (level < 1) {
-            // Helmet removed: the run ends.
-            finishRun(this.implantsRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        if (run.age - run.lastFire < settings.intervalTicks(level)) return;
-
-        final double maxHealth = wearer.getMaxHealth();
-        final double health = wearer.getHealth();
-        final int food = wearer.getFoodLevel();
-
-        // Nothing to restore: no proc, no use event, and the interval keeps running.
-        if (!settings.needs(health, maxHealth, food)) return;
-
-        final long epoch = this.reloadEpoch.get();
-
-        // The deny permission and the cancellable use event.
-        if (highest(pieceLevels(wearer, CEnchantments.IMPLANTS, helmet)) < 1) return;
-
-        // The use event can run a reload to completion; the restore must belong to the current registry.
-        if (staleProc(epoch)) return;
-
-        run.lastFire = run.age;
-
-        final double healed = settings.healed(health, maxHealth);
-
-        if (healed != health) wearer.setHealth(health + BlightState.reduced(wearer, healed - health));
-
-        final int fed = settings.fed(food);
-
-        if (fed != food) wearer.setFoodLevel(fed);
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Ender Shift: always-on helmet/boots. Speed, Health Boost and Regeneration at low health, removed above the
-    // clear cut. Only effects this run added are ever removed.
-    // ---------------------------------------------------------------------------------------------
-
-    private void startEnderShift(final Player wearer) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        final long epoch = this.reloadEpoch.get();
-
-        if (wornHighest(wearer, CEnchantments.ENDER_SHIFT, wearer.getEquipment().getHelmet(), wearer.getEquipment().getBoots()) < 1) return;
-
-        final EnderShiftSettings settings = TuningConfig.enderShift();
-        final TickingRun run = new TickingRun(wearer);
-
-        run.settings = settings;
-        // Ends the shift on every exit path (piece removed, death, quit, world change, reload, disable).
-        run.finished = () -> endEnderShift(wearer, run);
-
-        if (this.enderShiftRuns.putIfAbsent(wearer.getUniqueId(), run) != null) return;
-
-        if (staleProc(epoch)) {
-            finishRun(this.enderShiftRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        scheduleRun(wearer, wearer.getUniqueId(), this.enderShiftRuns, run,
-                () -> settings == TuningConfig.enderShift(), age -> tickEnderShift(wearer, settings, run));
-    }
-
-    private void tickEnderShift(final Player wearer, final EnderShiftSettings settings, final TickingRun run) {
-        if (run.age % EnderShiftSettings.REFRESH_TICKS != 0) return;
-
-        final long epoch = this.reloadEpoch.get();
-        final ItemStack helmet = wearer.getEquipment().getHelmet();
-        final ItemStack boots = wearer.getEquipment().getBoots();
-        final int level = wornHighest(wearer, CEnchantments.ENDER_SHIFT, helmet, boots);
-
-        if (level < 1) {
-            // Both pieces off: the run ends, and with it the effects it added.
-            finishRun(this.enderShiftRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        if (!settings.nextActive(run.shifted, wearer.getHealth(), wearer.getMaxHealth())) {
-            // Above the clear cut: the shift ends and takes its own effects with it.
-            if (run.shifted) endEnderShift(wearer, run);
-
-            return;
-        }
-
-        if (!run.shifted) {
-            // Activation is the proc: the deny permission and the cancellable use event.
-            if (highest(pieceLevels(wearer, CEnchantments.ENDER_SHIFT, helmet, boots)) < 1) return;
-            if (staleProc(epoch)) return;
-
-            run.shifted = true;
-        }
-
-        run.effectTicks = settings.effectTicks();
-
-        run.speedOwned = shiftEffect(wearer, PotionEffectType.SPEED, settings.speedAmplifier(level), run.effectTicks,
-                run.speedOwned, run.speedAmplifier);
-        run.speedAmplifier = settings.speedAmplifier(level);
-        run.boostOwned = shiftEffect(wearer, PotionEffectType.HEALTH_BOOST, settings.healthBoostAmplifier(), run.effectTicks,
-                run.boostOwned, run.boostAmplifier);
-        run.boostAmplifier = settings.healthBoostAmplifier();
-        run.regenOwned = shiftEffect(wearer, PotionEffectType.REGENERATION, settings.regenerationAmplifier(level), run.effectTicks,
-                run.regenOwned, run.regenAmplifier);
-        run.regenAmplifier = settings.regenerationAmplifier(level);
-    }
-
-    /**
-     * Fills a gap or refreshes this run's own effect. A potion effect carries no source tag, so the
-     * only effect treated as ours is one this run added and the wearer still has at the amplifier it
-     * set and a finite duration; anything else, another plugin's buff included, is left alone.
-     *
-     * @return whether the effect on the wearer is now this run's
-     */
-    private boolean shiftEffect(final Player wearer, final PotionEffectType type, final int amplifier, final int ticks,
-                                final boolean owned, final int ownedAmplifier) {
-        final PotionEffect present = wearer.getPotionEffect(type);
-
-        if (present != null && !(owned && ownsEffect(present, ownedAmplifier, ticks))) return false;
-
-        return wearer.addPotionEffect(new PotionEffect(type, ticks, amplifier, false, false, true));
-    }
-
-    private static boolean ownsEffect(final PotionEffect effect, final int amplifier, final int ticks) {
-        return effect.getAmplifier() == amplifier && effect.getDuration() != -1 && effect.getDuration() <= ticks;
-    }
-
-    /** Ends the shift: removes only the effects this run added and still owns, on the wearer's region. */
-    private void endEnderShift(final Player wearer, final TickingRun run) {
-        final boolean speed = run.speedOwned;
-        final boolean boost = run.boostOwned;
-        final boolean regen = run.regenOwned;
-        final int speedAmplifier = run.speedAmplifier;
-        final int boostAmplifier = run.boostAmplifier;
-        final int regenAmplifier = run.regenAmplifier;
-        final int ticks = run.effectTicks;
-
-        run.shifted = false;
-        run.speedOwned = false;
-        run.boostOwned = false;
-        run.regenOwned = false;
-
-        if (!speed && !boost && !regen) return;
-
-        runOnOwner(wearer, () -> {
-            final PotionEffect currentSpeed = wearer.getPotionEffect(PotionEffectType.SPEED);
-
-            if (speed && currentSpeed != null && ownsEffect(currentSpeed, speedAmplifier, ticks)) {
-                wearer.removePotionEffect(PotionEffectType.SPEED);
-            }
-
-            final PotionEffect currentRegen = wearer.getPotionEffect(PotionEffectType.REGENERATION);
-
-            if (regen && currentRegen != null && ownsEffect(currentRegen, regenAmplifier, ticks)) {
-                wearer.removePotionEffect(PotionEffectType.REGENERATION);
-            }
-
-            final PotionEffect currentBoost = wearer.getPotionEffect(PotionEffectType.HEALTH_BOOST);
-
-            if (boost && currentBoost != null && ownsEffect(currentBoost, boostAmplifier, ticks)) {
-                wearer.removePotionEffect(PotionEffectType.HEALTH_BOOST);
-
-                // The armor may still grant its own level under the shift's finite one.
-                handBackWornHealthBoost(wearer);
-            }
-        });
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Destruction: helmet roll on a fixed cadence, one random enemy.
-    // ---------------------------------------------------------------------------------------------
-
-    private void startDestruction(final Player wearer) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        // Same admission rule as Destruction: an eligibility read against the old registry must not
-        // produce a run stamped with the record a reload just published.
-        final long epoch = this.reloadEpoch.get();
-
-        if (wornLevel(wearer, CEnchantments.DESTRUCTION, wearer.getEquipment().getHelmet()) < 1) return;
-
-        final DestructionSettings settings = TuningConfig.destruction();
-        final TickingRun run = new TickingRun(wearer);
-
-        // Stamp the record this run will actually use, not a value read later.
-        run.settings = settings;
-
-        if (this.destructionRuns.putIfAbsent(wearer.getUniqueId(), run) != null) return;
-
-        if (staleProc(epoch)) {
-            finishRun(this.destructionRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        scheduleRun(wearer, wearer.getUniqueId(), this.destructionRuns, run,
-                () -> settings == TuningConfig.destruction(), age -> tickDestruction(wearer, settings, run));
-    }
-
-    private void tickDestruction(final Player wearer, final DestructionSettings settings, final TickingRun run) {
-        final long epoch = this.reloadEpoch.get();
-
-        if (run.age % settings.cadenceTicks() != 0) return;
-
-        final ItemStack helmet = wearer.getEquipment().getHelmet();
-
-        if (wornLevel(wearer, CEnchantments.DESTRUCTION, helmet) < 1) {
-            finishRun(this.destructionRuns, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        final int level = highest(pieceLevels(wearer, CEnchantments.DESTRUCTION, helmet));
-
-        // The chance roll failed, or the wearer denied the enchant.
-        if (level < 1) return;
-
-        // The use event inside pieceLevels can run a reload to completion; the target scan and
-        // the hit must then belong to the current registry or not happen at all.
-        if (staleProc(epoch)) return;
-
-        final LivingEntity target = pickDestructionTarget(wearer, settings);
-
-        if (target == null) return;
-
-        // The optional slow belongs to this exact hit: a hit that was cancelled or lost no
-        // health/absorption must not slow its victim.
-        final boolean landed = SyntheticHit.damage(wearer, target, settings.damageHp());
-
-        if (landed && settings.applySlowness()) {
-            target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, settings.slownessTicks(), 0));
-        }
-    }
-
-    private LivingEntity pickDestructionTarget(final Player wearer, final DestructionSettings settings) {
-        final Location center = wearer.getLocation();
-        final UUID id = wearer.getUniqueId();
-        final List<LivingEntity> targets = new ArrayList<>();
-
-        for (final LivingEntity candidate : center.getWorld().getNearbyLivingEntities(center, settings.radiusBlocks())) {
-            // Never read another region's entity, not even its health.
-            if (!Bukkit.isOwnedByCurrentRegion(candidate)) continue;
-
-            // A protected area (WorldGuard PVP deny and friends) is never hit, so the
-            // optional slow is skipped with the damage it belongs to.
-            if (!this.support.isCombatEnabled(candidate.getLocation())) continue;
-
-            final boolean self = id.equals(candidate.getUniqueId());
-            final boolean dead = candidate.isDead() || !candidate.isValid();
-            final boolean ignored = EventUtils.isIgnoredUUID(candidate.getUniqueId());
-            final boolean ally = !self && !dead && isSupportAlly(wearer, candidate);
-            final double distanceSquared = self ? -1.0 : candidate.getLocation().distanceSquared(center);
-
-            if (!settings.mayHit(self, ally, dead, true, ignored, distanceSquared)) continue;
-
-            targets.add(candidate);
-        }
-
-        if (targets.isEmpty()) return null;
-
-        return targets.get(ThreadLocalRandom.current().nextInt(targets.size()));
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Plague Carrier: the wearer's own tick watches health, then tagged passive creepers burst.
-    // ---------------------------------------------------------------------------------------------
-
-    /**
-     * Arms the health watcher for a wearer who has the leggings on. Health is read from the
-     * wearer's own tick, so equipping at low health or crossing the cut through a max-health
-     * change fires just like an incoming hit does.
-     */
-    private void startPlagueTicker(final Player wearer) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        // Same admission rule as Destruction and Plague Carrier.
-        final long epoch = this.reloadEpoch.get();
-
-        if (wornLevel(wearer, CEnchantments.PLAGUE_CARRIER, wearer.getEquipment().getLeggings()) < 1) return;
-
-        final PlagueCarrierSettings settings = TuningConfig.plagueCarrier();
-        final TickingRun run = new TickingRun(wearer);
-
-        // Stamp the record this run will actually use, not a value read later.
-        run.settings = settings;
-
-        if (this.plagueTicking.putIfAbsent(wearer.getUniqueId(), run) != null) return;
-
-        if (staleProc(epoch)) {
-            finishRun(this.plagueTicking, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        scheduleRun(wearer, wearer.getUniqueId(), this.plagueTicking, run,
-                () -> settings == TuningConfig.plagueCarrier(), age -> tickPlague(wearer, settings, run));
-    }
-
-    private void tickPlague(final Player wearer, final PlagueCarrierSettings settings, final TickingRun run) {
-        final long epoch = this.reloadEpoch.get();
-
-        final ItemStack leggings = wearer.getEquipment().getLeggings();
-
-        // Cheap per-tick check: the slot still holds an enchanted item. The level itself, and
-        // the Gson parse plus registry scan behind it, is only read on the refresh cadence, so
-        // the registry is no longer walked on every tick. A removed piece ends the run at once;
-        // a swapped piece can keep the old level for at most REFRESH_TICKS ticks, which cannot
-        // change the creepers count of a burst by more than one step.
-        final boolean present = leggings != null && !leggings.isEmpty()
-                && leggings.getPersistentDataContainer().has(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
-
-        if (run.lastRefresh < 0 || run.age - run.lastRefresh >= PlagueCarrierSettings.REFRESH_TICKS) {
-            run.lastRefresh = run.age;
-
-            if (present) {
-                run.level = wornLevel(wearer, CEnchantments.PLAGUE_CARRIER, leggings);
-            } else {
-                run.level = 0;
-            }
-        }
-
-        if (!present || run.level < 1) {
-            // Piece removed: the watcher ends. Neither a recovery nor a cooldown is honoured
-            // without the piece actually worn.
-            finishRun(this.plagueTicking, wearer.getUniqueId(), run);
-
-            return;
-        }
-
-        final int level = run.level;
-
-        final UUID id = wearer.getUniqueId();
-        final double maxHealth = wearer.getMaxHealth();
-        final double health = wearer.getHealth();
-
-        final long now = System.nanoTime();
-        final Long spentAt = this.plagueSpent.get(id);
-
-        if (spentAt != null) {
-            // Only a wearer who healed strictly back above the re-arm cut may fire again; a
-            // latch that outlived the bounded window is forgotten.
-            if (!settings.rearmed(health, maxHealth) && !PlagueCarrierSettings.expired(spentAt, now)) return;
-
-            this.plagueSpent.remove(id, spentAt);
-        }
-
-        if (!settings.triggers(health, maxHealth)) return;
-        // Eligibility before spending: an enchant on cooldown neither fires its use event nor
-        // rolls anything, and the claim below is only reached once both checks accepted.
-        if (!settings.ready(this.plagueCooldowns, id, now)) return;
-
-        // The deny permission and exactly one cancellable use event for the selected proc.
-        // Plague Carrier is always-on, so this is its only use-event and its only veto point.
-        if (EnchantUtils.denied(wearer, CEnchantments.PLAGUE_CARRIER)) return;
-        if (!EnchantUtils.normalEnchantEvent(CEnchantments.PLAGUE_CARRIER, wearer, leggings)) return;
-
-        // The use event can run a reload to completion; the claim and the burst must then
-        // either belong to the current registry or not happen at all.
-        if (staleProc(epoch)) return;
-
-        if (!settings.claim(this.plagueCooldowns, id, now)) return;
-
-        // Prune on write, so the latch map stays bounded by the players who triggered recently.
-        this.plagueSpent.entrySet().removeIf(entry -> PlagueCarrierSettings.expired(entry.getValue(), now));
-        this.plagueSpent.put(id, now);
-
-        firePlague(wearer, level, settings);
-    }
-
-    /**
-     * One trigger: the creepers are best effort, the poison is not. The poison origin is
-     * captured before anything spawns, so a refused or cancelled spawn can never suppress
-     * the separate poison effect after the cooldown was already spent.
-     */
-    private void firePlague(final Player wearer, final int level, final PlagueCarrierSettings settings) {
-        final Location origin = wearer.getLocation();
-
-        spawnPlagueBurst(wearer, level, settings);
-        poisonEnemies(wearer, origin, settings);
-    }
-
-    private void spawnPlagueBurst(final Player wearer, final int level, final PlagueCarrierSettings settings) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        final PlagueRun run = new PlagueRun(wearer);
-
-        // Stamp the exact record this burst started under; a reload replaces it.
-        run.settings = settings;
-
-        if (this.plagueRuns.putIfAbsent(wearer.getUniqueId(), run) != null) return;
-
-        spawnPlagueCreepers(run, settings.creepers(level));
-
-        // A spawn callback can retire the run before spawn returns; the detached run must
-        // never schedule a fuse, and the creepers it did spawn must come back off.
-        if (this.plagueRuns.get(wearer.getUniqueId()) != run || run.retired.get() || run.creepers.isEmpty()) {
-            retirePlagueRun(run, true);
-
-            return;
-        }
-
-        for (final Creeper creeper : run.creepers) scheduleFuse(wearer, run, creeper, settings);
-    }
-
-    private void spawnPlagueCreepers(final PlagueRun run, final int count) {
-        final Location center = run.wearer.getLocation();
-        final var world = center.getWorld();
-        final int[][] offsets = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-
-        for (final int[] offset : offsets) {
-            if (run.creepers.size() >= count || this.supportStopped || run.retired.get()
-                    || this.plagueRuns.get(run.wearer.getUniqueId()) != run) return;
-
-            for (final int dy : new int[]{0, 1, -1, 2}) {
-                final Location at = new Location(world, center.getBlockX() + offset[0] + 0.5,
-                        center.getBlockY() + dy, center.getBlockZ() + offset[1] + 0.5);
-
-                if (at.getBlockY() < world.getMinHeight() || at.getBlockY() + 1 >= world.getMaxHeight()) continue;
-                if (!Bukkit.isOwnedByCurrentRegion(at) || !world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) continue;
-                if (!at.getBlock().getType().isAir() || !at.getBlock().getRelative(0, 1, 0).getType().isAir()) continue;
-
-                final Creeper creeper = world.spawn(at, Creeper.class, SpawnReason.CUSTOM, false, this::configurePlagueCreeper);
-
-                if (creeper == null || !creeper.isValid()) continue;
-
-                run.creepers.add(creeper);
-
-                // The spawn callback may have retired the run; this creeper is then nobody's
-                // and must come straight back off rather than be left standing.
-                if (run.retired.get() || this.plagueRuns.get(run.wearer.getUniqueId()) != run) {
-                    run.creepers.remove(creeper);
-
-                    removeSummon(creeper, true);
-
-                    return;
-                }
-
-                break;
-            }
-        }
-    }
-
-    private void scheduleFuse(final Player wearer, final PlagueRun run, final Creeper creeper, final PlagueCarrierSettings settings) {
-        try {
-            // The retirement callback is the only cleanup when the creeper disappears (killed,
-            // consumed, chunk unloaded, plugin disabled) before its fuse fires. Without it the
-            // run would stay registered and suppress every later burst.
-            final ScheduledTask task = creeper.getScheduler().runDelayed(this.plugin, fuse -> {
-                // A reload builds a new record, a retired run is already gone, a stale creeper
-                // is no longer ours and a wearer who left the region (teleport or world change)
-                // invalidates the burst: each of them retires instead of detonating.
-                if (!PlagueCarrierSettings.mayDetonate(this.supportStopped, settings == TuningConfig.plagueCarrier(),
-                        this.plagueRuns.get(wearer.getUniqueId()) == run, run.retired.get(), creeper.isValid(),
-                        Bukkit.isOwnedByCurrentRegion(wearer))) {
-                    retirePlagueCreeper(run, creeper, true);
-
-                    return;
-                }
-
-                explodePlagueCreeper(wearer, run, creeper, settings);
-            }, () -> retirePlagueCreeper(run, creeper, false), settings.fuseTicks());
-
-            if (task == null) {
-                // The entity scheduler refused the task; the creeper must not be left standing.
-                retirePlagueCreeper(run, creeper, true);
-
-                return;
-            }
-
-            run.fuses.add(task);
-
-            // Retirement may have swept the fuses between the task being created and this add.
-            // The handle would then be registered after the sweep and outlive it, so it is
-            // cancelled here and its creeper (if it is still ours) is retired.
-            if (run.retired.get()) {
-                task.cancel();
-                run.fuses.remove(task);
-                retirePlagueCreeper(run, creeper, true);
-            }
-        } catch (final IllegalPluginAccessException exception) {
-            if (this.plugin.isEnabled()) throw exception;
-
-            retirePlagueCreeper(run, creeper, true);
-        }
-    }
-
-    /**
-     * The visual half of the burst: {@link ExplosionHelper} draws the particle
-     * and plays the sound, then damages only enemies inside the radius. It never
-     * calls a world explosion, so no block breaks and no fire starts. The ally
-     * filter is the same predicate the poison uses, so a wearer's pet is neither
-     * damaged nor poisoned, and a protected area is skipped.
-     */
-    private void explodePlagueCreeper(final Player wearer, final PlagueRun run, final Creeper creeper,
-                                      final PlagueCarrierSettings settings) {
-        try {
-            // Identity is re-checked here too: the run may have been retired between the fuse
-            // being scheduled and it firing, and only the current run may blast.
-            final boolean live = this.plagueRuns.get(wearer.getUniqueId()) == run && !run.retired.get()
-                    && Bukkit.isOwnedByCurrentRegion(creeper) && creeper.isValid() && !creeper.isDead();
-
-            if (live) {
-                ExplosionHelper.explode(wearer, creeper.getLocation(),
-                        List.of(new ExplosionHelper.Blast(settings.explosionRadius(), settings.explosionDamageHp(), 0, 0)),
-                        null, 0.0, this.support, target -> !isSupportAlly(wearer, target));
-            }
-        } finally {
-            // Cleanup is guaranteed even when the blast throws: the run must never stay
-            // registered, or the wearer could not fire again.
-            retirePlagueCreeper(run, creeper, true);
-        }
-    }
-
-    /**
-     * Takes one creeper out of its run, exactly once: the list identity check makes
-     * this idempotent, so a late fuse, a rejected fuse and a stop can all call it.
-     */
-    private void retirePlagueCreeper(final PlagueRun run, final Creeper creeper, final boolean mayRemoveDirectly) {
-        if (!run.creepers.remove(creeper)) return;
-
-        removeSummon(creeper, mayRemoveDirectly);
-
-        if (run.creepers.isEmpty()) retirePlagueRun(run, mayRemoveDirectly);
-    }
-
-    /**
-     * Terminal cleanup of a whole run, idempotent: exactly one caller claims the retirement,
-     * drops the map entry, cancels the fuses and removes every creeper; later callers do
-     * nothing. The claim is a compare-and-set, so a fuse callback, a world change, a death
-     * and a reload cannot both think they retired the run.
-     */
-    private void retirePlagueRun(final PlagueRun run, final boolean mayRemoveDirectly) {
-        if (!run.retired.compareAndSet(false, true)) return;
-
-        this.plagueRuns.remove(run.wearer.getUniqueId(), run);
-
-        for (final ScheduledTask fuse : run.fuses) {
-            if (fuse != null) fuse.cancel();
-        }
-
-        run.fuses.clear();
-
-        for (final Creeper creeper : run.creepers) removeSummon(creeper, mayRemoveDirectly);
-
-        run.creepers.clear();
-    }
-
-    private void poisonEnemies(final Player wearer, final Location center, final PlagueCarrierSettings settings) {
-        final UUID id = wearer.getUniqueId();
-
-        for (final LivingEntity target : center.getWorld().getNearbyLivingEntities(center, settings.poisonRadius())) {
-            if (!Bukkit.isOwnedByCurrentRegion(target)) continue;
-            if (id.equals(target.getUniqueId()) || target.isDead() || !target.isValid()) continue;
-            if (!settings.withinPoison(target.getLocation().distanceSquared(center))) continue;
-            // The same ally rule as the burst, plus the project's protection check.
-            if (isSupportAlly(wearer, target)) continue;
-            if (!this.support.isCombatEnabled(target.getLocation())) continue;
-
-            // Read on the target's own region (the loop skips every other region above) and
-            // fill a gap only: an existing Poison, from any source, is never overwritten.
-            if (!PlagueCarrierSettings.mayPoison(target.hasPotionEffect(PotionEffectType.POISON))) continue;
-
-            target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, settings.poisonTicks(), 0));
-        }
-    }
-
-    private void stopPlague(final UUID id, final boolean mayRemoveDirectly) {
-        final PlagueRun run = this.plagueRuns.get(id);
-
-        if (run == null) return;
-
-        retirePlagueRun(run, mayRemoveDirectly);
-    }
-
-    private void configurePlagueCreeper(final Creeper creeper) {
-        creeper.getPersistentDataContainer().set(this.plagueCreeperKey, PersistentDataType.BOOLEAN, true);
-        creeper.setAI(false);
-        creeper.setAware(false);
-        creeper.setTarget(null);
-        creeper.setInvulnerable(true);
-        creeper.setCollidable(false);
-        creeper.setRemoveWhenFarAway(false);
-        creeper.setPersistent(false);
-        creeper.setLootTable(null);
-        creeper.setExplosionRadius(0);
-        creeper.setPowered(false);
-    }
-
-    private boolean isPlagueCreeper(final Entity entity) {
-        return entity instanceof Creeper && Bukkit.isOwnedByCurrentRegion(entity)
-                && entity.getPersistentDataContainer().has(this.plagueCreeperKey, PersistentDataType.BOOLEAN);
-    }
-
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlagueTarget(final EntityTargetEvent event) {
-        if (event.getTarget() != null && (isPlagueCreeper(event.getEntity()) || isPlagueCreeper(event.getTarget()))) {
-            event.setCancelled(true);
-        }
+        this.plagueBursts.onPlagueTarget(event);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlagueDamage(final EntityDamageEvent event) {
-        if (isPlagueCreeper(event.getEntity()) || isPlagueCreeper(attacker(event))) event.setCancelled(true);
+        this.plagueBursts.onPlagueDamage(event, ArmorEnchantments::attacker);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlagueDeath(final EntityDeathEvent event) {
-        if (!isPlagueCreeper(event.getEntity())) return;
-        event.getDrops().clear();
-        event.setDroppedExp(0);
-    }
-
-    private static void removeSummon(final Entity summon, final boolean mayRemoveDirectly) {
-        // Validity is entity state and may only be read on the region that owns the entity.
-        // A retirement from another region (a world change, a death, disable or a reload)
-        // therefore queues the removal and lets the owning thread decide there; reading
-        // isValid() here could reach into a region this thread does not own.
-        if (Bukkit.isOwnedByCurrentRegion(summon)) {
-            if (!summon.isValid()) return;
-
-            if (mayRemoveDirectly) {
-                summon.remove();
-
-                return;
-            }
-        }
-
-        // Same terminal hop as removeSpirit: queue only the removal on the owner.
-        ((CraftEntity) summon).taskScheduler.schedule(entity -> entity.getBukkitEntity().remove(), null, 1L);
+        this.plagueBursts.onPlagueDeath(event);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -3429,202 +1834,14 @@ public class ArmorEnchantments implements Listener {
         // eligibility work, because the use event can run a reload to completion.
         final long epoch = this.reloadEpoch.get();
 
-        final UUID id = wearer.getUniqueId();
-
-        if (this.feignRuns.containsKey(id)) return false;
-
-        final FeignDeathSettings settings = TuningConfig.feignDeath();
-        final long now = System.nanoTime();
-
-        // Eligibility without spending: on cooldown, nothing rolls and no use event fires.
-        if (!settings.ready(this.feignCooldowns, id, now)) return false;
-        if (!hasFeignDeathPayload(wearer)) return false;
-
-        final double finalDamage = HitAccumulator.finalDamage(event);
-        final ItemStack[] armor = wearer.getEquipment().getArmorContents();
-
-        if (!settings.triggers(wearer.getHealth() - finalDamage, wearer.getMaxHealth())) {
-            return !EnchantUtils.denied(wearer, CEnchantments.FEIGN_DEATH)
-                    && wornHighest(wearer, CEnchantments.FEIGN_DEATH, armor) > 0;
-        }
-        if (!(finalDamage > 0.0)) return false;
-
-        // One attempt over the whole worn set: one roll and exactly one cancellable use event
-        // for the selected piece, instead of one event per worn piece.
-        final int level = combinedPieceAttempt(wearer, CEnchantments.FEIGN_DEATH, armor);
-
-        if (level < 1 || event.isCancelled()) return false;
-        if (staleProc(epoch) || this.feignRuns.containsKey(id)) return false;
-        if (!settings.claim(this.feignCooldowns, id, now)) return false;
-
-        // Feign Death means surviving the killing blow and slipping away: negate this hit entirely
-        // so the wearer keeps the health they had before it. No healing, no teleport.
-        event.setCancelled(true);
-        event.setDamage(0.0);
-
-        startFeign(wearer, id, level, settings);
-
-        return false;
-    }
-
-    private void startFeign(final Player wearer, final UUID id, final int level, final FeignDeathSettings settings) {
-        if (this.supportStopped || wearer.isDead() || !wearer.isValid()) return;
-
-        final FeignRun run = new FeignRun(wearer);
-
-        run.level = level;
-        // The settings record this vanish was started with; a reload replaces it.
-        run.settings = settings;
-
-        if (this.feignRuns.putIfAbsent(id, run) != null) return;
-
-        // The expiry is established before the fan-out: a viewer's visibility call that throws
-        // must still leave a run that reaches its timer and reveals everyone.
-        try {
-            run.task = wearer.getScheduler().runDelayed(this.plugin, task -> endFeign(id, run), null, settings.durationTicks());
-        } catch (final IllegalPluginAccessException exception) {
-            if (this.plugin.isEnabled()) throw exception;
-        } finally {
-            // A refused task (or a rethrown failure) must never leave a run with no expiry.
-            if (run.task == null) endFeign(id, run);
-        }
-
-        if (run.task == null) return;
-
-        try {
-            hideFromOthers(wearer);
-        } catch (final RuntimeException failure) {
-            // One viewer's visibility call failed; the timer established above still ends the
-            // vanish and releases every hide that was recorded.
-            this.fusion.log(Level.WARNING, "Feign Death could not hide %s from every viewer: %s", wearer.getName(), failure.getMessage());
-        }
+        return this.feignDeath.tryFeignDeath(event, wearer, epoch);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFeignHit(final EntityDamageByEntityEvent event) {
-        if (this.supportStopped || SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getFinalDamage() > 0.0)) return;
+        if (this.supportStopped) return;
 
-        final Entity damager = event.getDamager();
-        final Entity causing = event.getDamageSource().getCausingEntity();
-        final boolean directPlayer = damager instanceof Player;
-        final boolean shotByPlayer = damager instanceof Projectile && causing instanceof Player;
-
-        // A landed arrow or trident counts as its shooter's hit; a projectile with no player
-        // shooter (a dispenser, a skeleton) does not.
-        if (!FeignDeathSettings.countsAsOutgoingHit(event.getEntity() instanceof Player, directPlayer, shotByPlayer)) return;
-
-        final Player attacker = directPlayer ? (Player) damager : (Player) causing;
-        final FeignRun run = this.feignRuns.get(attacker.getUniqueId());
-
-        if (run == null) return;
-
-        // The counter belongs to the wearer's run, so it is updated on the wearer's region thread
-        // even though this event fires on the victim's.
-        runOnOwner(run.wearer, () -> {
-            if (this.feignRuns.get(attacker.getUniqueId()) != run) return;
-
-            if (FeignDeathSettings.endsAfter(run.level, ++run.hits)) endFeign(attacker.getUniqueId(), run);
-        });
-    }
-
-    private void endFeign(final UUID id, final FeignRun run) {
-        // Remove first: every queued callback then reads "not active" and settles to shown.
-        if (!this.feignRuns.remove(id, run)) return;
-
-        if (run.task != null) run.task.cancel();
-
-        revealToAll(run.wearer);
-    }
-
-    /**
-     * Feign Death hiding. {@link VanishSupport} only exposes {@code isVanished}
-     * and {@code isEnabled}, so it cannot make a player vanish; the documented
-     * fallback is hiding the entity from every other player's client. That is a
-     * client visibility change only: no health, position or entity state is
-     * touched, and the wearer's own invisibility flag is never read or written, so
-     * invisibility from another source survives untouched.
-     *
-     * <p>Each viewer is settled on that viewer's own region, inside one task, which
-     * reads the current desired state when it runs instead of replaying a captured
-     * "hide" or "show" command.</p>
-     */
-    private void hideFromOthers(final Player wearer) {
-        for (final Player viewer : Bukkit.getOnlinePlayers()) {
-            if (viewer.getUniqueId().equals(wearer.getUniqueId())) continue;
-
-            reconcileViewer(wearer, viewer);
-        }
-    }
-
-    /**
-     * Settles one viewer session towards the state it should be in for one target.
-     * The whole decision - the record, the desired state and the visibility call -
-     * runs in this single task on the viewer's owning region, so two callbacks can
-     * never interleave and a replacement vanish cannot hide the same target twice.
-     */
-    private void reconcileViewer(final Player target, final Player viewer) {
-        if (viewer == target || !viewer.isConnected()) return;
-
-        runOnOwner(viewer, () -> {
-            // Bind to this captured session: never resolve a fresh Player object here.
-            if (!viewer.isConnected()) return;
-
-            final FeignView view = viewOf(viewer);
-
-            // No session means the viewer quit and its record was discarded: a late callback
-            // must not recreate one.
-            if (view == null) return;
-
-            // The desired state is re-read at execution time and again after a hide, so a
-            // stale queued callback is a no-op and one that raced the end of the vanish is
-            // released in the same task.
-            view.visibility.reconcile(viewer, target,
-                    () -> FeignDeathSettings.active(this.feignRuns, target.getUniqueId()), target.isConnected());
-        });
-    }
-
-    /**
-     * The session record for a viewer. Only touched on that viewer's owning region.
-     * A callback never creates a session: if the viewer's record was discarded on quit,
-     * that session is gone and a late callback must not resurrect it.
-     */
-    private FeignView viewOf(final Player viewer) {
-        final FeignView existing = this.feignViews.get(viewer.getUniqueId());
-
-        return existing != null && existing.player == viewer ? existing : null;
-    }
-
-    /**
-     * Fans reconciliation out over every online viewer session after the run was
-     * removed, so no viewer keeps a hide this plugin no longer wants. Each session
-     * checks its own record and the current state on its own region; a session with
-     * no record does nothing. The target object is only used to address the entity.
-     */
-    private void revealToAll(final Player target) {
-        for (final Player viewer : Bukkit.getOnlinePlayers()) {
-            if (viewer.getUniqueId().equals(target.getUniqueId())) continue;
-
-            reconcileViewer(target, viewer);
-        }
-    }
-
-    /**
-     * Releases every hide a viewer session still records. Used on disable, where the
-     * public scheduler rejects new work: {@link #runOnOwner} uses the internal entity
-     * scheduler, the same terminal hop already used for entity removal during disable.
-     * If the viewer's region never runs again its client session is going away anyway
-     * and the server discards those hides with it; the map is cleared regardless.
-     */
-    private void releaseAll(final FeignView view) {
-        final Player viewer = view.player;
-
-        runOnOwner(viewer, () -> {
-            // Read and release on the viewer's own region, in one task.
-            for (final Player target : view.visibility.targets()) {
-                view.visibility.release(viewer, target, target.isConnected());
-            }
-        });
+        this.feignDeath.onFeignHit(event);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -3637,7 +1854,7 @@ public class ArmorEnchantments implements Listener {
 
         // A death ends the fight: same state cleanup as a quit, a world change and a reload.
         clearCombatState(id);
-        removeWade(event.getEntity());
+        this.wornRuns.removeWade(event.getEntity());
 
         // Ends the three worn tickers immediately instead of leaving them registered until
         // their next pulse notices the dead wearer, plus the Plague burst and the Feign
@@ -3646,26 +1863,10 @@ public class ArmorEnchantments implements Listener {
     }
 
     private void stopRuns(final UUID id) {
-        final TickingRun destruction = this.destructionRuns.get(id);
+        this.wornRuns.stopRuns(id);
 
-        if (destruction != null) finishRun(this.destructionRuns, id, destruction);
+        this.plagueBursts.stopPlague(id, true);
 
-        final TickingRun plague = this.plagueTicking.get(id);
-
-        if (plague != null) finishRun(this.plagueTicking, id, plague);
-
-        final TickingRun implants = this.implantsRuns.get(id);
-
-        if (implants != null) finishRun(this.implantsRuns, id, implants);
-
-        final TickingRun enderShift = this.enderShiftRuns.get(id);
-
-        if (enderShift != null) finishRun(this.enderShiftRuns, id, enderShift);
-
-        stopPlague(id, true);
-
-        final FeignRun feign = this.feignRuns.get(id);
-
-        if (feign != null) endFeign(id, feign);
+        this.feignDeath.endRun(id);
     }
 }

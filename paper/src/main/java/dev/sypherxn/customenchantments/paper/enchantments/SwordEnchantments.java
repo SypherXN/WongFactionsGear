@@ -210,7 +210,9 @@ public class SwordEnchantments implements Listener {
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.BLIND, damager, item, enchantments)) {
-            en.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 3 * 20, enchantments.get(CEnchantments.BLIND.getEnchantment()) - 1));
+            final var settings = TuningConfig.fork().blind();
+            en.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, settings.durationTicks(),
+                    settings.amplifierAt(enchantments.get(CEnchantments.BLIND.getEnchantment()))));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.FASTTURN, damager, item, enchantments)) {
@@ -218,7 +220,9 @@ public class SwordEnchantments implements Listener {
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.FEATHERWEIGHT, damager, item, enchantments)) {
-            damager.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 5 * 20, enchantments.get(CEnchantments.FEATHERWEIGHT.getEnchantment()) - 1));
+            final var settings = TuningConfig.fork().featherweight();
+            damager.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, settings.durationTicks(),
+                    settings.amplifierAt(enchantments.get(CEnchantments.FEATHERWEIGHT.getEnchantment()))));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.OBLITERATE, damager, item, enchantments)
@@ -231,6 +235,8 @@ public class SwordEnchantments implements Listener {
         final int shortDebuffTicks = 3 * 20;
         final BooleanSupplier debuffTargetReady = () -> !event.isCancelled() && Bukkit.isOwnedByCurrentRegion(damager)
                 && Bukkit.isOwnedByCurrentRegion(en) && en.isValid() && !en.isDead() && !EventUtils.isIgnoredUUID(en.getUniqueId());
+        final var paralyze = TuningConfig.fork().paralyze();
+        // Paralyze keeps the 3s reservation window for its 6s cooldown; only the potion duration is configurable.
         if (isDebuffActive(CEnchantments.PARALYZE, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
 
             for (LivingEntity entity : this.methods.getNearbyLivingEntities(2D, damager)) {
@@ -239,7 +245,7 @@ public class SwordEnchantments implements Listener {
             }
 
             en.getWorld().strikeLightningEffect(en.getLocation());
-            en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, shortDebuffTicks, 2));
+            en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, paralyze.durationTicks(), paralyze.amplifier()));
         }
 
         final int iceAspectLevel = levelOf(enchantments, CEnchantments.ICE_ASPECT);
@@ -271,7 +277,9 @@ public class SwordEnchantments implements Listener {
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.POISON, damager, item, enchantments)) {
-            en.addPotionEffect(new PotionEffect(PotionEffectType.POISON, 5 * 20, enchantments.get(CEnchantments.POISON.getEnchantment())));
+            final var settings = TuningConfig.fork().poison();
+            en.addPotionEffect(new PotionEffect(PotionEffectType.POISON, settings.durationTicks(),
+                    settings.amplifierAt(enchantments.get(CEnchantments.POISON.getEnchantment()))));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.BLIGHT, damager, item, enchantments)) {
@@ -284,7 +292,7 @@ public class SwordEnchantments implements Listener {
         }
 
         // Insomnia accepts direct swings and projectiles, but not sweep damage.
-        if (en instanceof Player && !en.equals(damager) && event.getCause() != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK
+        if (isEligibleInsomniaTarget(en instanceof Player, en.equals(damager), event.getCause())
                 && HitAccumulator.finalDamage(event) > 0.0
                 && isDebuffActive(CEnchantments.INSOMNIA, damager, item, enchantments, INSOMNIA_TICKS, debuffTargetReady)) {
             en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
@@ -303,11 +311,17 @@ public class SwordEnchantments implements Listener {
                         () -> EnchantUtils.isEventActive(enchant, attacker, item, enchantments) && targetReady.getAsBoolean());
     }
 
+    /** True for another player hit by anything except sweep damage (direct swings and projectiles pass). */
+    public static boolean isEligibleInsomniaTarget(final boolean playerVictim, final boolean selfHit,
+                                                   final EntityDamageEvent.DamageCause cause) {
+        return playerVictim && !selfHit && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK;
+    }
+
     /** Insomnia debuff length: three seconds, the same as Ice Aspect and Paralyze. */
-    static final int INSOMNIA_TICKS = 3 * 20;
+    public static final int INSOMNIA_TICKS = 3 * 20;
 
     /** Slowness II and Mining Fatigue II; Nausea is level I. */
-    static final int INSOMNIA_AMPLIFIER = 1;
+    public static final int INSOMNIA_AMPLIFIER = 1;
 
     private static int levelOf(final Map<CEnchantment, Integer> enchantments, final CEnchantments enchant) {
         final CEnchantment key = enchant.getEnchantment();
@@ -668,9 +682,11 @@ public class SwordEnchantments implements Listener {
         if (radius <= 0) return;
 
         final List<UUID> nearby = new ArrayList<>();
+        final UUID deadId = dead.getUniqueId();
 
         for (final Entity entity : dead.getNearbyEntities(radius, radius, radius)) {
-            if (entity instanceof Player target && !target.getUniqueId().equals(dead.getUniqueId())) nearby.add(target.getUniqueId());
+            final Player target = EntityUtils.otherPlayer(entity, deadId);
+            if (target != null) nearby.add(target.getUniqueId());
         }
 
         for (final UUID id : nearby) {
@@ -694,9 +710,10 @@ public class SwordEnchantments implements Listener {
                 if (!enchantments.containsKey(CEnchantments.REVENGE.getEnchantment())) return;
                 if (!EnchantUtils.isEventActive(CEnchantments.REVENGE, holder, item, enchantments)) return;
 
-                holder.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 5 * 20, 1));
-                holder.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 5 * 20, 0));
-                holder.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 5 * 20, 1));
+                final var revenge = TuningConfig.fork().revenge();
+                holder.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, revenge.speed().durationTicks(), revenge.speed().amplifier()));
+                holder.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, revenge.regeneration().durationTicks(), revenge.regeneration().amplifier()));
+                holder.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, revenge.haste().durationTicks(), revenge.haste().amplifier()));
             });
         }
     }
@@ -747,16 +764,18 @@ public class SwordEnchantments implements Listener {
             // The entity that is killed is a player.
             if (event.getEntity() instanceof Player && EnchantUtils.isEventActive(CEnchantments.CHARGE, damager, item, enchantments)) {
                 int radius = TuningConfig.fork().chargeBaseRadius() + enchantments.get(CEnchantments.CHARGE.getEnchantment());
-                final PotionEffect speed = new PotionEffect(PotionEffectType.SPEED, 10 * 20, 1);
+                final var charge = TuningConfig.fork().charge();
+                final PotionEffect speed = new PotionEffect(PotionEffectType.SPEED, charge.speed().durationTicks(), charge.speed().amplifier());
 
                 runOnOwner(damager, () -> damager.addPotionEffect(speed));
 
                 // The killer is always the source of the friendly check. The old call passed
                 // the neighbour first, which made directional providers (Lands and
                 // GriefPrevention trust) answer for the wrong player and never match.
+                final UUID damagerId = damager.getUniqueId();
                 for (final Entity entity : damager.getNearbyEntities(radius, radius, radius)) {
-                    if (!(entity instanceof Player ally) || ally.getUniqueId().equals(damager.getUniqueId())) continue;
-                    if (!this.support.isFriendly(damager, ally)) continue;
+                    final Player ally = EntityUtils.otherPlayer(entity, damagerId);
+                    if (ally == null || !this.support.isFriendly(damager, ally)) continue;
 
                     runOnOwner(ally, () -> ally.addPotionEffect(speed));
                 }

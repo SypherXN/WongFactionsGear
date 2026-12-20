@@ -65,7 +65,7 @@ public class InversionListener implements Listener {
 
         final EntityDamageEvent.DamageCause cause = event.getCause();
 
-        if (cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK && cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return;
+        if (!isDirectMeleeCause(cause)) return;
         if (!(event.getEntity() instanceof Player victim)) return;
         if (!(event.getDamager() instanceof LivingEntity attacker)) return;
         if (attacker.getUniqueId().equals(victim.getUniqueId())) return;
@@ -116,6 +116,12 @@ public class InversionListener implements Listener {
         final double health = victim.getHealth();
 
         victim.setHealth(health + BlightState.reduced(victim, healed - health));
+    }
+
+    /** True when the damage cause is a direct melee swing (never a projectile). */
+    public static boolean isDirectMeleeCause(final EntityDamageEvent.DamageCause cause) {
+        return cause == EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                || cause == EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK;
     }
 
     @EventHandler

@@ -1,20 +1,33 @@
 package dev.sypherxn.customenchantments.paper;
 
 import dev.sypherxn.customenchantments.paper.api.utils.CurseSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
 import dev.sypherxn.customenchantments.paper.api.utils.DestructionSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.FeignDeathSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.PlagueCarrierSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.SpiritsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
+import dev.sypherxn.customenchantments.paper.enchantments.ArmorEnchantments;
+import dev.sypherxn.customenchantments.paper.enchantments.ArmorEnchantments.CurseEffect;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.StringReader;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +43,8 @@ class ArmorEnchantLogicTest4 {
     private static final long SECOND = 1_000_000_000L;
     private static final String JAVA = "src/main/java/dev/sypherxn/customenchantments/paper/";
     private static final String ARMOR = JAVA + "enchantments/ArmorEnchantments.java";
+    private static final String FEIGN = JAVA + "enchantments/ArmorFeignDeath.java";
+    private static final String PLAGUE = JAVA + "enchantments/ArmorPlagueBursts.java";
 
     // ---------------------------------------------------------------------------------------------
     // Curse: Mining Fatigue on the attacker
@@ -84,23 +99,186 @@ class ArmorEnchantLogicTest4 {
     }
 
     @Test
-    void curseHitsTheAttackerOnlyAndLeavesTheWearerAlone() throws IOException {
-        final String armor = read(ARMOR);
-        final int start = armor.indexOf("EnchantUtils.isEventActive(CEnchantments.CURSE");
-        final int end = armor.indexOf("EnchantUtils.isEventActive(CEnchantments.STORMCALLER", start);
-        final String block = armor.substring(start, end);
+    void curseHitsTheAttackerOnlyAndLeavesTheWearerAlone() {
+        final Player wearer = stubWearer(WEARER);
+        final Player otherWearer = stubWearer(OTHER);
+        final LivingEntity attacker = stubAttacker(new AtomicBoolean(true), new AtomicBoolean(false));
+        final DebuffCooldown<String> cooldown = new DebuffCooldown<>();
+        final AtomicInteger rolls = new AtomicInteger();
+        final List<LivingEntity> preRollTargets = new ArrayList<>();
+        final List<LivingEntity> scheduledTargets = new ArrayList<>();
+        final List<LivingEntity> ownerReadTargets = new ArrayList<>();
+        final List<Map.Entry<LivingEntity, CurseEffect>> applied = new ArrayList<>();
 
-        assertTrue(start > 0 && end > start, "the Curse proc sits in the on-damaged handler before Stormcaller");
-        assertTrue(block.contains("PotionEffectType.MINING_FATIGUE"));
-        assertTrue(block.contains("runOnOwner(damager"), "applied on the attacker's owning region");
-        assertTrue(block.contains("CurseSettings.shouldApply("), "a stronger existing effect is kept");
-        final int cooldown = armor.indexOf("this.debuffCooldown.tryProc(wearerId, CEnchantments.CURSE");
-        assertTrue(cooldown > 0 && cooldown < start, "the shared cooldown wraps the roll, like Frozen's");
-        assertTrue(armor.substring(cooldown, start).contains("curseWouldBeKept(") , "a pointless hit never rolls or spends it");
-        assertFalse(block.contains("player.addPotionEffect") || block.contains("wearer.addPotionEffect"),
-                "the wearer is never given an effect");
-        assertFalse(armor.contains("curseRuns") || armor.contains("startCurse") || armor.contains("tickCurse"),
+        assertTrue(ArmorEnchantments.tryCurseProc(wearer, attacker, CurseSettings.DEFAULTS, 4, cooldown, "Curse",
+                () -> false,
+                target -> { preRollTargets.add(target); return null; },
+                () -> rolls.incrementAndGet() > 0,
+                (target, task) -> { scheduledTargets.add(target); task.run(); },
+                target -> { ownerReadTargets.add(target); return null; },
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+
+        assertEquals(1, rolls.get());
+        assertEquals(1, preRollTargets.size());
+        assertSame(attacker, preRollTargets.get(0), "pre-roll check reads the attacker, never the wearer");
+        assertEquals(1, scheduledTargets.size());
+        assertSame(attacker, scheduledTargets.get(0), "effect application is scheduled on the attacker");
+        assertEquals(1, ownerReadTargets.size());
+        assertSame(attacker, ownerReadTargets.get(0), "owner check reads the attacker, never the wearer");
+        assertEquals(1, applied.size());
+        assertSame(attacker, applied.get(0).getKey(), "the attacker receives Mining Fatigue; the wearer is untouched");
+        assertEquals(new CurseEffect(1, 120), applied.get(0).getValue(), "Curse IV applies Mining Fatigue II for 6 s");
+
+        // Second hit inside the 6 s shared cooldown skips pre-roll read, roll and effect.
+        assertFalse(ArmorEnchantments.tryCurseProc(wearer, attacker, CurseSettings.DEFAULTS, 4, cooldown, "Curse",
+                () -> false,
+                target -> { preRollTargets.add(target); return null; },
+                () -> rolls.incrementAndGet() > 0,
+                (target, task) -> { scheduledTargets.add(target); task.run(); },
+                target -> { ownerReadTargets.add(target); return null; },
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+
+        assertEquals(1, rolls.get(), "a cooling-down wearer never rolls");
+        assertEquals(1, preRollTargets.size(), "cooldown gates before reading attacker state");
+        assertEquals(1, applied.size());
+
+        // Another wearer keeps an independent cooldown window.
+        assertTrue(ArmorEnchantments.tryCurseProc(otherWearer, attacker, CurseSettings.DEFAULTS, 1, cooldown, "Curse",
+                () -> false,
+                target -> null,
+                () -> rolls.incrementAndGet() > 0,
+                (target, task) -> task.run(),
+                target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(2, applied.size());
+        assertSame(attacker, applied.get(1).getKey());
+        assertEquals(new CurseEffect(0, 60), applied.get(1).getValue(), "Curse I applies Mining Fatigue I for 3 s");
+
+        assertTrue(Arrays.stream(ArmorEnchantments.class.getDeclaredFields())
+                        .noneMatch(field -> field.getName().equals("curseRuns")),
                 "the old always-on health-cut ticker is gone");
+        assertTrue(Arrays.stream(ArmorEnchantments.class.getDeclaredMethods())
+                        .noneMatch(method -> method.getName().equals("startCurse") || method.getName().equals("tickCurse")),
+                "the old always-on health-cut ticker is gone");
+    }
+
+    @Test
+    void curseNoOpSkipsRollAndDoesNotSpendCooldown() {
+        final Player wearer = stubWearer(WEARER);
+        final LivingEntity attacker = stubAttacker(new AtomicBoolean(true), new AtomicBoolean(false));
+        final DebuffCooldown<String> cooldown = new DebuffCooldown<>();
+        final Map<LivingEntity, CurseEffect> current = new HashMap<>();
+        final AtomicInteger rolls = new AtomicInteger();
+        final List<Map.Entry<LivingEntity, CurseEffect>> applied = new ArrayList<>();
+
+        // Curse III is amplifier 0, 100 ticks: stronger amplifier or equal-or-longer duration is a no-op.
+        current.put(attacker, new CurseEffect(1, 20));
+        assertFalse(ArmorEnchantments.tryCurseProc(wearer, attacker, CurseSettings.DEFAULTS, 3, cooldown, "Curse",
+                () -> false, current::get, () -> rolls.incrementAndGet() > 0,
+                (target, task) -> task.run(), current::get,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(0, rolls.get(), "a stronger existing Mining Fatigue skips the roll");
+        assertTrue(applied.isEmpty());
+
+        current.put(attacker, new CurseEffect(0, 100));
+        assertFalse(ArmorEnchantments.tryCurseProc(wearer, attacker, CurseSettings.DEFAULTS, 3, cooldown, "Curse",
+                () -> false, current::get, () -> rolls.incrementAndGet() > 0,
+                (target, task) -> task.run(), current::get,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(0, rolls.get(), "an equal-or-longer existing Mining Fatigue skips the roll");
+        assertTrue(applied.isEmpty());
+
+        // Because neither no-op spent the cooldown, a shorter effect immediately rolls and applies.
+        current.put(attacker, new CurseEffect(0, 40));
+        assertTrue(ArmorEnchantments.tryCurseProc(wearer, attacker, CurseSettings.DEFAULTS, 3, cooldown, "Curse",
+                () -> false, current::get, () -> rolls.incrementAndGet() > 0,
+                (target, task) -> task.run(), current::get,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(1, rolls.get());
+        assertEquals(1, applied.size());
+        assertSame(attacker, applied.get(0).getKey());
+        assertEquals(new CurseEffect(0, 100), applied.get(0).getValue());
+
+        // A missed chance roll also releases the cooldown slot.
+        final Player otherWearer = stubWearer(OTHER);
+        assertFalse(ArmorEnchantments.tryCurseProc(otherWearer, attacker, CurseSettings.DEFAULTS, 3, cooldown, "Curse",
+                () -> false, target -> null, () -> false,
+                (target, task) -> task.run(), target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(1, applied.size());
+        assertTrue(ArmorEnchantments.tryCurseProc(otherWearer, attacker, CurseSettings.DEFAULTS, 3, cooldown, "Curse",
+                () -> false, target -> null, () -> true,
+                (target, task) -> task.run(), target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(2, applied.size());
+    }
+
+    @Test
+    void curseRechecksAttackerStateOnOwnerRegionAndRespectsReload() {
+        final Player wearer = stubWearer(WEARER);
+        final AtomicBoolean valid = new AtomicBoolean(true);
+        final AtomicBoolean dead = new AtomicBoolean(false);
+        final LivingEntity attacker = stubAttacker(valid, dead);
+        final DebuffCooldown<String> cooldown = new DebuffCooldown<>();
+        final Map<LivingEntity, CurseEffect> ownerEffects = new HashMap<>();
+        final List<Runnable> queued = new ArrayList<>();
+        final AtomicInteger ownerReads = new AtomicInteger();
+        final List<Map.Entry<LivingEntity, CurseEffect>> applied = new ArrayList<>();
+
+        // Off-region or un-debuffed at roll time, but attacker gains stronger Mining Fatigue before owner task runs.
+        assertTrue(ArmorEnchantments.tryCurseProc(wearer, attacker, CurseSettings.DEFAULTS, 1, cooldown, "Curse",
+                () -> false, target -> null, () -> true,
+                (target, task) -> queued.add(task),
+                target -> { ownerReads.incrementAndGet(); return ownerEffects.get(target); },
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(1, queued.size());
+        ownerEffects.put(attacker, new CurseEffect(1, 60));
+        queued.get(0).run();
+        assertEquals(1, ownerReads.get());
+        assertTrue(applied.isEmpty(), "re-checking on the attacker's region prevents downgrading a stronger effect");
+
+        // Dead attacker when the scheduled task executes is skipped before reading or applying effects.
+        final Player otherWearer = stubWearer(OTHER);
+        assertTrue(ArmorEnchantments.tryCurseProc(otherWearer, attacker, CurseSettings.DEFAULTS, 1, cooldown, "Curse",
+                () -> false, target -> null, () -> true,
+                (target, task) -> queued.add(task),
+                target -> { ownerReads.incrementAndGet(); return null; },
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        dead.set(true);
+        queued.get(1).run();
+        assertEquals(1, ownerReads.get(), "a dead attacker skips effect reads and writes");
+        assertTrue(applied.isEmpty());
+
+        // Null level and stale reload epochs abort without rolling or spending cooldown.
+        dead.set(false);
+        final Player reloadWearer = stubWearer(new UUID(0, 99));
+        final AtomicBoolean stale = new AtomicBoolean(true);
+        final AtomicInteger rolls = new AtomicInteger();
+        assertFalse(ArmorEnchantments.tryCurseProc(reloadWearer, attacker, CurseSettings.DEFAULTS, null, cooldown, "Curse",
+                () -> false, target -> null, () -> rolls.incrementAndGet() > 0,
+                (target, task) -> task.run(), target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertFalse(ArmorEnchantments.tryCurseProc(reloadWearer, attacker, CurseSettings.DEFAULTS, 1, cooldown, "Curse",
+                stale::get, target -> null, () -> rolls.incrementAndGet() > 0,
+                (target, task) -> task.run(), target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(0, rolls.get());
+
+        // A reload triggered during the roll aborts and does not lock the cooldown.
+        stale.set(false);
+        assertFalse(ArmorEnchantments.tryCurseProc(reloadWearer, attacker, CurseSettings.DEFAULTS, 1, cooldown, "Curse",
+                stale::get, target -> null, () -> { stale.set(true); return true; },
+                (target, task) -> task.run(), target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertTrue(applied.isEmpty());
+
+        stale.set(false);
+        assertTrue(ArmorEnchantments.tryCurseProc(reloadWearer, attacker, CurseSettings.DEFAULTS, 1, cooldown, "Curse",
+                stale::get, target -> null, () -> true,
+                (target, task) -> task.run(), target -> null,
+                (target, effect) -> applied.add(Map.entry(target, effect))));
+        assertEquals(1, applied.size());
+        assertEquals(new CurseEffect(0, 60), applied.get(0).getValue());
     }
     // ---------------------------------------------------------------------------------------------
     // Destruction
@@ -262,18 +440,19 @@ class ArmorEnchantLogicTest4 {
 
     @Test
     void plagueCarrierShipsWithoutAChanceSystem() throws IOException {
-        final String source = read(JAVA + "api/enums/CEnchantments.java");
-        final String yaml = read("src/main/resources/Enchantments.yml");
+        // CEnchantments cannot be initialized headlessly (it calls JavaPlugin.getPlugin in
+        // instance fields), so enum getter verification requires a live server runtime;
+        // verify the shipped Enchantments.yml configuration that drives runtime registration.
+        final YamlConfiguration yaml = YamlConfiguration.loadConfiguration(
+                new StringReader(read("src/main/resources/Enchantments.yml")));
 
-        assertTrue(source.contains("CURSE(\"Curse\", \"Chestplate\", 10, 5)"), "Curse has a 10% + 5% chance");
-        assertTrue(source.contains("PLAGUE_CARRIER(\"Plague Carrier\", \"Leggings\")"));
+        assertEquals("Chestplate", yaml.getString("Enchantments.Curse.Enchantment-Type"));
+        assertEquals(10, yaml.getInt("Enchantments.Curse.Chance-System.Base"), "Curse has a 10% base chance");
+        assertEquals(5, yaml.getInt("Enchantments.Curse.Chance-System.Increase"), "Curse has a +5% per-level chance");
 
-        for (final String name : List.of("Plague Carrier")) {
-            final var entry = Pattern.compile("(?ms)^  " + Pattern.quote(name) + ":\\n(.*?)(?=^  \\S|\\z)").matcher(yaml);
-
-            assertTrue(entry.find(), name);
-            assertFalse(entry.group(1).contains("Chance-System:"), name);
-        }
+        assertEquals("Leggings", yaml.getString("Enchantments.Plague Carrier.Enchantment-Type"));
+        assertFalse(yaml.contains("Enchantments.Plague Carrier.Chance-System"),
+                "Plague Carrier ships without a Chance-System");
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -338,17 +517,26 @@ class ArmorEnchantLogicTest4 {
     @Test
     void everyRunUsesAnEntitySchedulerAndNeverBukkitScheduler() throws IOException {
         final String source = read(ARMOR);
+        final String feign = read(FEIGN);
 
         assertFalse(source.contains("Bukkit.getScheduler()"), "Folia: never the global scheduler");
-        assertTrue(method(source, "scheduleRun").contains("wearer.getScheduler().runAtFixedRate(this.plugin"));
-        assertTrue(method(source, "scheduleFuse").contains("creeper.getScheduler().runDelayed(this.plugin"));
-        assertTrue(method(source, "startFeign").contains("wearer.getScheduler().runDelayed(this.plugin"));
+        assertFalse(feign.contains("Bukkit.getScheduler()"), "Feign also stays off the global scheduler");
+        final String worn = read(JAVA + "enchantments/ArmorWornRuns.java");
+        assertFalse(worn.contains("Bukkit.getScheduler()"), "worn runs stay off the global scheduler");
+        assertTrue(method(worn, "scheduleRun").contains("wearer.getScheduler().runAtFixedRate(this.plugin"));
+        final String plague = read(PLAGUE);
+        assertFalse(plague.contains("Bukkit.getScheduler()"), "Plague stays off the global scheduler");
+        assertTrue(method(plague, "scheduleFuse").contains("creeper.getScheduler().runDelayed(this.plugin"));
+        final String start = method(feign, "startFeign");
+        final int expiry = start.indexOf("wearer.getScheduler().runDelayed(this.plugin");
+        assertTrue(expiry >= 0 && expiry < start.indexOf("hideFromOthers(wearer)"));
+        assertTrue(start.contains("if (run.task == null) endFeign(id, run);"), "a refused timer retires its run");
         assertTrue(method(source, "onArmorJoin").contains("Bukkit.isOwnedByCurrentRegion(player)"));
     }
 
     @Test
     void plagueBurstsNeverBreakBlocksOrStartFires() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
         final String burst = method(source, "explodePlagueCreeper");
 
         assertFalse(source.contains("createExplosion"), "no world explosion may be created");
@@ -360,7 +548,7 @@ class ArmorEnchantLogicTest4 {
 
     @Test
     void summonedCreepersAreTaggedPassiveAndCannotLootOrHit() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
         final String configure = method(source, "configurePlagueCreeper");
 
         assertTrue(configure.contains("plagueCreeperKey"));
@@ -370,35 +558,49 @@ class ArmorEnchantLogicTest4 {
         assertTrue(configure.contains("setExplosionRadius(0)"));
 
         assertTrue(method(source, "onPlagueTarget").contains("isPlagueCreeper(event.getTarget())"));
-        assertTrue(method(source, "onPlagueDamage").contains("isPlagueCreeper(attacker(event))"));
+        assertTrue(method(source, "onPlagueDamage").contains("isPlagueCreeper(event.getEntity()) || isPlagueCreeper(attacker.apply(event))"));
+        assertTrue(method(source, "isPlagueCreeper").contains("entity instanceof Creeper && Bukkit.isOwnedByCurrentRegion(entity)"));
 
         final String death = method(source, "onPlagueDeath");
 
         assertTrue(death.contains("getDrops().clear()") && death.contains("setDroppedExp(0)"));
+        final String armor = read(ARMOR);
+        assertTrue(armor.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)\n    public void onPlagueTarget("));
+        assertTrue(armor.contains("@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)\n    public void onPlagueDamage("));
+        assertTrue(armor.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)\n    public void onPlagueDeath("));
+        assertTrue(method(armor, "onPlagueTarget").contains("this.plagueBursts.onPlagueTarget(event)"));
+        assertTrue(method(armor, "onPlagueDamage").contains("this.plagueBursts.onPlagueDamage(event, ArmorEnchantments::attacker)"));
+        assertTrue(method(armor, "onPlagueDeath").contains("this.plagueBursts.onPlagueDeath(event)"));
     }
 
     @Test
     void creeperCleanupCoversExpiryDeathQuitDisableAndReload() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
 
         assertTrue(method(source, "scheduleFuse").contains("settings == TuningConfig.plagueCarrier()"), "reload");
         assertTrue(method(source, "explodePlagueCreeper").contains("retirePlagueCreeper("), "expiry");
         assertTrue(method(source, "retirePlagueRun").contains("run.fuses"), "fuses are cancelled");
         assertTrue(method(source, "retirePlagueRun").contains("removeSummon(creeper,"), "summons are removed");
-        assertTrue(method(source, "onRunDeath").contains("stopRuns("), "death ends every worn run immediately");
-        assertTrue(method(source, "onArmorQuit").contains("stopRuns("), "quit");
-        assertTrue(method(source, "stopRuns").contains("stopPlague("));
-        assertTrue(method(source, "stop").contains("this.plagueRuns.keySet()"), "disable");
+        final String armor = read(ARMOR);
+        assertTrue(method(armor, "onRunDeath").contains("stopRuns("), "death ends every worn run immediately");
+        assertTrue(method(armor, "onArmorQuit").contains("stopRuns("), "quit");
+        assertTrue(method(armor, "onArmorWorldChange").contains("stopRuns("), "world change");
+        assertTrue(method(armor, "stopRuns").contains("this.plagueBursts.stopPlague(id, true)"));
+        assertTrue(method(armor, "stop").contains("this.plagueBursts.stopAllPlague();\n        this.feignDeath.endAllRuns();"), "disable");
+        assertTrue(method(source, "stopAllPlague").contains("this.plagueRuns.keySet().forEach(id -> stopPlague(id, false));"));
+        final String remove = method(source, "removeSummon");
+        assertTrue(remove.contains("if (Bukkit.isOwnedByCurrentRegion(summon)) {\n            if (!summon.isValid()) return;"));
+        assertTrue(remove.contains("if (mayRemoveDirectly)") && remove.contains(".taskScheduler.schedule("));
     }
 
     @Test
     void feignEndRestoresVisibilityWithoutHealingOrTeleporting() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(FEIGN);
         final String reveal = method(source, "revealToAll");
 
-        assertTrue(source.contains("viewer.hideEntity(ArmorEnchantments.this.plugin, target)"),
+        assertTrue(source.contains("viewer.hideEntity(ArmorFeignDeath.this.plugin, target)"),
                 "the production seam hides the target for that viewer");
-        assertTrue(source.contains("viewer.showEntity(ArmorEnchantments.this.plugin, target)"),
+        assertTrue(source.contains("viewer.showEntity(ArmorFeignDeath.this.plugin, target)"),
                 "and only undoes a hide it recorded");
         assertFalse(source.contains("setInvisible"), "Feign never owns the wearer's invisibility flag");
         assertFalse(reveal.contains("teleport"));
@@ -414,7 +616,7 @@ class ArmorEnchantLogicTest4 {
 
     @Test
     void feignDeathNegatesTheTriggeringHit() throws IOException {
-        final String source = read(JAVA + "enchantments/ArmorEnchantments.java");
+        final String source = read(FEIGN);
         final String trigger = method(source, "tryFeignDeath");
 
         assertTrue(trigger.contains("event.setCancelled(true)"), "feign death must negate the killing blow");
@@ -427,7 +629,7 @@ class ArmorEnchantLogicTest4 {
 
     @Test
     void spiritsOnlyAnswerDamageFromAnotherEntity() throws IOException {
-        final String source = read(JAVA + "enchantments/ArmorEnchantments.java");
+        final String source = read(JAVA + "enchantments/ArmorSupportRuns.java");
         final String worn = method(source, "onSupportDamage");
 
         // The shared hostile-source rule: a living attacker that is not the wearer, is owned by
@@ -435,7 +637,7 @@ class ArmorEnchantLogicTest4 {
         // deleting Spirits' own guard fails here instead of matching Angelic's earlier one.
         assertTrue(worn.contains("attacker instanceof LivingEntity && SpiritsSettings.hostileSource("),
                 "spirits need a living, non-self, owned, non-ally source");
-        assertTrue(worn.contains("() -> isSupportAlly(wearer, attacker)"),
+        assertTrue(worn.contains("() -> this.allyPolicy.isSupportAlly(wearer, attacker)"),
                 "the ally provider is a lazy argument, so an off-region attacker never reaches it");
 
         final int start = worn.indexOf("startSpirits(");
@@ -452,6 +654,23 @@ class ArmorEnchantLogicTest4 {
 
         assertTrue(declaration >= 0 && body > declaration, "the shared rule is declared once");
         assertTrue(angelic > body && spiritLink > angelic, "Angelic and Spirit Link share the same rule");
+    }
+
+    @Test
+    void supportRechecksTheCapturedEpochAfterProviderAndUseCallbacks() throws IOException {
+        final String armor = read(ARMOR);
+        assertTrue(armor.contains("new ArmorSupportRuns(this.plugin, this.armorPieces, this.allyPolicy,\n"
+                + "            () -> this.supportStopped, () -> this.registryUnpublished, () -> this.reloadEpoch.get(), this::staleProc);"));
+        final String facade = method(armor, "onSupportDamage");
+        assertTrue(facade.contains("final long epoch = this.reloadEpoch.get();"));
+        assertTrue(facade.contains("this.supportRuns.onSupportDamage(wearer, attacker(event), epoch)"));
+        final String worn = method(read(JAVA + "enchantments/ArmorSupportRuns.java"), "onSupportDamage");
+        final int provider = worn.indexOf("this.allyPolicy.isSupportAlly(wearer, attacker)");
+        final int gate = worn.indexOf("if (this.staleProc.test(epoch)) return;");
+        assertTrue(provider >= 0 && gate > provider && gate < worn.indexOf("if (hostile)"));
+        assertTrue(worn.contains("CEnchantments.ANGELIC, armor) > 0\n                    && !this.staleProc.test(epoch)"));
+        assertTrue(worn.contains("link > 0 && !this.staleProc.test(epoch) && settings.claim("));
+        assertTrue(worn.contains("spirits > 0 && !this.staleProc.test(epoch)) startSpirits("));
     }
 
     @Test
@@ -479,6 +698,29 @@ class ArmorEnchantLogicTest4 {
     // Helpers
     // ---------------------------------------------------------------------------------------------
 
+    private static Player stubWearer(final UUID id) {
+        return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getUniqueId" -> id;
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    case "toString" -> "WearerStub(" + id + ")";
+                    default -> throw new AssertionError("Curse must not touch wearer." + method.getName());
+                });
+    }
+
+    private static LivingEntity stubAttacker(final AtomicBoolean valid, final AtomicBoolean dead) {
+        return (LivingEntity) Proxy.newProxyInstance(LivingEntity.class.getClassLoader(), new Class<?>[]{LivingEntity.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "isValid" -> valid.get();
+                    case "isDead" -> dead.get();
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    case "toString" -> "AttackerStub@" + System.identityHashCode(proxy);
+                    default -> throw new AssertionError("Unexpected attacker call: " + method.getName());
+                });
+    }
+
     private static void checkChanceEnchant(final String constant, final String name, final String type,
                                            final String category, final int max, final int base, final int increase) throws IOException {
         final String source = read(JAVA + "api/enums/CEnchantments.java");
@@ -499,7 +741,7 @@ class ArmorEnchantLogicTest4 {
     }
 
     private static String method(final String source, final String name) {
-        final var start = Pattern.compile("(?m)^    (?:public |private )(?:static )?\\S+ " + name + "\\(").matcher(source);
+        final var start = Pattern.compile("(?m)^    (?:(?:public|private) )?(?:static )?\\S+ " + name + "\\(").matcher(source);
 
         assertTrue(start.find(), name);
 

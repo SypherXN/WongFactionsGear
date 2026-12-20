@@ -1,16 +1,23 @@
 package dev.sypherxn.customenchantments.paper.api.utils;
 
+import dev.sypherxn.customenchantments.paper.enchantments.ArmorEnchantments;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.DoubleUnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -20,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class NewEnchantsLogicTest {
 
     private static final double EPS = 1.0e-9;
+    private static final String ARMOR_PACKAGE = "src/main/java/dev/sypherxn/customenchantments/paper/enchantments/";
 
     @Test
     void overdrawRampsAfterFullDrawAndCaps() {
@@ -213,7 +221,7 @@ class NewEnchantsLogicTest {
     }
 
     @Test
-    void wiringPinsTheOrderAndThePaperEventGuards() throws IOException {
+    void wiringPinsTheOrderAndThePaperEventGuards() throws IOException, NoSuchMethodException {
         final String plugin = read("src/main/java/dev/sypherxn/customenchantments/paper/CustomEnchantments.java");
         final int feign = plugin.indexOf("feignDeath.clearDamage");
         final int bulwark = plugin.indexOf("onBulwarkResolved(hit)");
@@ -226,9 +234,32 @@ class NewEnchantsLogicTest {
         assertTrue(tether > undying, "Tether runs after Undying");
         assertTrue(lifesteal > tether, "lifesteal resolves after Tether");
 
-        final String armor = read("src/main/java/dev/sypherxn/customenchantments/paper/enchantments/ArmorEnchantments.java");
-        assertFalse(armor.contains("@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)\n    public void onUndying"),
-                "Undying must only be registered explicitly at the ordered MONITOR point");
+        final String armor = read(ARMOR_PACKAGE + "ArmorEnchantments.java");
+        for (final var entry : Map.of("onTenacity", EventPriority.LOW, "onBulwark", EventPriority.NORMAL,
+                "onLastStand", EventPriority.HIGHEST).entrySet()) {
+            final EventHandler handler = armorHandler(entry.getKey());
+            assertNotNull(handler, entry.getKey());
+            assertEquals(entry.getValue(), handler.priority(), entry.getKey());
+            assertTrue(handler.ignoreCancelled(), entry.getKey());
+            final int start = armor.indexOf("public void " + entry.getKey() + "(EntityDamageEvent event) {");
+            assertTrue(start >= 0, entry.getKey());
+            final int end = armor.indexOf("\n    }", start);
+            assertTrue(end > start, entry.getKey());
+            assertTrue(armor.substring(start, end).contains("this.chestplateDefense." + entry.getKey() + "(event);"),
+                    entry.getKey());
+        }
+        final String registration = "this.pluginManager.registerEvent(EntityDamageEvent.class, this.armorEnchantments, "
+                + "EventPriority.MONITOR, (listener, event) -> { ";
+        final String callback = "if (event instanceof EntityDamageEvent hit) this.armorEnchantments.";
+        final String normalizedPlugin = plugin.replaceAll("\\s+", " ");
+        assertTrue(normalizedPlugin.contains(registration + callback + "onBulwarkResolved(hit); }, this, false);"),
+                "Bulwark must receive cancelled hits to clear pending claims");
+        assertTrue(normalizedPlugin.contains(registration + callback + "onUndying(hit); }, this, true);"),
+                "Undying must ignore cancelled hits at MONITOR");
+        for (final String name : List.of("onBulwarkResolved", "onUndying")) {
+            assertTrue(armor.contains("this.chestplateDefense." + name + "(event);"), name);
+            assertNull(armorHandler(name), name + " must only be registered at the ordered MONITOR point");
+        }
         assertTrue(armor.contains("removeWade(player)"));
 
         final String bow = read("src/main/java/dev/sypherxn/customenchantments/paper/enchantments/BowEnchantments.java");
@@ -241,6 +272,36 @@ class NewEnchantsLogicTest {
         assertTrue(axe.contains("EntityChangeBlockEvent"));
         assertTrue(axe.contains("instanceof Orientable source"));
         assertTrue(axe.contains("useItemInHand() == Event.Result.DENY"));
+    }
+
+    private static EventHandler armorHandler(final String name) throws NoSuchMethodException {
+        return ArmorEnchantments.class.getMethod(name, EntityDamageEvent.class).getAnnotation(EventHandler.class);
+    }
+
+    @Test
+    void chestplateLaneKeepsCommitAndCleanupInTheirOriginalPhases() throws IOException {
+        final String armor = read(ARMOR_PACKAGE + "ArmorEnchantments.java");
+        final String defense = read(ARMOR_PACKAGE + "ArmorChestplateDefense.java");
+
+        assertInOrder(armor, "this.bloodLustCooldowns.clear()", "this.chestplateDefense.clear()", "this.wornRuns.removeWade(player)");
+        assertInOrder(armor, "this.chestplateDefense.clearCooldowns(id)", "this.wornRuns.resetDamageCheck(id)",
+                "this.chestplateDefense.clearPendingBulwark(id)", "stopRocketEscapeHeal(id)");
+        assertInOrder(defense, "this.pendingBulwark.remove(event)", "this.pendingBulwarkIds.remove(claim.wearer())",
+                "if (event.isCancelled() || !(event.getFinalDamage() > 0.0)) return;",
+                "this.bulwarkCooldowns.put(claim.wearer(), claim.now())");
+        assertInOrder(defense, "HitAccumulator.flush(event)", "new PotionEffect(PotionEffectType.ABSORPTION",
+                "new PotionEffect(PotionEffectType.RESISTANCE");
+        assertInOrder(defense, "targetFinalDamage(event, after)", "if (after <= 0.0 && health < settings.leaveHealthHp())",
+                "wearer.setHealth(Math.min(settings.leaveHealthHp(), cap))", "this.undyingCooldowns.put(id, now)");
+    }
+
+    private static void assertInOrder(final String source, final String... steps) {
+        int previous = -1;
+        for (final String step : steps) {
+            final int next = source.indexOf(step, previous + 1);
+            assertTrue(next > previous, step);
+            previous = next;
+        }
     }
 
     private static String read(final String relative) throws IOException {

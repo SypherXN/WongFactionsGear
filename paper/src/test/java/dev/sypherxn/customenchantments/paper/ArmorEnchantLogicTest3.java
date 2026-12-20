@@ -29,6 +29,7 @@ class ArmorEnchantLogicTest3 {
     private static final long SECOND = 1_000_000_000L;
     private static final String JAVA = "src/main/java/dev/sypherxn/customenchantments/paper/";
     private static final String ARMOR = JAVA + "enchantments/ArmorEnchantments.java";
+    private static final String SUPPORT = JAVA + "enchantments/ArmorSupportRuns.java";
 
     @Test
     void angelicHealsHalfHpEachSecond() {
@@ -200,7 +201,7 @@ class ArmorEnchantLogicTest3 {
 
     @Test
     void hitAndDeathHandlersUseCorrectSlotsAndShareThePerPieceRoll() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(SUPPORT);
         final String hit = method(source, "onSupportDamage");
         assertTrue(hit.contains("combinedPieceAttempt(wearer, CEnchantments.ANGELIC, armor)"),
                 "Angelic is one combined attempt over every armor piece");
@@ -208,7 +209,8 @@ class ArmorEnchantLogicTest3 {
                 "Spirits is one combined attempt for the selected proc, not one event per piece");
         assertTrue(hit.contains("CEnchantments.SPIRIT_LINK, wearer.getEquipment().getChestplate()"));
         assertTrue(method(source, "onSupportDeath").contains("CEnchantments.LIFEBLOOM, wearer.getEquipment().getLeggings()"));
-        assertTrue(method(source, "pieceLevels").contains("EnchantUtils.isEventActive(enchant, wearer, item, enchants)"));
+        assertTrue(method(read(JAVA + "enchantments/ArmorPieces.java"), "pieceLevels")
+                .contains("EnchantUtils.isEventActive(enchant, wearer, item, enchants)"));
     }
 
     @Test
@@ -225,8 +227,8 @@ class ArmorEnchantLogicTest3 {
 
     @Test
     void angelicFiresOneUseEventAndOnlyOneHealingRun() throws IOException {
-        final String source = read(ARMOR);
-        final String attempt = method(source, "combinedPieceAttempt");
+        final String source = read(SUPPORT);
+        final String attempt = method(read(JAVA + "enchantments/ArmorPieces.java"), "combinedPieceAttempt");
 
         assertEquals(attempt.indexOf("normalEnchantEvent("), attempt.lastIndexOf("normalEnchantEvent("),
                 "one use event decides the whole combined attempt");
@@ -241,7 +243,7 @@ class ArmorEnchantLogicTest3 {
 
     @Test
     void spiritLinkChecksTheCooldownBeforeItRollsOrEmits() throws IOException {
-        final String hit = method(read(ARMOR), "onSupportDamage");
+        final String hit = method(read(SUPPORT), "onSupportDamage");
 
         assertTrue(hit.contains("settings.ready(this.spiritLinkCooldowns, id, now)"),
                 "an enchant on cooldown neither rolls nor fires its use event");
@@ -261,42 +263,60 @@ class ArmorEnchantLogicTest3 {
 
     @Test
     void scheduledEffectsUseWearerOwnershipAndStopOnReload() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(SUPPORT);
         assertFalse(source.contains("Bukkit.getScheduler()"));
         final String schedule = method(source, "scheduleSupportRun");
         assertTrue(schedule.contains("wearer.getScheduler().runAtFixedRate(this.plugin"));
         assertTrue(schedule.contains("!current.getAsBoolean()"));
+        final int pause = schedule.indexOf("if (this.reloading.getAsBoolean()) return;");
+        assertTrue(pause >= 0 && pause < schedule.indexOf("pulse.accept(++run.age)"), "publication pauses even the run age");
+        assertTrue(schedule.contains("if (run.age >= duration) finishSupportRun(active, id, run, true);"));
+        assertTrue(schedule.contains("() -> finishSupportRun(active, id, run, false), 1L, 1L"));
         assertTrue(method(source, "startSpirits").contains("settings == TuningConfig.spirits()"));
         assertTrue(method(source, "startAngelic").contains("settings == TuningConfig.angelic()"));
     }
 
     @Test
     void supportBlazesArePassiveAndCannotDealDamageOrDropLoot() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(SUPPORT);
         final String configure = method(source, "configureSpirit");
         assertTrue(configure.contains("setAI(false)") && configure.contains("setTarget(null)"));
         assertTrue(configure.contains("setInvulnerable(true)") && configure.contains("setPersistent(false)"));
         assertTrue(method(source, "onSpiritTarget").contains("isSpirit(event.getTarget())"));
-        assertTrue(method(source, "onSpiritDamage").contains("isSpirit(attacker(event))"));
+        assertTrue(method(source, "onSpiritDamage").contains("isSpirit(attacker.apply(event))"));
         final String death = method(source, "onSpiritDeath");
         assertTrue(death.contains("getDrops().clear()") && death.contains("setDroppedExp(0)"));
+        final String armor = read(ARMOR);
+        assertTrue(armor.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)\n    public void onSpiritTarget("));
+        assertTrue(armor.contains("@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)\n    public void onSpiritDamage("));
+        assertTrue(armor.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)\n    public void onSpiritDeath("));
+        assertTrue(method(armor, "onSpiritDamage").contains("this.supportRuns.onSpiritDamage(event, ArmorEnchantments::attacker)"));
     }
 
     @Test
     void wearersDeathQuitAndDisableCancelTasksAndRemoveSpirits() throws IOException {
         final String source = read(ARMOR);
-        assertTrue(method(source, "onSupportDeath").contains("stopSupportRuns("));
-        assertTrue(method(source, "onArmorQuit").contains("stopSupportRuns("));
-        assertTrue(method(source, "stopSupportRuns").contains("finishSupportRun(this.spiritsRuns"));
-        assertTrue(method(source, "stop").contains("finishSupportRun(this.spiritsRuns"));
-        final String finish = method(source, "finishSupportRun");
+        final String support = read(SUPPORT);
+        final String death = method(source, "onSupportDeath");
+        final int retire = death.indexOf("this.supportRuns.stopSupportRuns(");
+        assertTrue(retire >= 0 && retire < death.indexOf("if (this.registryUnpublished"), "retire before Lifebloom admission");
+        assertTrue(death.contains("this.supportRuns.onSupportDeath(event, wearer)"));
+        assertFalse(method(source, "onRunDeath").contains("stopSupportRuns("), "support has its own death handler");
+        assertTrue(method(source, "onArmorQuit").contains("this.supportRuns.stopSupportRuns("));
+        assertTrue(method(support, "stopSupportRuns").contains("finishSupportRun(this.spiritsRuns"));
+        assertTrue(method(source, "stop").contains("this.supportRuns.stopAllSupportRuns()"));
+        assertTrue(method(support, "stopAllSupportRuns").contains("finishSupportRun(this.spiritsRuns"));
+        final String finish = method(support, "finishSupportRun");
+        assertTrue(finish.contains("if (!active.remove(id, run)) return;"));
         assertTrue(finish.contains("run.task.cancel()") && finish.contains("removeSpirit(blaze,"));
-        assertTrue(method(source, "removeSpirit").contains("Bukkit.isOwnedByCurrentRegion(blaze)"));
+        final String remove = method(support, "removeSpirit");
+        assertTrue(remove.contains("Bukkit.isOwnedByCurrentRegion(blaze)"));
+        assertTrue(remove.contains(".taskScheduler.schedule("), "retirement and disable retain the terminal owner hop");
     }
 
     @Test
     void spawnChecksRegionAndTwoAirBlocksBeforeAddingEntity() throws IOException {
-        final String spawn = method(read(ARMOR), "spawnSpirits");
+        final String spawn = method(read(SUPPORT), "spawnSpirits");
         final int ownership = spawn.indexOf("Bukkit.isOwnedByCurrentRegion(at)");
         assertTrue(ownership >= 0 && ownership < spawn.indexOf("world.spawn("));
         assertTrue(spawn.contains("at.getBlock().getType().isAir()"));
@@ -343,7 +363,7 @@ class ArmorEnchantLogicTest3 {
     }
 
     private static String method(final String source, final String name) {
-        final var start = Pattern.compile("(?m)^    (?:public |private )(?:static )?\\S+ " + name + "\\(").matcher(source);
+        final var start = Pattern.compile("(?m)^    (?:(?:public|private) )?(?:static )?\\S+ " + name + "\\(").matcher(source);
         assertTrue(start.find(), name);
         final int end = source.indexOf("\n    }", start.end());
         assertTrue(end > start.end(), name);

@@ -6,6 +6,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.FishingCatchLogic;
 import dev.sypherxn.customenchantments.paper.api.utils.FishingSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -130,25 +131,11 @@ public class FishingEnchantments implements Listener {
         final FishingSettings settings = TuningConfig.fishing();
 
         // Trophy first: when it fires the catch is replaced, so Hook is neither rolled nor notified.
-        if (EnchantUtils.isEventActive(CEnchantments.TROPHY, player, rod, enchants)) {
-            final Material trophy = pickTrophy(settings);
-
-            if (trophy != null) {
-                caught.setItemStack(new ItemStack(trophy, 1));
-
-                return;
-            }
-        }
-
-        final ItemStack stack = caught.getItemStack();
-
-        // Only a stackable catch can double; an unstackable or already full stack must not spend the proc.
-        if (stack.getMaxStackSize() <= stack.getAmount()) return;
-
-        if (EnchantUtils.isEventActive(CEnchantments.HOOK, player, rod, enchants)) {
-            stack.setAmount(settings.hookAmount(stack.getAmount(), stack.getMaxStackSize()));
-            caught.setItemStack(stack);
-        }
+        FishingCatchLogic.resolveCatch(settings, caught,
+                () -> EnchantUtils.isEventActive(CEnchantments.TROPHY, player, rod, enchants),
+                () -> pickTrophy(settings),
+                trophy -> caught.setItemStack(new ItemStack(trophy, 1)),
+                () -> EnchantUtils.isEventActive(CEnchantments.HOOK, player, rod, enchants));
     }
 
     private Material pickTrophy(final FishingSettings settings) {

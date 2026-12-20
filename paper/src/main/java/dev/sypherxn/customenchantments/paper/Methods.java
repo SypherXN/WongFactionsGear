@@ -383,12 +383,7 @@ public class Methods {
         final UUID uuid = player.getUniqueId();
 
         for (final Entity entity : getNearbyEntities(3D, player)) {
-            final Location entityLocation = entity.getLocation();
-
-            if (!this.support.isCombatEnabled(entityLocation)) continue;
-            // A blast reaches into neighbouring regions; an entity this region does not own
-            // is skipped instead of having damage, velocity or removal applied from here.
-            if (!Bukkit.isOwnedByCurrentRegion(entity)) continue;
+            if (!isBlastCandidate(entity)) continue;
 
             if (entity.getType() == EntityType.ITEM) { //todo() why?
                 entity.remove();
@@ -448,12 +443,7 @@ public class Methods {
         spawnExplodeParticles(world, center);
 
         for (final Entity entity : world.getNearbyEntities(center, settings.radius(), settings.radius(), settings.radius())) {
-            final Location entityLocation = entity.getLocation();
-
-            if (!this.support.isCombatEnabled(entityLocation)) continue;
-            // A blast reaches into neighbouring regions; an entity this region does not own
-            // is skipped instead of having damage, velocity or removal applied from here.
-            if (!Bukkit.isOwnedByCurrentRegion(entity)) continue;
+            if (!isBlastCandidate(entity)) continue;
 
             if (entity.getType() == EntityType.ITEM) { //todo() why?
                 entity.remove();
@@ -491,6 +481,11 @@ public class Methods {
 
             livingEntity.setVelocity(push.multiply(settings.knockbackStrength()).setY(settings.knockbackUpward()));
         }
+    }
+
+    private boolean isBlastCandidate(final Entity entity) {
+        // Blasts can reach neighbouring regions, but may not mutate entities there.
+        return this.support.isCombatEnabled(entity.getLocation()) && Bukkit.isOwnedByCurrentRegion(entity);
     }
 
     @NotNull

@@ -85,7 +85,7 @@ class AntiGravityTest {
 
         assertTrue(handler.contains("CEnchantments.ANTIGRAVITY"), "fall handler checks Anti Gravity");
         assertTrue(handler.contains("player.getEquipment().getBoots()"), "fall handler reads worn boots");
-        assertTrue(handler.contains("wornLevel(player, CEnchantments.ANTIGRAVITY, player.getEquipment().getBoots()) > 0"),
+        assertTrue(handler.contains("wornLevel(CEnchantments.ANTIGRAVITY, player.getEquipment().getBoots()) > 0"),
                 "any worn Anti Gravity level cancels fall damage");
         assertTrue(handler.contains("event.setCancelled(true)"), "cancels fall damage");
     }

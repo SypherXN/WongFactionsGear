@@ -163,16 +163,20 @@ class CosmicReworkLogicTest {
         assertEquals(10.0, RocketEscapeSettings.HEAL_TICKS * RocketEscapeSettings.HEAL_PER_TICK, 1.0e-9);
 
         final String armor = Files.readString(JAVA.resolve("enchantments/ArmorEnchantments.java"));
+        final String support = Files.readString(JAVA.resolve("enchantments/ArmorSupportRuns.java"));
         final String launch = method(armor, "launchRocketEscape");
-        final String start = method(armor, "startRocketEscapeHeal");
+        final String start = method(support, "startRocketEscapeHeal");
 
         assertTrue(launch.contains("startRocketEscapeHeal(wearer)"), "only an accepted launch starts the heal");
         assertTrue(start.contains("scheduleSupportRun("), "the heal runs on the wearer's own scheduler");
         assertTrue(start.contains("RocketEscapeSettings.HEAL_TICKS"));
         assertTrue(start.contains("heal(wearer, RocketEscapeSettings.HEAL_PER_TICK)"), "uses the capped healing helper");
+        assertTrue(start.contains("() -> this.reloadEpoch.getAsLong() == epoch"));
+        assertTrue(start.contains("previous.task.cancel()"), "a later launch replaces the old heal");
         assertTrue(method(armor, "clearCombatState").contains("stopRocketEscapeHeal(id)"),
                 "death, quit, world change and reload cancel the heal");
-        assertTrue(method(armor, "stop").contains("rocketHealRuns"), "disable cancels the heal");
+        assertTrue(method(armor, "stop").contains("this.supportRuns.stopAllRocketEscapeHeals()"), "disable cancels the heal");
+        assertTrue(method(support, "stopAllRocketEscapeHeals").contains("finishSupportRun(this.rocketHealRuns"));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -523,9 +527,11 @@ class CosmicReworkLogicTest {
         final String axe = Files.readString(JAVA.resolve("enchantments/AxeEnchantments.java"));
 
         assertTrue(damage.contains("TuningConfig.valor().reductionPerLevelPp()"));
-        assertTrue(armor.contains("TuningConfig.implants()"));
+        final String worn = Files.readString(JAVA.resolve("enchantments/ArmorWornRuns.java"));
+
+        assertTrue(worn.contains("TuningConfig.implants()"));
         assertTrue(armor.contains("TuningConfig.rocketEscape()"));
-        assertTrue(armor.contains("TuningConfig.enderShift()"));
+        assertTrue(worn.contains("TuningConfig.enderShift()"));
         assertTrue(armor.contains("TuningConfig.wither()"));
         assertTrue(sword.contains("TuningConfig.vampire()"));
         assertTrue(sword.contains("TuningConfig.execute().bonusFraction("));
@@ -542,6 +548,7 @@ class CosmicReworkLogicTest {
         final String processor = Files.readString(JAVA.resolve("tasks/processors/ArmorProcessor.java"));
         final String manager = Files.readString(JAVA.resolve("api/CustomManager.java"));
         final String armor = Files.readString(JAVA.resolve("enchantments/ArmorEnchantments.java"));
+        final String worn = Files.readString(JAVA.resolve("enchantments/ArmorWornRuns.java"));
 
         assertFalse(sword.contains("CEnchantments.WITHER"), "Wither is no longer a sword hit effect");
         assertFalse(sword.contains("CEnchantments.EXECUTE, damager, item, enchantments)) {\n            damager.addPotionEffect"),
@@ -550,6 +557,8 @@ class CosmicReworkLogicTest {
         assertFalse(processor.contains("IMPLANTS"), "Implants no longer rides the movement processor");
         assertFalse(manager.contains("CEnchantments.VALOR"), "Valor is no longer a Resistance potion");
         assertFalse(armor.contains("CEnchantments.ENDER_SHIFT, player, armor, enchants)) {\n                player.addPotionEffect"),
+                "Ender Shift no longer fires once per hit");
+        assertFalse(worn.contains("CEnchantments.ENDER_SHIFT, player, armor, enchants)) {\n                player.addPotionEffect"),
                 "Ender Shift no longer fires once per hit");
     }
 
@@ -636,7 +645,7 @@ class CosmicReworkLogicTest {
     }
 
     private static String method(final String source, final String name) {
-        final var start = Pattern.compile("(?m)^    (?:public |private )(?:static )?\\S+ " + name + "\\(").matcher(source);
+        final var start = Pattern.compile("(?m)^    (?:(?:public|private) )?(?:static )?\\S+ " + name + "\\(").matcher(source);
         assertTrue(start.find(), name);
         final int end = source.indexOf("\n    }", start.end());
         assertTrue(end > start.end(), name);

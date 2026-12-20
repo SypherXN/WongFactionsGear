@@ -33,7 +33,6 @@ final class MeleeEffects {
     private static final int TICKS_PER_SECOND = 20;
     private static final long NANOS_PER_TICK = 50_000_000L;
     // Fixed in SwordEnchantments and ArmorEnchantments, not read from enchant YAML.
-    private static final int VIPER_TICKS = 5 * TICKS_PER_SECOND;
     private static final int MOLTEN_TICKS_PER_LEVEL = 2 * TICKS_PER_SECOND;
     // Vanilla fire_aspect enchantment data, level-linear four seconds per level.
     private static final int FIRE_ASPECT_TICKS_PER_LEVEL = 4 * TICKS_PER_SECOND;
@@ -128,7 +127,13 @@ final class MeleeEffects {
     void viper(final Hit hit) {
         final int level = hit.attacker().setup().weapon().enchants().getOrDefault("Poison", 0);
         if (procs(hit, "Poison", level)) {
-            potion(hit.defender(), hit.attacker(), Status.POISON, level + 1, VIPER_TICKS, hit.tick(), false);
+            final var defaults = ForkEnchantSettings.DEFAULTS.poison();
+            final var t = hit.tuning().enchant("Poison").tuning();
+            final var settings = new ForkEnchantSettings.ScaledEffect(
+                    t.integerOrDefault("Duration-Ticks", defaults.durationTicks(), 1, 12000),
+                    t.integerOrDefault("Amplifier", defaults.amplifier(), 0, 255));
+            potion(hit.defender(), hit.attacker(), Status.POISON, settings.amplifierAt(level) + 1,
+                    settings.durationTicks(), hit.tick(), false);
         }
         final int blight = hit.attacker().setup().weapon().enchants().getOrDefault("Blight", 0);
         if (procs(hit, "Blight", blight)) {

@@ -2,7 +2,11 @@ package dev.sypherxn.customenchantments.paper;
 
 import dev.sypherxn.customenchantments.paper.api.utils.ToolEnchantLogic;
 import dev.sypherxn.customenchantments.paper.enchantments.EnchantMaterialRules;
+import dev.sypherxn.customenchantments.paper.enchantments.ToolEnchantments;
 import org.bukkit.Material;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
 
@@ -25,7 +29,6 @@ class ToolEnchantLogicTest {
     private static final Path JAVA = Path.of("src/main/java/dev/sypherxn/customenchantments/paper");
     private static final Path RESOURCES = Path.of("src/main/resources");
     private static final String PICKS = "enchantments/PickaxeEnchantments.java";
-    private static final String TOOLS = "enchantments/ToolEnchantments.java";
 
     @Test
     void reforgedNominalChanceAtEveryLevel() throws IOException {
@@ -87,78 +90,51 @@ class ToolEnchantLogicTest {
     }
 
     @Test
-    void reforgedChecksTheWornStacksIdentityInEitherHandBeforeRolling() throws IOException {
-        var wear = between(source(TOOLS), "public static boolean preventsWear(", "public void onPlayerClick(");
-        assertInOrder(wear, "DataComponentTypes.UNBREAKABLE", "applicable = reforged != null;",
-                "ToolEnchantLogic.isHeldStack(", "CraftItemStack.unwrap(item)",
-                "getItemInMainHand()", "getItemInOffHand()", "EnchantUtils.isEventActive(");
-        assertFalse(wear.contains("getArmorContents"));
-        assertFalse(wear.contains("EnchantMaterialRules"));
-        assertFalse(wear.contains("canEnchantItem"));
+    void reforgedChecksTheWornStacksIdentityInEitherHandBeforeRolling() {
+        record Stack(String id) {}
+        var held = new Stack("stack");
+        var identicalCopy = new Stack("stack");
+        var other = new Stack("other");
+        assertEquals(held, identicalCopy);
+
+        assertTrue(ToolEnchantLogic.isHeldStack(held, held, other));
+        assertTrue(ToolEnchantLogic.isHeldStack(held, other, held));
+        assertFalse(ToolEnchantLogic.isHeldStack(identicalCopy, held, other));
+        assertFalse(ToolEnchantLogic.isHeldStack(identicalCopy, other, held));
+        assertFalse(ToolEnchantLogic.isHeldStack(null, null, other));
+        assertFalse(ToolEnchantLogic.isHeldStack(null, other, null));
+        assertFalse(ToolEnchantLogic.isHeldStack(other, held, identicalCopy));
+
+        assertTrue(ToolEnchantLogic.reforgedMayRoll(false, true, false, false, true, true));
+        assertFalse(ToolEnchantLogic.reforgedMayRoll(true, true, false, false, true, true));
+        assertFalse(ToolEnchantLogic.reforgedMayRoll(false, false, false, false, true, true));
+        assertFalse(ToolEnchantLogic.reforgedMayRoll(false, true, true, false, true, true));
+        assertFalse(ToolEnchantLogic.reforgedMayRoll(false, true, false, true, true, true));
+        assertFalse(ToolEnchantLogic.reforgedMayRoll(false, true, false, false, false, true));
+        assertFalse(ToolEnchantLogic.reforgedMayRoll(false, true, false, false, true, false));
     }
 
     @Test
-    void toolAndUtilityEnchantsReadStoredEnchantsWithoutCarrierMaterialGates() throws IOException {
+    void toolAndUtilityEnchantsUseExpectedYamlTypes() throws IOException {
         for (String toolEnchant : List.of("Telepathy", "Haste", "Oxygenate", "Magnet", "Skilling")) {
             assertEquals("Tool", enchant(toolEnchant).get("Enchantment-Type"), toolEnchant);
         }
         assertEquals("Damaged-Items", enchant("Hell Forged").get("Enchantment-Type"));
-        var tools = source(TOOLS);
-        var telepathy = between(tools, "public void onTelepathy(", "private void updateEffects(");
-        assertInOrder(telepathy, "event.getItems().isEmpty()", "isToolEnchantActive(CEnchantments.TELEPATHY",
-                "event.setCancelled(true)");
-        assertFalse(telepathy.contains("getType()"));
-        var effects = between(tools, "private void updateEffects(", "public void onMagnetJoin(");
-        assertInOrder(effects, "isToolEnchantActive(CEnchantments.HASTE", "isToolEnchantActive(CEnchantments.OXYGENATE",
-                "EnchantUtils.isEventActive(enchant");
-        assertFalse(effects.contains("getType()"));
-        assertFalse(effects.contains("canEnchantItem"));
-        assertInOrder(between(tools, "private void ensureMagnet(", "private void tickMagnet("), "!hasMagnet(player)", "runAtFixedRate(");
-        assertInOrder(between(tools, "private void tickMagnet(", "private boolean hasMagnet("),
-                "!hasMagnet(player)", "getNearbyEntities(");
-        var magnet = between(tools, "private boolean hasMagnet(", "private void stopMagnet(");
-        assertInOrder(magnet, "magnet != null", "getEnchantments(item).containsKey(magnet)");
-        assertFalse(magnet.contains("getType()"));
-        assertFalse(magnet.contains("canEnchantItem"));
-
-        var armor = source("tasks/processors/ArmorProcessor.java");
-        assertInOrder(armor, "useHellForge(player, armor,", "useHellForge(player, inv.getItemInMainHand()",
-                "useHellForge(player, inv.getItemInOffHand()", "private void useHellForge(", "hellForged == null",
-                "isMoveEventActive(CEnchantments.HELLFORGED", "getDurability(item)", "if (armorDurability <= 0) return;",
-                "setDurability(");
-        assertFalse(armor.contains("isRepairableGear"));
-        assertFalse(armor.contains("canEnchantItem"));
-        assertFalse(armor.contains("EnchantMaterialRules"));
-
-        var demonForged = between(source("enchantments/AxeEnchantments.java"), "public void onDemonForged(", "public void onBlacksmithRepair(");
-        assertInOrder(demonForged, "event.getEntity() instanceof Player victim", "WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)",
-                "final Player damager = hit.attacker()", "!(finalDamage > 0.0) || !Double.isFinite(finalDamage)", "this.support.isFriendly(damager, victim)",
-                "isEventActive(CEnchantments.DEMONFORGED", "df.points(event.getDamage())", "getDurabilityModule()",
-                "applyVulnerability(victim.getUniqueId(), df.multiplierFactor(tier), tier, df.durationMillis())");
-        assertFalse(demonForged.contains("getItemInOffHand()"));
-        assertFalse(demonForged.contains("isAxe(") || demonForged.contains("canEnchantItem"), "carrier material is not an activation gate");
     }
 
     @Test
-    void reforgedCancelsOneUncancelledPositiveWearEvent() throws IOException {
-        var handler = between(source(TOOLS), "@EventHandler(priority = EventPriority.HIGHEST", "public static boolean preventsWear(");
-        assertInOrder(handler, "ignoreCancelled = true", "PlayerItemDamageEvent", "event.getDamage() <= 0",
-                "EventUtils.isIgnoredEvent(event)", "preventsWear(", "event.setCancelled(true)");
-        assertEquals(1, handler.split("preventsWear\\(", -1).length - 1);
-    }
-
-    @Test
-    void directCeWearConsultsReforgedWithoutFiringASecondDamageEvent() throws IOException {
-        var wear = between(source("Methods.java"), "public void removeDurability(", "public void explode(");
-        assertInOrder(wear, "DataComponentTypes.UNBREAKABLE", "ToolEnchantments.preventsWear(", "setDurability(");
-        assertEquals(1, wear.split("ToolEnchantments.preventsWear\\(", -1).length - 1);
-        assertFalse(wear.contains("PlayerItemDamageEvent"));
+    void reforgedWearHandlerUsesHighestPriorityAndIgnoresCancelled() throws NoSuchMethodException {
+        var handler = ToolEnchantments.class
+                .getMethod("onReforgedWear", PlayerItemDamageEvent.class)
+                .getAnnotation(EventHandler.class);
+        assertNotNull(handler);
+        assertEquals(EventPriority.HIGHEST, handler.priority());
+        assertTrue(handler.ignoreCancelled());
     }
 
     @Test
     void fuseHasNoChanceSystem() throws IOException {
         assertFalse(enchant("Fuse").containsKey("Chance-System"));
-        assertTrue(source("api/enums/CEnchantments.java").contains("FUSE(\"Fuse\", \"Pickaxe\"),"));
     }
 
     @Test

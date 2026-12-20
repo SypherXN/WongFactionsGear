@@ -38,12 +38,17 @@ class HotPathOptimizationTest {
     @Test
     void wornDamageIsThrottledAndWadeExitsEarly() throws IOException {
         final String armor = read(JAVA + "enchantments/ArmorEnchantments.java");
-        final String damage = between(armor, "public void onWornDamage(", "private void startWornRuns(");
+        final String runs = read(JAVA + "enchantments/ArmorWornRuns.java");
+        final String damage = between(runs, "void recoverOnDamage(", "void startWornRuns(");
 
+        assertTrue(method(armor, "public void onWornDamage(").contains("this.wornRuns.recoverOnDamage(wearer);"),
+                "the facade hands the damage recovery path to the worn runs");
         assertTrue(damage.contains("WORN_DAMAGE_CHECK_NANOS") && damage.contains("this.wornDamageChecks.put(id, now);"));
-        assertTrue(armor.contains("this.wornDamageChecks.remove(id);"), "reset with combat state (quit/death/world/reload)");
-        assertFalse(armor.contains("wadeApplied"), "no in-memory Wade tracking skip: repair must not depend on one instance's state");
-        assertTrue(method(armor, "private void updateWade(").contains("setWadeModifier(player, Attribute.WATER_MOVEMENT_EFFICIENCY"));
+        assertTrue(runs.contains("this.wornDamageChecks.remove(id);"), "reset with combat state (quit/death/world/reload)");
+        assertTrue(armor.contains("this.wornRuns.resetDamageCheck(id);"), "the facade resets it with combat state");
+        assertFalse(armor.contains("wadeApplied") || runs.contains("wadeApplied"),
+                "no in-memory Wade tracking skip: repair must not depend on one instance's state");
+        assertTrue(method(runs, "private void updateWade(").contains("setWadeModifier(player, Attribute.WATER_MOVEMENT_EFFICIENCY"));
     }
 
     @Test
@@ -73,7 +78,7 @@ class HotPathOptimizationTest {
 
     @Test
     void plagueHealthChecksStayPerTick() throws IOException {
-        final String armor = read(JAVA + "enchantments/ArmorEnchantments.java");
+        final String armor = read(JAVA + "enchantments/ArmorWornRuns.java");
         final String start = method(armor, "private void startPlagueTicker(");
 
         assertFalse(start.contains("% 5"), "brief dips/recoveries must not be skipped between ticks");
@@ -105,8 +110,8 @@ class HotPathOptimizationTest {
     @Test
     void feignDeathChecksCheapStateAndPayloadBeforeExpensiveWork() throws IOException {
         final String listener = read(JAVA + "listeners/FeignDeathListener.java");
-        final String armor = read(JAVA + "enchantments/ArmorEnchantments.java");
-        final String trigger = method(armor, "public boolean tryFeignDeath(");
+        final String feign = read(JAVA + "enchantments/ArmorFeignDeath.java");
+        final String trigger = method(feign, "boolean tryFeignDeath(");
 
         assertTrue(listener.contains("if (event.getEntity() instanceof Player && this.trigger.test(event))"));
         assertTrue(listener.contains("this.retryByEvent.put(event, Boolean.TRUE);"));
@@ -114,7 +119,8 @@ class HotPathOptimizationTest {
                 "ineligible hits are not stored in the retry map");
         assertTrue(method(listener, "clearDamage").contains("this.retryByEvent.remove(event)"),
                 "cancelled hits still clear any retry entry");
-        assertTrue(trigger.indexOf("settings.ready(") < trigger.indexOf("hasFeignDeathPayload("));
+        assertTrue(trigger.indexOf("settings.ready(") >= 0
+                && trigger.indexOf("settings.ready(") < trigger.indexOf("hasFeignDeathPayload("));
         assertTrue(trigger.indexOf("hasFeignDeathPayload(") < trigger.indexOf("HitAccumulator.finalDamage("));
         assertTrue(trigger.indexOf("hasFeignDeathPayload(") < trigger.indexOf("getArmorContents()"));
     }

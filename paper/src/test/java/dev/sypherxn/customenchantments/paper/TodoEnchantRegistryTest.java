@@ -107,9 +107,9 @@ class TodoEnchantRegistryTest {
                 assertTrue(String.valueOf(line).isEmpty() || String.valueOf(line).startsWith("&"), row.name() + ": " + line);
             }
 
-            // Many shipped enchants (Virus and Frozen among them) leave the chance to the info menu;
+            // Many shipped enchants (Virus, Curse and Frozen among them) leave the chance to the info menu;
             // the ones that do print a line must print the real numbers.
-            if (row.chance() != null && !row.name().equals("Virus")) {
+            if (row.chance() != null && !row.name().equals("Virus") && !row.name().equals("Curse")) {
                 final String text = String.join("\n", lines.stream().map(String::valueOf).toList());
 
                 assertTrue(text.contains("&7Chance: &c" + row.chance()[0] + "%&7 + &c" + row.chance()[1] + "%&7 per level."),
@@ -143,16 +143,20 @@ class TodoEnchantRegistryTest {
 
         final String curse = text(enchants, "Curse");
 
-        assertTrue(curse.contains("&c3/4/5/6/7 seconds&7") && curse.contains("Mining Fatigue II at IV and V"));
-        assertTrue(curse.contains("&7Cooldown: &c6 seconds&7."));
+        assertTrue(curse.contains("Mining Fatigue scaling") && curse.contains("has a cooldown"),
+                "Curse uses qualitative lore without hard-coded tuning numbers");
+        assertFalse(curse.contains("3/4/5/6/7") || curse.contains("6 seconds") || curse.contains("10%"),
+                "Curse lore avoids stale literal values");
         assertEquals(List.of(3.0, 4.0, 5.0, 6.0, 7.0), tuning(enchants, "Curse").get("Duration-Seconds"));
         assertEquals(List.of(0.0, 0.0, 0.0, 1.0, 1.0), tuning(enchants, "Curse").get("Amplifier"));
         assertEquals(6.0, tuning(enchants, "Curse").get("Cooldown-Seconds"));
 
         final String virus = text(enchants, "Virus");
 
-        assertTrue(virus.contains("&c25%&7 of remaining time per level") && virus.contains("&c20 seconds&7")
-                && virus.contains("level III"), "Virus quotes extension, cap and amplifier");
+        assertTrue(virus.contains("based on remaining time and level") && virus.contains("configured cap"),
+                "Virus uses qualitative lore without hard-coded tuning numbers");
+        assertFalse(virus.contains("25%") || virus.contains("20 seconds") || virus.contains("level III"),
+                "Virus lore avoids stale literal values");
         assertEquals(List.of(25.0, 50.0, 75.0, 100.0), tuning(enchants, "Virus").get("Extension-PP"));
         assertEquals(20.0, tuning(enchants, "Virus").get("Max-Remaining-Seconds"));
         assertEquals(List.of(1.0, 1.0, 1.0, 2.0), tuning(enchants, "Virus").get("Amplifier-Bonus"));

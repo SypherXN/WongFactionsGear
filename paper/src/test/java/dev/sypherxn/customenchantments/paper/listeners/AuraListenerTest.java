@@ -143,9 +143,16 @@ class AuraListenerTest {
 
         final Player near = fakePlayer(nearId, r -> List.of(), otherEquipmentCalls);
         final Player far = fakePlayer(farId, r -> List.of(), otherEquipmentCalls);
+        final Player sameUuidAsMover = fakePlayer(moverId, r -> List.of(), otherEquipmentCalls);
+        final Entity nonPlayer = (Entity) Proxy.newProxyInstance(
+                Entity.class.getClassLoader(),
+                new Class<?>[]{Entity.class},
+                (proxy, method, args) -> { throw new AssertionError("Non-player inspected: " + method.getName()); }
+        );
         final Player mover = fakePlayer(moverId, radius -> {
             queriesByRadius.merge(radius, 1, Integer::sum);
-            return radius >= 6.0 ? List.of(near, far) : List.of(near);
+            return radius >= 6.0 ? List.of(sameUuidAsMover, near, nonPlayer, far)
+                    : List.of(nonPlayer, near, sameUuidAsMover);
         }, moverEquipmentCalls);
 
         final List<Dispatched> events = new ArrayList<>();

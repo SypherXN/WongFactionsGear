@@ -13,9 +13,12 @@ import dev.sypherxn.customenchantments.sim.data.Setup.Weapon;
 import dev.sypherxn.customenchantments.sim.data.Setup.WeaponType;
 import dev.sypherxn.customenchantments.sim.data.SetupSpace;
 import dev.sypherxn.customenchantments.sim.data.SimTuning;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -156,6 +159,57 @@ class MeleeDotsHealsTest {
         probe.advance(attacker, victim, 1, 100);
         assertEquals(0.5, victim.health()); // vanilla guard tests pre-tick HP > 1, not the resulting HP.
         assertEquals(List.of(2), probe.ticks(Status.POISON));
+    }
+
+    @Test
+    void poisonFallsBackWhenAbsentOrPartialAndHonorsOverrides(@TempDir final Path temp) throws Exception {
+        final Path shipped = Path.of("src/main/resources");
+        for (final String file : List.of("config.yml", "Enchantments.yml", "strength.yml", "sets.yml")) {
+            Files.copy(shipped.resolve(file), temp.resolve(file));
+        }
+
+        // Absent Poison.Tuning (legacy) falls back to shared ForkEnchantSettings.DEFAULTS.poison().
+        final var enchantFile = temp.resolve("Enchantments.yml").toFile();
+        final var yaml = YamlConfiguration.loadConfiguration(enchantFile);
+        yaml.set("Enchantments.Poison.Tuning", null);
+        yaml.save(enchantFile);
+        final SimTuning absent = SimTuning.load(temp);
+        assertPoisonBehavior(absent, 1, 2, 100);
+
+        // Partial Poison.Tuning overrides only the specified key; missing key uses default.
+        yaml.set("Enchantments.Poison.Tuning.Duration-Ticks", 40);
+        yaml.save(enchantFile);
+        final SimTuning partial = SimTuning.load(temp);
+        assertPoisonBehavior(partial, 1, 2, 40);
+
+        // Explicit custom override reaches both duration and status level.
+        yaml.set("Enchantments.Poison.Tuning.Duration-Ticks", 60);
+        yaml.set("Enchantments.Poison.Tuning.Amplifier", 2);
+        yaml.save(enchantFile);
+        final SimTuning overridden = SimTuning.load(temp);
+        assertPoisonBehavior(overridden, 1, 3, 60);
+
+        // Explicit invalid value stays strict and throws.
+        yaml.set("Enchantments.Poison.Tuning.Duration-Ticks", 1.5);
+        yaml.save(enchantFile);
+        final SimTuning invalid = SimTuning.load(temp);
+        assertThrows(IllegalArgumentException.class, () -> assertPoisonBehavior(invalid, 1, 3, 60));
+    }
+
+    private void assertPoisonBehavior(final SimTuning custom, final int enchantLevel,
+                                      final int expectedStatusLevel, final int expectedDurationTicks) {
+        final var attacker = fighter(weapon(WeaponType.NETHERITE_SWORD, Map.of("Poison", enchantLevel)));
+        final var victim = fighter(SWORD.withPiece(ArmorSlot.CHEST, armor(Map.of())));
+        victim.applyStatus(Status.HEALTH_BOOST, 10, 200);
+        victim.heal(100.0);
+        final var probe = new Probe(custom);
+        probe.monitorBase = 0.0;
+        probe.swing(attacker, victim, 0, 0);
+        assertEquals(expectedStatusLevel, victim.level(Status.POISON));
+        probe.advance(attacker, victim, 1, expectedDurationTicks - 1);
+        assertEquals(expectedStatusLevel, victim.level(Status.POISON));
+        probe.advance(attacker, victim, expectedDurationTicks, expectedDurationTicks);
+        assertEquals(0, victim.level(Status.POISON));
     }
 
     @Test
@@ -424,6 +478,7 @@ class MeleeDotsHealsTest {
     private record Pulse(int tick, Status status, Setup source, Result damage) {}
 
     private static class Probe implements MeleeResolver.Hooks {
+        final SimTuning probeTuning;
         final ArrayDeque<Integer> rolls = new ArrayDeque<>();
         final List<Pulse> pulses = new ArrayList<>();
         final Map<Lane, Double> last = new EnumMap<>(Lane.class);
@@ -436,11 +491,24 @@ class MeleeDotsHealsTest {
             return rolls.remove();
         });
 
+        Probe() {
+            this(tuning);
+        }
+
+        Probe(final SimTuning probeTuning) {
+            this.probeTuning = probeTuning;
+        }
+
+        private Hit makeHit(final FighterState a, final FighterState b, final int tick) {
+            final var policy = new DuelPolicy(DuelPolicy.Stance.STANDING, DuelPolicy.DEFAULT.bow(), 1200, 4, false, 20, 25);
+            return new Hit(1L, tick, policy, this.probeTuning, new SplittableRandom(1L), a, b);
+        }
+
         void swing(final FighterState a, final FighterState b, final int tick, final int... expectedRolls) {
             for (final int roll : expectedRolls) rolls.add(roll);
             a.advanceTo(tick);
             b.advanceTo(tick);
-            resolver.resolve(hit(a, b, tick));
+            resolver.resolve(makeHit(a, b, tick));
             assertTrue(rolls.isEmpty(), "Missing expected proc roll");
         }
 
@@ -448,8 +516,8 @@ class MeleeDotsHealsTest {
             for (int tick = from; tick <= through && a.alive() && b.alive(); tick++) {
                 a.advanceTo(tick);
                 b.advanceTo(tick);
-                resolver.tick(hit(a, b, tick));
-                resolver.tick(hit(b, a, tick));
+                resolver.tick(makeHit(a, b, tick));
+                resolver.tick(makeHit(b, a, tick));
             }
         }
 

@@ -5,6 +5,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.events.AuraActiveEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
+import dev.sypherxn.customenchantments.paper.api.utils.EntityUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.ForkEnchantSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -371,10 +372,8 @@ public class AuraListener implements Listener {
         final UUID moverId = player.getUniqueId();
         List<Player> nearby = null;
         for (int i = 0, n = entities.size(); i < n; i++) {
-            final Entity entity = entities.get(i);
-            if (!(entity instanceof Player candidate)) continue;
-            if (candidate.getUniqueId().equals(moverId)) continue;
-            if (!ownershipGuard.test(player, candidate)) continue;
+            final Player candidate = EntityUtils.otherPlayer(entities.get(i), moverId);
+            if (candidate == null || !ownershipGuard.test(player, candidate)) continue;
 
             if (nearby == null) nearby = new ArrayList<>(4);
             nearby.add(candidate);

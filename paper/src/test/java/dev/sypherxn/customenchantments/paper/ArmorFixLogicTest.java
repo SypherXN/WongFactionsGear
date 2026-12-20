@@ -31,6 +31,9 @@ class ArmorFixLogicTest {
 
     private static final String JAVA = "src/main/java/dev/sypherxn/customenchantments/paper/";
     private static final String ARMOR = JAVA + "enchantments/ArmorEnchantments.java";
+    private static final String FEIGN = JAVA + "enchantments/ArmorFeignDeath.java";
+    private static final String PLAGUE = JAVA + "enchantments/ArmorPlagueBursts.java";
+    private static final String WORN = JAVA + "enchantments/ArmorWornRuns.java";
 
     // ---------------------------------------------------------------------------------------------
     // Plague Carrier
@@ -51,7 +54,7 @@ class ArmorFixLogicTest {
         assertTrue(PlagueCarrierSettings.mayPoison(false), "an absent Poison is applied");
         assertFalse(PlagueCarrierSettings.mayPoison(true), "another source's Poison is never extended");
 
-        final String poison = method(read(ARMOR), "poisonEnemies");
+        final String poison = method(read(PLAGUE), "poisonEnemies");
 
         assertTrue(poison.contains("PlagueCarrierSettings.mayPoison(target.hasPotionEffect(PotionEffectType.POISON))"),
                 "the target's own effect is read before applying");
@@ -91,7 +94,7 @@ class ArmorFixLogicTest {
 
     @Test
     void everyPlagueFusePathRetiresItsCreeper() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
         final String fuse = method(source, "scheduleFuse");
         final String spawn = method(source, "spawnPlagueCreepers");
         final String burst = method(source, "spawnPlagueBurst");
@@ -108,6 +111,8 @@ class ArmorFixLogicTest {
                 "identity is re-checked after the spawn callback");
         assertTrue(burst.contains("this.plagueRuns.get(wearer.getUniqueId()) != run || run.retired.get()"),
                 "identity is re-checked after spawn before fuses are scheduled");
+        assertTrue(fuse.contains("if (run.retired.get()) {\n                task.cancel();\n                run.fuses.remove(task);"
+                + "\n                retirePlagueCreeper(run, creeper, true);"), "handles installed after retirement are cancelled");
         assertTrue(explode.contains("this.plagueRuns.get(wearer.getUniqueId()) == run && !run.retired.get()"),
                 "identity is re-checked before detonation");
         assertTrue(explode.contains("} finally {"), "cleanup is guaranteed even when detonation throws");
@@ -116,7 +121,7 @@ class ArmorFixLogicTest {
 
     @Test
     void plagueRetirementIsIdempotent() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
         final String retireRun = method(source, "retirePlagueRun");
         final String retireCreeper = method(source, "retirePlagueCreeper");
         final String stop = method(source, "stopPlague");
@@ -127,28 +132,32 @@ class ArmorFixLogicTest {
         assertTrue(retireRun.contains("run.fuses.clear();") && retireRun.contains("run.creepers.clear();"));
         assertTrue(retireCreeper.contains("if (!run.creepers.remove(creeper)) return;"), "one creeper is retired once");
         assertTrue(stop.contains("retirePlagueRun(run, mayRemoveDirectly);"));
-        assertTrue(method(source, "onArmorQuit").contains("stopRuns("));
+        assertTrue(method(read(ARMOR), "onArmorQuit").contains("stopRuns("));
     }
 
     @Test
     void plagueReadsRealHealthAndPoisonsEvenWhenNoCreeperSpawned() throws IOException {
         final String source = read(ARMOR);
-        final String tick = method(source, "tickPlague");
-        final String fire = method(source, "firePlague");
+        final String worn = read(WORN);
+        final String tick = method(worn, "tickPlague");
+        final String fire = method(read(PLAGUE), "firePlague");
 
         assertFalse(source.contains("onPlagueTrigger"), "the incoming-damage-only trigger is gone");
         assertTrue(tick.contains("final double health = wearer.getHealth();"));
         assertTrue(tick.contains("settings.triggers(health, maxHealth)"), "actual health, not a projected after-hit value");
-        assertTrue(method(source, "startWornRuns").contains("startPlagueTicker(player)"), "equipping at low health arms it");
+        assertTrue(method(worn, "startWornRuns").contains("startPlagueTicker(player)"), "equipping at low health arms it");
         assertTrue(tick.contains("this.plagueSpent.put(id, now);"));
-        assertTrue(fire.indexOf("final Location origin = wearer.getLocation();") < fire.indexOf("poisonEnemies(wearer, origin, settings);"),
-                "the poison origin is captured at trigger time");
-        assertTrue(fire.indexOf("spawnPlagueBurst(") < fire.indexOf("poisonEnemies(wearer, origin, settings);"));
+        assertTrue(tick.indexOf("this.plagueSpent.put(id, now);") < tick.indexOf("this.plagueBursts.firePlague(wearer, level, settings);"),
+                "only an accepted and latched trigger delegates the burst");
+        final int origin = fire.indexOf("final Location origin = wearer.getLocation();");
+        final int spawn = fire.indexOf("spawnPlagueBurst(");
+        assertTrue(origin >= 0 && origin < spawn, "capture the poison origin before any spawn callback");
+        assertTrue(spawn < fire.indexOf("poisonEnemies(wearer, origin, settings);"));
     }
 
     @Test
     void plagueLatchIsTimestampedAndPruned() throws IOException {
-        final String tick = method(read(ARMOR), "tickPlague");
+        final String tick = method(read(WORN), "tickPlague");
 
         assertTrue(tick.contains("final Long spentAt = this.plagueSpent.get(id);"), "the latch carries a timestamp");
         assertTrue(tick.contains("if (!settings.rearmed(health, maxHealth) && !PlagueCarrierSettings.expired(spentAt, now)) return;"),
@@ -161,12 +170,13 @@ class ArmorFixLogicTest {
 
     @Test
     void aRemovedPieceEndsTheScanAndTheLevelIsRefreshedOnACadence() throws IOException {
-        final String tick = method(read(ARMOR), "tickPlague");
+        final String tick = method(read(WORN), "tickPlague");
 
         assertTrue(tick.contains("PlagueCarrierSettings.REFRESH_TICKS"), "the periodic leggings read is kept");
-        assertTrue(tick.indexOf("run.level = wornLevel(") < tick.indexOf("settings.triggers("),
+        final int refresh = tick.indexOf("run.level = this.armorPieces.wornLevel(");
+        assertTrue(refresh >= 0 && refresh < tick.indexOf("settings.triggers("),
                 "the level is refreshed before the trigger is evaluated");
-        assertTrue(tick.indexOf("run.level = wornLevel(") < tick.indexOf("settings.claim("),
+        assertTrue(refresh < tick.indexOf("settings.claim("),
                 "and before the cooldown is claimed or the trigger is marked spent");
         assertTrue(tick.contains("if (!present || run.level < 1)"),
                 "an empty or non-enchanted slot ends the run without a parse");
@@ -174,15 +184,41 @@ class ArmorFixLogicTest {
 
     @Test
     void theBlastAndThePoisonShareOneAllyAndProtectionRule() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
         final String explode = method(source, "explodePlagueCreeper");
         final String poison = method(source, "poisonEnemies");
 
-        assertTrue(explode.contains("target -> !isSupportAlly(wearer, target)"), "the blast skips the wearer's allies");
-        assertTrue(poison.contains("isSupportAlly(wearer, target)"), "and the poison uses the same predicate");
+        assertTrue(explode.contains("target -> !this.allyPolicy.isSupportAlly(wearer, target)"), "the blast skips the wearer's allies");
+        assertTrue(poison.contains("this.allyPolicy.isSupportAlly(wearer, target)"), "and the poison uses the same predicate");
         assertTrue(poison.contains("isCombatEnabled(target.getLocation())"), "protected targets are skipped");
-        assertTrue(method(source, "pickDestructionTarget").contains("isCombatEnabled(candidate.getLocation())"),
+        final String armor = read(ARMOR);
+        assertTrue(armor.contains("new ArmorPlagueBursts(this.plugin, this.support, this.allyPolicy,"));
+        assertTrue(armor.contains("new ArmorWornRuns(this.plugin, this.armorPieces, this.support, this.allyPolicy,"));
+        assertTrue(method(read(WORN), "pickDestructionTarget").contains("isCombatEnabled(candidate.getLocation())"),
                 "Destruction never picks a target in a protected area");
+    }
+
+    @Test
+    void supportAndProximityShareTheDirectionalAllyCache() throws IOException {
+        final String armor = read(ARMOR);
+        final String support = read(JAVA + "enchantments/ArmorSupportRuns.java");
+        final String policy = read(JAVA + "enchantments/ArmorAllyPolicy.java");
+        assertTrue(armor.contains("new ArmorSupportRuns(this.plugin, this.armorPieces, this.allyPolicy,"));
+        assertTrue(method(armor, "applySmokeBomb").contains("this.allyPolicy.isSupportAlly(wearer, target)"));
+        assertTrue(method(read(WORN), "pickDestructionTarget").contains("this.allyPolicy.isSupportAlly(wearer, candidate)"));
+        assertTrue(method(support, "healAllies").contains("!dead && !hitBy && !self && this.allyPolicy.isSupportAlly(wearer, target)"));
+
+        final String ally = method(policy, "isSupportAlly");
+        assertTrue(ally.contains("this.support.isFriendly(wearer, target)"));
+        assertTrue(ally.contains("ownerId.equals(wearer.getUniqueId())"));
+        assertTrue(ally.contains("Bukkit.isOwnedByCurrentRegion(owner) && this.support.isFriendly(wearer, owner)"));
+        assertTrue(ally.contains("allyIndex().get(target.getUniqueId())"));
+        final String index = method(policy, "allyIndex");
+        assertTrue(index.contains("now - current.takenAt() < ALLY_INDEX_NANOS"));
+        assertTrue(index.contains("getAllyMobs().toArray()"));
+        assertTrue(index.contains("byAlly.putIfAbsent(entity.getUniqueId(), ally)"));
+        assertTrue(index.contains("current == null ? Map.of() : current.byAlly()"));
+        assertTrue(index.contains("new AllyIndex(Map.copyOf(byAlly), now)"));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -221,9 +257,12 @@ class ArmorFixLogicTest {
         assertTrue(world.contains("stopSupportRuns("), "Spirits blazes must not linger in the old world");
         assertTrue(world.contains("stopRuns("), "Feign, Plague and the three tickers end as well");
         assertTrue(world.contains("rearmWornRuns("), "the always-on tickers are re-armed in the destination");
-        assertTrue(method(source, "rearmWornRuns").contains("startWornRuns("));
+        assertTrue(method(source, "rearmWornRuns").contains("this.wornRuns.startWornRuns("));
         assertTrue(method(source, "onRunDeath").contains("stopRuns("), "death ends them immediately");
-        assertTrue(method(source, "startWornRuns").contains("this.registryUnpublished"),
+        assertTrue(method(source, "stopRuns").contains("this.wornRuns.stopRuns(id)"));
+        assertTrue(source.contains("this.plagueBursts, () -> this.supportStopped, () -> this.registryUnpublished,"),
+                "the facade passes its reload gate to the worn runs");
+        assertTrue(method(read(WORN), "startWornRuns").contains("this.reloading.getAsBoolean()"),
                 "worn-run admission is part of the reload gate");
     }
 
@@ -345,7 +384,7 @@ class ArmorFixLogicTest {
 
     @Test
     void feignSettlesEachViewerOnItsOwnRegionAndReleasesOnEnd() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(FEIGN);
         final String hide = method(source, "hideFromOthers");
         final String view = method(source, "reconcileViewer");
         final String end = method(source, "endFeign");
@@ -353,7 +392,7 @@ class ArmorFixLogicTest {
 
         assertTrue(hide.contains("for (final Player viewer : Bukkit.getOnlinePlayers())"));
         assertTrue(hide.contains("reconcileViewer(wearer, viewer)"));
-        assertTrue(view.contains("runOnOwner(viewer,"), "the viewer's client is changed on the viewer's region");
+        assertTrue(view.contains("runOnOwner.accept(viewer,"), "the viewer's client is changed on the viewer's region");
         assertTrue(view.contains("if (!viewer.isConnected()) return;"), "a dead session is skipped");
         assertTrue(view.contains("final FeignView view = viewOf(viewer);"),
                 "the session record is resolved first");
@@ -363,6 +402,8 @@ class ArmorFixLogicTest {
         assertTrue(view.contains("FeignDeathSettings.active(this.feignRuns, target.getUniqueId())"),
                 "the desired state is read at execution time");
         assertTrue(end.contains("revealToAll(run.wearer)"), "the reconcile trigger is not removed");
+        assertTrue(end.indexOf("if (!this.feignRuns.remove(id, run)) return;") >= 0
+                && end.indexOf("this.feignRuns.remove(id, run)") < end.indexOf("revealToAll(run.wearer)"));
         assertTrue(reveal.contains("Bukkit.getOnlinePlayers()"), "the end fans out to every online session");
         assertFalse(view.contains("Bukkit.getPlayer("), "never re-resolve a session from a UUID in the callback");
         assertFalse(reveal.contains("Bukkit.getPlayer("), "nor in the fan-out");
@@ -386,42 +427,58 @@ class ArmorFixLogicTest {
         assertFalse(rejoined.isHidden(target));
 
         final String source = read(ARMOR);
+        final String feign = read(FEIGN);
         final String join = method(source, "onArmorJoin");
         final String quit = method(source, "onArmorQuit");
 
-        assertTrue(join.contains("this.feignViews.put(player.getUniqueId(), new FeignView(player, this.bukkitVisibility));"),
-                "a rejoin replaces the session record");
-        assertTrue(join.contains("hideActiveVanishFrom(player)"),
-                "and reconciles a vanish that is already running for it");
-        assertTrue(method(source, "hideActiveVanishFrom").contains("reconcileViewer(run.wearer, viewer)"),
+        assertTrue(source.contains("if (!player.isConnected()) continue;\n\n            this.feignDeath.seedViewer(player);"));
+        assertTrue(method(feign, "seedViewer").contains("this.feignViews.putIfAbsent(player.getUniqueId(),"));
+        assertTrue(join.contains("this.feignDeath.joinViewer(player)"));
+        assertTrue(method(feign, "joinViewer").contains("this.feignViews.put(player.getUniqueId(), new FeignView(player, new FeignVisibility("),
+                "a rejoin replaces the session with a new hide record");
+        assertTrue(join.contains("hideActiveVanishFrom(player);\n            this.wornRuns.startWornRuns(player);"));
+        assertTrue(join.contains("hideActiveVanishFrom(player);\n                this.wornRuns.startWornRuns(player);"));
+        assertTrue(method(feign, "hideActiveVanishFrom").contains("reconcileViewer(run.wearer, viewer)"),
                 "which hides the wearer from the new session");
-        assertTrue(quit.contains("this.feignViews.computeIfPresent(id, (key, view) -> view.player == player ? null : view);"),
+        assertTrue(quit.contains("this.feignDeath.discardViewer(player, id)"));
+        final String discard = method(feign, "discardViewer");
+        assertTrue(discard.contains("this.feignViews.computeIfPresent(id, (key, view) -> view.player == player ? null : view);"),
                 "a quit discards this exact viewer session");
-        assertFalse(quit.contains("isEmpty()"), "even when that session still records hides");
+        assertFalse(discard.contains("isEmpty()"), "even when that session still records hides");
+        assertTrue(method(feign, "viewOf").contains("existing.player == viewer"), "a queued callback cannot borrow a new session");
     }
 
     @Test
     void disableReleasesEveryRecordedHide() throws IOException {
         final String source = read(ARMOR);
+        final String feign = read(FEIGN);
         final String stop = method(source, "stop");
-        final String release = method(source, "releaseAll");
+        final String releaseViewers = method(feign, "releaseViewers");
+        final String release = method(feign, "releaseAll");
 
-        assertTrue(stop.contains("for (final FeignView view : this.feignViews.values()) releaseAll(view);"),
+        assertTrue(stop.contains("this.feignDeath.endAllRuns();\n        this.feignDeath.releaseViewers();"));
+        assertTrue(releaseViewers.contains("for (final FeignView view : this.feignViews.values()) releaseAll(view);"),
                 "stop releases every recorded hide");
-        assertTrue(stop.indexOf("releaseAll(view)") < stop.indexOf("this.feignViews.clear();"),
+        assertTrue(releaseViewers.indexOf("releaseAll(view)") < releaseViewers.indexOf("this.feignViews.clear();"),
                 "before the sessions are dropped");
         assertTrue(release.contains("view.visibility.release(viewer, target, target.isConnected())"),
                 "through the recorded hide only");
-        assertTrue(release.contains("runOnOwner(viewer,"), "on the viewer's owning region");
+        assertTrue(release.contains("runOnOwner.accept(viewer,"), "on the viewer's owning region");
+        assertTrue(source.contains("new ArmorFeignDeath(this.plugin, this.fusion, this.armorPieces,\n"
+                + "            ArmorEnchantments::runOnOwner, this::staleProc, () -> this.supportStopped)"));
+        assertTrue(method(source, "runOnOwner").contains(".taskScheduler.schedule("), "terminal owner hops work during disable");
     }
 
     @Test
     void feignCountsHitsOnTheWearersThread() throws IOException {
-        final String hit = method(read(ARMOR), "onFeignHit");
+        final String facade = read(ARMOR);
+        final String hit = method(read(FEIGN), "onFeignHit");
 
+        assertTrue(facade.contains("@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)\n    public void onFeignHit("));
+        assertTrue(method(facade, "onFeignHit").contains("this.feignDeath.onFeignHit(event)"));
         assertTrue(hit.contains("damager instanceof Projectile && causing instanceof Player"));
         assertTrue(hit.contains("FeignDeathSettings.countsAsOutgoingHit("));
-        assertTrue(hit.contains("runOnOwner(run.wearer,"), "the counter is updated on the wearer's owner thread");
+        assertTrue(hit.contains("runOnOwner.accept(run.wearer,"), "the counter is updated on the wearer's owner thread");
         assertTrue(hit.contains("FeignDeathSettings.endsAfter(run.level, ++run.hits)"));
         assertTrue(hit.contains("if (this.feignRuns.get(attacker.getUniqueId()) != run) return;"), "a stale run never counts");
     }
@@ -446,9 +503,9 @@ class ArmorFixLogicTest {
         assertTrue(listener.contains("@EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)\n    public void onDamage("));
         assertTrue(method(listener, "onDamageResolved").contains("if (Boolean.TRUE.equals(this.retryByEvent.remove(event))) this.trigger.test(event);"),
                 "consume the exact event's decision before retrying only a below-threshold hit");
-        final String trigger = method(read(ARMOR), "tryFeignDeath");
+        final String trigger = method(read(FEIGN), "tryFeignDeath");
         assertTrue(trigger.indexOf("!settings.ready(") < trigger.indexOf("if (!settings.triggers("));
-        assertTrue(trigger.contains("&& wornHighest(wearer, CEnchantments.FEIGN_DEATH, armor) > 0;"));
+        assertTrue(trigger.contains("&& this.armorPieces.wornHighest(wearer, CEnchantments.FEIGN_DEATH, armor) > 0;"));
         assertTrue(trigger.contains("if (level < 1 || event.isCancelled()) return false;"), "a failed or vetoed attempt is final");
         assertTrue(trigger.contains("event.setCancelled(true)"));
     }
@@ -467,24 +524,48 @@ class ArmorFixLogicTest {
         assertTrue(manager.contains("armor.reconcileAfterReload()"), "the reload triggers reconciliation");
         assertTrue(manager.indexOf("loadInternal();") < manager.indexOf("reconcileAfterReload()"),
                 "only after the whole registry and manager load has published");
-        assertTrue(source.contains("if (feign != null && feign.settings != TuningConfig.feignDeath()) endFeign(id, feign);"),
+        assertTrue(method(source, "reconcileWornRuns").contains("this.feignDeath.reconcileRun(id)"));
+        final String feign = read(FEIGN);
+        assertTrue(method(feign, "reconcileRun").contains("if (feign != null && feign.settings != TuningConfig.feignDeath()) endFeign(id, feign);"),
                 "a run is retired by the settings snapshot it carries");
-        assertTrue(method(source, "startFeign").contains("run.settings = settings;"),
+        assertTrue(method(feign, "startFeign").contains("new FeignRun(wearer, level, settings)"),
                 "and stamped with the record it actually uses");
     }
 
     @Test
+    void feignRejectsAReloadFromInsideTheUseCallback() throws IOException {
+        final String armor = read(ARMOR);
+        assertTrue(armor.contains("new ArmorFeignDeath(this.plugin, this.fusion, this.armorPieces,\n"
+                + "            ArmorEnchantments::runOnOwner, this::staleProc, () -> this.supportStopped);"));
+        final String entry = method(armor, "tryFeignDeath");
+        assertTrue(entry.contains("final long epoch = this.reloadEpoch.get();"));
+        assertTrue(entry.contains("this.feignDeath.tryFeignDeath(event, wearer, epoch)"));
+
+        final String trigger = method(read(FEIGN), "tryFeignDeath");
+        final int attempt = trigger.indexOf("combinedPieceAttempt(");
+        final int stale = trigger.indexOf("if (this.staleProc.test(epoch) || this.feignRuns.containsKey(id)) return false;");
+        assertTrue(attempt >= 0 && stale > attempt && stale < trigger.indexOf("settings.claim("),
+                "recheck the captured epoch after the use callback and before spending");
+    }
+
+    @Test
     void aReloadRetiresALivePlagueBurstAndAdmitsTheNext() throws IOException {
-        final String source = read(ARMOR);
+        final String source = read(PLAGUE);
         final String burst = method(source, "spawnPlagueBurst");
         final String retire = method(source, "retirePlagueRun");
+        final String reconcile = method(source, "reconcileRun");
+        final String worn = method(read(ARMOR), "reconcileWornRuns");
 
-        assertTrue(burst.contains("run.settings = settings;"), "the burst is stamped at admission");
+        assertTrue(burst.contains("new PlagueRun(wearer, settings)"), "the burst is stamped at admission");
         assertTrue(burst.contains("if (this.plagueRuns.putIfAbsent(wearer.getUniqueId(), run) != null) return;"),
                 "one burst per wearer");
-        assertTrue(source.contains("if (burst != null && burst.settings != TuningConfig.plagueCarrier()) {"),
+        assertTrue(method(read(WORN), "reconcileRuns").contains("finishRun(this.enderShiftRuns"));
+        assertTrue(worn.indexOf("this.plagueBursts.reconcileRun(id)") > worn.indexOf("this.wornRuns.reconcileRuns(id)")
+                && worn.indexOf("this.wornRuns.reconcileRuns(id)") > worn.indexOf("this.feignDeath.reconcileRun(id)")
+                && worn.indexOf("this.plagueBursts.reconcileRun(id)") < worn.indexOf("this.wornRuns.startWornRuns(player)"));
+        assertTrue(reconcile.contains("if (burst != null && burst.settings != TuningConfig.plagueCarrier()) {"),
                 "reconciliation retires a burst started under the old record");
-        assertTrue(source.contains("this.plagueRuns.remove(id, burst);"),
+        assertTrue(reconcile.contains("stopPlague(id, true);") && reconcile.contains("this.plagueRuns.remove(id, burst);"),
                 "and detaches exactly the entry it checked");
         assertTrue(retire.contains("this.plagueRuns.remove(run.wearer.getUniqueId(), run);"),
                 "retirement drops the registry entry by identity");
@@ -521,11 +602,11 @@ class ArmorFixLogicTest {
                     entry + " must refuse procs during a reload");
         }
 
-        final String schedule = method(source, "scheduleRun");
+        final String schedule = method(read(WORN), "scheduleRun");
 
-        assertTrue(schedule.contains("if (this.registryUnpublished) return;"),
+        assertTrue(schedule.contains("if (this.reloading.getAsBoolean()) return;"),
                 "Destruction and Plague pulses are skipped while the gate is set");
-        assertTrue(schedule.indexOf("this.registryUnpublished") < schedule.indexOf("pulse.accept("));
+        assertTrue(schedule.indexOf("this.reloading.getAsBoolean()") < schedule.indexOf("pulse.accept("));
 
         assertTrue(manager.contains("armor.beginReload();"));
         assertTrue(manager.indexOf("armor.beginReload();") < manager.indexOf("TuningConfig.load("),
@@ -648,11 +729,19 @@ class ArmorFixLogicTest {
 
     @Test
     void aReconnectDoesNotResetTheNewCooldowns() throws IOException {
-        final String quit = method(read(ARMOR), "onArmorQuit");
+        final String armor = read(ARMOR);
+        final String quit = method(armor, "onArmorQuit");
 
         assertFalse(quit.contains("plagueCooldowns.remove("), "the 60 s window survives the reconnect");
-        assertFalse(quit.contains("feignCooldowns.remove("), "the 120 s window survives the reconnect");
+        assertFalse(quit.contains("clearPlagueCooldowns"), "the 60 s window survives the reconnect");
+        assertFalse(quit.contains("feignDeath.clearCooldowns("), "the 120 s window survives the reconnect");
+        assertTrue(method(armor, "stopRuns").contains("this.feignDeath.endRun(id)"));
+        final String feign = read(FEIGN);
+        for (final String method : List.of("discardViewer", "endRun", "endFeign")) {
+            assertFalse(method(feign, method).contains("feignCooldowns"), method + " leaves the cooldown alone");
+        }
         assertFalse(quit.contains("plagueSpent.remove("), "the required recovery survives the reconnect");
+        assertFalse(quit.contains("clearPlagueSpent"), "the required recovery survives the reconnect");
         assertTrue(quit.contains("stopRuns("), "but summons and visibility changes still end");
     }
 
@@ -694,7 +783,8 @@ class ArmorFixLogicTest {
     }
 
     private static String method(final String source, final String name) {
-        final var start = Pattern.compile("(?m)^    (?:public |private )(?:static )?\\S+ " + name + "\\(").matcher(source);
+        final var start = Pattern.compile("(?m)^    (?:(?:public|private) )?(?:static )?\\w+(?:<[^>\\r\\n]+>)?(?:\\[\\])* "
+                + Pattern.quote(name) + "\\(").matcher(source);
 
         assertTrue(start.find(), name);
 

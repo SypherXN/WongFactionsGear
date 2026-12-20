@@ -16,9 +16,32 @@ public record ForkEnchantSettings(
         int chargeBaseRadius, int revengeRadius, Blight blight, LastStand lastStand,
         Prospector prospector, Bounty bounty, Magnet magnet, Overdraw overdraw,
         StraightShot straightShot, Tether tether, Trap trap, Quickdraw quickdraw, Bulwark bulwark,
-        Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Ninja ninja, Lightning lightning
+        Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Ninja ninja, Lightning lightning,
+        ScaledEffect blind, ScaledEffect featherweight, Effect paralyze, ScaledEffect poison,
+        Revenge revenge, Charge charge, Recover recover, Cursed confusion
 ) {
-    static final ForkEnchantSettings DEFAULTS = load(path -> null, warning -> {});
+    public static final ForkEnchantSettings DEFAULTS = load(path -> null, warning -> {});
+
+    /** Keeps the previous 39-arg signature intact for callers that only supply a subset of fields. */
+    public ForkEnchantSettings(
+            Map<String, Aura> auras, double maxAuraRadius, Crouch crouch, Nursery nursery,
+            Summon beeKeeper, Summon infestation, Summon tamer, int hulkDurationTicks,
+            BattleCry battleCry, Cursed cursed, double rektMultiplier, TreeFeller treeFeller,
+            Boom boom, double pullStrength, MultiArrow multiArrow, int stickyShotDurationTicks,
+            VeinMiner veinMiner, int greenThumbDurabilityPoints, Effect famished, double fastTurnBonusDivisor,
+            int chargeBaseRadius, int revengeRadius, Blight blight, LastStand lastStand,
+            Prospector prospector, Bounty bounty, Magnet magnet, Overdraw overdraw,
+            StraightShot straightShot, Tether tether, Trap trap, Quickdraw quickdraw, Bulwark bulwark,
+            Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Ninja ninja, Lightning lightning
+    ) {
+        this(auras, maxAuraRadius, crouch, nursery, beeKeeper, infestation, tamer, hulkDurationTicks,
+                battleCry, cursed, rektMultiplier, treeFeller, boom, pullStrength, multiArrow, stickyShotDurationTicks,
+                veinMiner, greenThumbDurabilityPoints, famished, fastTurnBonusDivisor, chargeBaseRadius, revengeRadius,
+                blight, lastStand, prospector, bounty, magnet, overdraw, straightShot, tether, trap, quickdraw,
+                bulwark, undying, tenacity, stripper, wade, ninja, lightning,
+                DEFAULTS.blind(), DEFAULTS.featherweight(), DEFAULTS.paralyze(), DEFAULTS.poison(),
+                DEFAULTS.revenge(), DEFAULTS.charge(), DEFAULTS.recover(), DEFAULTS.confusion());
+    }
 
     public record Aura(double radius, int durationTicks, int amplifier, boolean scalesWithLevel) {
         public int amplifierAt(int level) {
@@ -42,6 +65,16 @@ public record ForkEnchantSettings(
     }
 
     public record Effect(int durationTicks, int amplifier) {}
+    /** Potion effect whose {@code amplifier} is the level-I base, rising by 1 per level above I (clamped to 0..255). */
+    public record ScaledEffect(int durationTicks, int amplifier) {
+        public int amplifierAt(int level) {
+            final long scaled = (long) this.amplifier + ((long) level - 1L);
+            return (int) Math.max(0L, Math.min(255L, scaled));
+        }
+    }
+    public record Revenge(Effect speed, Effect regeneration, Effect haste) {}
+    public record Charge(Effect speed) {}
+    public record Recover(Effect absorption, Effect regeneration) {}
     public record TreeFeller(int horizontalRadius, int logLimitPerLevel) {}
     public record Boom(double radius, double damageHp, double knockbackStrength, double knockbackUpward) {}
     /** Lightning: the impact burst that skips the arrow's own target. */
@@ -376,7 +409,31 @@ public record ForkEnchantSettings(
                 new Ninja(read.number("Ninja", "Blocks-Per-Level", 2.0, 0.0, 16.0),
                         read.integer("Ninja", "Cooldown-Seconds", 7, 0, 600)),
                 new Lightning(read.number("Lightning", "Radius", 2, .5, 10),
-                        read.number("Lightning", "Damage-HP", 5, 0, 100)));
+                        read.number("Lightning", "Damage-HP", 5, 0, 100)),
+                new ScaledEffect(read.integer("Blind", "Duration-Ticks", 60, 1, 12000),
+                        read.amplifier("Blind", 0)),
+                new ScaledEffect(read.integer("Featherweight", "Duration-Ticks", 100, 1, 12000),
+                        read.amplifier("Featherweight", 0)),
+                new Effect(read.integer("Paralyze", "Duration-Ticks", 60, 1, 12000),
+                        read.amplifier("Paralyze", 2)),
+                new ScaledEffect(read.integer("Poison", "Duration-Ticks", 100, 1, 12000),
+                        read.amplifier("Poison", 1)),
+                new Revenge(
+                        new Effect(read.integer("Revenge", "Speed-Duration-Ticks", 100, 1, 12000),
+                                read.integer("Revenge", "Speed-Amplifier", 1, 0, 255)),
+                        new Effect(read.integer("Revenge", "Regeneration-Duration-Ticks", 100, 1, 12000),
+                                read.integer("Revenge", "Regeneration-Amplifier", 0, 0, 255)),
+                        new Effect(read.integer("Revenge", "Haste-Duration-Ticks", 100, 1, 12000),
+                                read.integer("Revenge", "Haste-Amplifier", 1, 0, 255))),
+                new Charge(new Effect(read.integer("Charge", "Speed-Duration-Ticks", 200, 1, 12000),
+                        read.integer("Charge", "Speed-Amplifier", 1, 0, 255))),
+                new Recover(
+                        new Effect(read.integer("Recover", "Absorption-Duration-Ticks", 160, 1, 12000),
+                                read.integer("Recover", "Absorption-Amplifier", 2, 0, 255)),
+                        new Effect(read.integer("Recover", "Regeneration-Duration-Ticks", 100, 1, 12000),
+                                read.integer("Recover", "Regeneration-Amplifier", 1, 0, 255))),
+                new Cursed(read.integer("Confusion", "Base-Duration-Seconds", 9, 0, 600),
+                        read.amplifier("Confusion", 0)));
     }
 
     private record Values(Function<String, Object> get, Consumer<String> warn) {

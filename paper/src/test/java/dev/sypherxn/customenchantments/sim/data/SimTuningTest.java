@@ -64,6 +64,7 @@ class SimTuningTest {
         final var undying = shipped.enchant("Undying").tuning();
         final var destruction = shipped.enchant("Destruction").tuning();
         final var rekt = shipped.enchant("Rekt");
+        final var poison = shipped.enchant("Poison").tuning();
         assertEquals(10.0, TuningConfig.barbarian().bonusPerLevelPp());
         assertEquals(TuningConfig.barbarian().bonusPerLevelPp(), barbarian.number("Bonus-Per-Level-PP"));
         assertEquals(5.0, TuningConfig.insanity().bonusPerLevelPp());
@@ -74,6 +75,8 @@ class SimTuningTest {
         assertEquals(10, rekt.chanceBase());
         assertEquals(5, rekt.chanceIncrease());
         assertEquals(TuningConfig.fork().rektMultiplier(), rekt.tuning().number("Damage-Multiplier"));
+        assertEquals(TuningConfig.fork().poison().durationTicks(), poison.integer("Duration-Ticks", 1, 12000));
+        assertEquals(TuningConfig.fork().poison().amplifier(), poison.integer("Amplifier", 0, 255));
     }
 
     @Test

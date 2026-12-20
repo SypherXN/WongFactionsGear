@@ -614,7 +614,8 @@ class ArmorEnchantLogicTest2 {
         // The two self-rolled armor procs consult the switch after their own checks.
         final String armor = read(ARMOR_SOURCE);
 
-        assertTrue(method(armor, "combinedPieceAttempt").contains("ProcTest.isEnabled(wearer.getUniqueId())"),
+        final String pieces = read(ARMOR_SOURCE.replace("ArmorEnchantments.java", "ArmorPieces.java"));
+        assertTrue(method(pieces, "combinedPieceAttempt").contains("ProcTest.isEnabled(wearer.getUniqueId())"),
                 "Angelic/Spirits/Feign Death skip only the combined roll");
         assertTrue(method(armor, "onArmorWear").contains("ProcTest.isEnabled(wearer.getUniqueId())"),
                 "Hardened skips only its per-point roll");
