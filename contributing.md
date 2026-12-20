@@ -3,7 +3,7 @@ Contributions to the project are always welcome, Pull Requests do have some guid
 
 ### Prerequisites
 A list of things necessary to make sure you can build WongFactionsGear properly.
-* Java 21 ( Adoptium or Corretto is recommended )
+* Java 25 ( Adoptium or Corretto is recommended )
 * Intellij IDEA
     * > https://www.jetbrains.com/idea/download/
 * Gradle

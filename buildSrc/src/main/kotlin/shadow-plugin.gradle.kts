@@ -7,6 +7,16 @@ tasks {
     shadowJar {
         archiveClassifier.set("")
 
-        exclude("META-INF/**")
+        mergeServiceFiles()
+
+        exclude(
+            "META-INF/*.SF",
+            "META-INF/*.DSA",
+            "META-INF/*.RSA",
+            "META-INF/LICENSE*",
+            "META-INF/NOTICE*",
+            "META-INF/DEPENDENCIES",
+            "META-INF/maven/**",
+        )
     }
 }
