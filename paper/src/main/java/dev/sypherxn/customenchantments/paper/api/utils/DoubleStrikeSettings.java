@@ -10,7 +10,7 @@ import java.util.function.Consumer;
  * pre-sword-bonus damage, at most once per {@code cooldownSeconds} per
  * attacker. Pure data and math, no Bukkit types.
  */
-public record DoubleStrikeSettings(double cooldownSeconds) {
+public record DoubleStrikeSettings(double cooldownSeconds, double secondHitFraction) {
 
     /** Share of the first hit's captured base damage dealt by the separate second hit. */
     public static final double SECOND_HIT_FRACTION = 0.5;
@@ -21,6 +21,14 @@ public record DoubleStrikeSettings(double cooldownSeconds) {
         if (!(cooldownSeconds >= 0.0 && cooldownSeconds <= 600.0)) {
             throw new IllegalArgumentException("Invalid CosmicEnchants.DoubleStrike.Cooldown-Seconds value '" + cooldownSeconds + "'");
         }
+        if (!(secondHitFraction >= 0.0 && secondHitFraction <= 1.0)) {
+            throw new IllegalArgumentException("Invalid CosmicEnchants.DoubleStrike.Second-Hit-Fraction value '" + secondHitFraction + "'");
+        }
+    }
+
+    /** Keeps the cooldown-only signature; the second hit uses {@link #SECOND_HIT_FRACTION}. */
+    public DoubleStrikeSettings(final double cooldownSeconds) {
+        this(cooldownSeconds, SECOND_HIT_FRACTION);
     }
 
     public long cooldownMillis() {
@@ -56,12 +64,31 @@ public record DoubleStrikeSettings(double cooldownSeconds) {
     }
 
     public static DoubleStrikeSettings validated(final double cooldownSeconds, final Consumer<String> warn) {
+        return validated(cooldownSeconds, SECOND_HIT_FRACTION, warn);
+    }
+
+    public static DoubleStrikeSettings validated(
+            final double cooldownSeconds, final double secondHitFraction, final Consumer<String> warn
+    ) {
+        double cooldown = cooldownSeconds;
+        double fraction = secondHitFraction;
+
         try {
-            return new DoubleStrikeSettings(cooldownSeconds);
+            new DoubleStrikeSettings(cooldown, SECOND_HIT_FRACTION);
         } catch (final IllegalArgumentException exception) {
             if (warn != null) warn.accept(exception.getMessage() + "; using " + DEFAULTS.cooldownSeconds() + ".");
 
-            return DEFAULTS;
+            cooldown = DEFAULTS.cooldownSeconds();
         }
+
+        try {
+            new DoubleStrikeSettings(DEFAULTS.cooldownSeconds(), fraction);
+        } catch (final IllegalArgumentException exception) {
+            if (warn != null) warn.accept(exception.getMessage() + "; using " + SECOND_HIT_FRACTION + ".");
+
+            fraction = SECOND_HIT_FRACTION;
+        }
+
+        return new DoubleStrikeSettings(cooldown, fraction);
     }
 }

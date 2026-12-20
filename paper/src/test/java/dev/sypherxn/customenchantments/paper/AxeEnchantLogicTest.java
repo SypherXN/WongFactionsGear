@@ -660,7 +660,7 @@ class AxeEnchantLogicTest {
         assertFalse(body.contains("cleaveSettings.radius()") || body.contains("pummelSettings.radius(pummelLevel)"),
                 "neither enchant may borrow the other's radius shape");
         assertEquals(1, count(body, "location.distanceSquared(center)"));
-        assertTrue(body.contains("PummelSettings.MAX_TARGETS - 1"), "the Pummel cap includes the primary target");
+        assertTrue(body.contains("pummelSettings.maxTargets() - 1"), "the Pummel cap includes the primary target");
 
         // Cleave's radius is 1.0 + 0.5 x level, scaled by the level; Pummel's is a flat 3.0.
         final String cleave = read("src/main/java/dev/sypherxn/customenchantments/paper/api/utils/CleaveSettings.java");

@@ -11,7 +11,7 @@ package dev.sypherxn.customenchantments.paper.api.utils;
  * another region and ignored entities are never targets.</p>
  */
 public record DestructionSettings(double cadenceSeconds, double radiusBlocks, double damageHp,
-                                  boolean applySlowness, double slownessSeconds) {
+                                  boolean applySlowness, double slownessSeconds, int slownessAmplifier) {
 
     public static final DestructionSettings DEFAULTS = new DestructionSettings(3.0, 4.0, 3.0, false, 2.0);
 
@@ -20,6 +20,13 @@ public record DestructionSettings(double cadenceSeconds, double radiusBlocks, do
         radiusBlocks = TuningConfig.BowValues.checkedNumber(radiusBlocks, 0.5, 16.0);
         damageHp = TuningConfig.BowValues.checkedNumber(damageHp, 0.0, 100.0);
         slownessSeconds = TuningConfig.BowValues.checkedNumber(slownessSeconds, 0.05, 600.0);
+        slownessAmplifier = (int) TuningConfig.BowValues.checkedNumber(slownessAmplifier, 0.0, 255.0);
+    }
+
+    /** Keeps the five-value signature: Slowness I. */
+    public DestructionSettings(final double cadenceSeconds, final double radiusBlocks, final double damageHp,
+                               final boolean applySlowness, final double slownessSeconds) {
+        this(cadenceSeconds, radiusBlocks, damageHp, applySlowness, slownessSeconds, 0);
     }
 
     public long cadenceTicks() {

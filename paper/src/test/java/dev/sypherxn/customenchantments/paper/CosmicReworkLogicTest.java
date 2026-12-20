@@ -169,8 +169,8 @@ class CosmicReworkLogicTest {
 
         assertTrue(launch.contains("startRocketEscapeHeal(wearer)"), "only an accepted launch starts the heal");
         assertTrue(start.contains("scheduleSupportRun("), "the heal runs on the wearer's own scheduler");
-        assertTrue(start.contains("RocketEscapeSettings.HEAL_TICKS"));
-        assertTrue(start.contains("heal(wearer, RocketEscapeSettings.HEAL_PER_TICK)"), "uses the capped healing helper");
+        assertTrue(start.contains("settings.healTicks()"));
+        assertTrue(start.contains("heal(wearer, settings.healPerTick())"), "uses the capped healing helper");
         assertTrue(start.contains("() -> this.reloadEpoch.getAsLong() == epoch"));
         assertTrue(start.contains("previous.task.cancel()"), "a later launch replaces the old heal");
         assertTrue(method(armor, "clearCombatState").contains("stopRocketEscapeHeal(id)"),
@@ -479,7 +479,10 @@ class CosmicReworkLogicTest {
         expected.put("RocketEscape", Map.of(
                 "Trigger-PP", rocket.triggerPp(),
                 "Velocity", rocket.velocity(),
-                "Cooldown-Seconds", rocket.cooldownSeconds()));
+                "Cooldown-Seconds", rocket.cooldownSeconds(),
+                "Fall-Immunity-Seconds", rocket.fallImmunitySeconds(),
+                "Heal-Ticks", rocket.healTicks(),
+                "Heal-Per-Tick", rocket.healPerTick()));
         expected.put("EnderShift", Map.of(
                 "Trigger-PP", shift.triggerPp(),
                 "Clear-PP", shift.clearPp(),

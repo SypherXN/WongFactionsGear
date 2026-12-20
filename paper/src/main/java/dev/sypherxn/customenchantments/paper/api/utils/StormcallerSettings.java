@@ -8,12 +8,19 @@ import java.util.UUID;
  * shared by every worn piece, is spent only when the bolt really strikes, and
  * is checked before the chance roll. Pure data and math, no Bukkit types.
  */
-public record StormcallerSettings(double cooldownSeconds) {
+public record StormcallerSettings(double cooldownSeconds, double radius, double damageHp) {
 
     public static final StormcallerSettings DEFAULTS = new StormcallerSettings(5.0);
 
     public StormcallerSettings {
         cooldownSeconds = TuningConfig.BowValues.checkedNumber(cooldownSeconds, 0.0, 600.0);
+        radius = TuningConfig.BowValues.checkedNumber(radius, 0.5, 16.0);
+        damageHp = TuningConfig.BowValues.checkedNumber(damageHp, 0.0, 100.0);
+    }
+
+    /** Keeps the cooldown-only signature; the bolt keeps its 2-block, 5 HP burst. */
+    public StormcallerSettings(final double cooldownSeconds) {
+        this(cooldownSeconds, 2.0, 5.0);
     }
 
     public long cooldownNanos() {

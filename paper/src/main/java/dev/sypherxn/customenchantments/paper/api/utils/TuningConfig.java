@@ -67,8 +67,8 @@ public final class TuningConfig {
      * now also "Sniper" (the poison enchant it used to name is "Poison Shot"),
      * DeepWounds is "Deep Wounds", BloodLust is "Blood Lust", CreeperArmor is
      * "Creeper Armor" and AntiGank is "Anti Gank". DamageModifiers is global
-     * and stays in config.yml; KillAura shipped empty, so it has no Tuning
-     * block and no entry here.
+     * and stays in config.yml; KillAura shipped empty, so it has no legacy
+     * entry here (its Tuning block is read by {@link ClassicEnchantSettings}).
      */
     private static final Map<String, String> SECTIONS = Map.ofEntries(
             Map.entry("Bleed", "Bleed"),
@@ -241,9 +241,13 @@ public final class TuningConfig {
     private static volatile DemonForgedSettings demonForged = DemonForgedSettings.DEFAULTS;
     private static volatile ForkEnchantSettings fork = ForkEnchantSettings.DEFAULTS;
 
+    private static volatile ClassicEnchantSettings classic = ClassicEnchantSettings.DEFAULTS;
+
     private TuningConfig() {}
 
     public static ForkEnchantSettings fork() { return fork; }
+
+    public static ClassicEnchantSettings classic() { return classic; }
 
     public static ValorSettings valor() { return valor; }
     public static ImplantsSettings implants() { return implants; }
@@ -383,6 +387,7 @@ public final class TuningConfig {
     public static void load(final FileConfiguration legacy, final FileConfiguration enchantments, final Consumer<String> warn) {
         final Source config = new Source(legacy::get, legacy::contains, enchantments::get, enchantments::contains, warn);
         fork = ForkEnchantSettings.load(config::get, warn);
+        classic = ClassicEnchantSettings.load(config::get, warn);
         final BowValues values = new BowValues(config::get, warn);
         final BleedSettings defaults = BleedSettings.DEFAULTS;
 
@@ -437,6 +442,7 @@ public final class TuningConfig {
         enderWalker = EnderWalkerSettings.validated(
                 config.getDouble("CosmicEnchants.EnderWalker.Heal", EnderWalkerSettings.DEFAULTS.heal()),
                 config.getDouble("CosmicEnchants.EnderWalker.Cooldown-Seconds", EnderWalkerSettings.DEFAULTS.cooldownSeconds()),
+                config.getInt("CosmicEnchants.EnderWalker.Min-Heal-Level", EnderWalkerSettings.DEFAULTS.minHealLevel()),
                 warn
         );
 
@@ -474,6 +480,7 @@ public final class TuningConfig {
                 values.number("Pummel.Radius", pummelDefaults.radius(), 0.5, MAX_AOE_RADIUS),
                 config.getInt("CosmicEnchants.Pummel.Slowness-Amplifier", pummelDefaults.amplifier()),
                 doubles(config, "CosmicEnchants.Pummel.Duration-Seconds", pummelDefaults.durationSeconds()),
+                config.getInt("CosmicEnchants.Pummel.Max-Targets", pummelDefaults.maxTargets()),
                 warn
         );
 
@@ -536,11 +543,13 @@ public final class TuningConfig {
 
         doubleStrike = DoubleStrikeSettings.validated(
                 config.getDouble("CosmicEnchants.DoubleStrike.Cooldown-Seconds", DoubleStrikeSettings.DEFAULTS.cooldownSeconds()),
+                config.getDouble("CosmicEnchants.DoubleStrike.Second-Hit-Fraction", DoubleStrikeSettings.DEFAULTS.secondHitFraction()),
                 warn
         );
 
         iceAspect = IceAspectSettings.validated(
                 config.getDouble("CosmicEnchants.IceAspect.Cooldown-Seconds", IceAspectSettings.DEFAULTS.cooldownSeconds()),
+                config.getInt("CosmicEnchants.IceAspect.Duration-Ticks", IceAspectSettings.DEFAULTS.durationTicks()),
                 warn
         );
 
@@ -650,7 +659,9 @@ public final class TuningConfig {
                 values.number("Ragdoll.Cooldown-Seconds", ragdollDefaults.cooldownSeconds(), 0.0, 600.0));
 
         stormcaller = new StormcallerSettings(
-                values.number("Stormcaller.Cooldown-Seconds", StormcallerSettings.DEFAULTS.cooldownSeconds(), 0.0, 600.0));
+                values.number("Stormcaller.Cooldown-Seconds", StormcallerSettings.DEFAULTS.cooldownSeconds(), 0.0, 600.0),
+                values.optional("Stormcaller.Radius", StormcallerSettings.DEFAULTS.radius(), 0.5, 16.0),
+                values.optional("Stormcaller.Damage-HP", StormcallerSettings.DEFAULTS.damageHp(), 0.0, 100.0));
 
         metaphysical = new MetaphysicalSettings(
                 values.table("Metaphysical.Resist-PP", MetaphysicalSettings.DEFAULTS.resistPp(), 0.0, 100.0));
@@ -692,7 +703,8 @@ public final class TuningConfig {
                 values.number("Destruction.Radius", destructionDefaults.radiusBlocks(), 0.5, MAX_AOE_RADIUS),
                 values.number("Destruction.Damage-HP", destructionDefaults.damageHp(), 0.0, 100.0),
                 values.bool("Destruction.Apply-Slowness", destructionDefaults.applySlowness()),
-                values.number("Destruction.Slowness-Seconds", destructionDefaults.slownessSeconds(), 0.05, 600.0));
+                values.number("Destruction.Slowness-Seconds", destructionDefaults.slownessSeconds(), 0.05, 600.0),
+                (int) values.optional("Destruction.Slowness-Amplifier", destructionDefaults.slownessAmplifier(), 0.0, 255.0));
 
         final PlagueCarrierSettings plagueDefaults = PlagueCarrierSettings.DEFAULTS;
 
@@ -704,7 +716,8 @@ public final class TuningConfig {
                 values.number("PlagueCarrier.Explosion-Radius", plagueDefaults.explosionRadius(), 0.5, MAX_AOE_RADIUS),
                 values.number("PlagueCarrier.Explosion-Damage-HP", plagueDefaults.explosionDamageHp(), 0.0, 100.0),
                 values.number("PlagueCarrier.Poison-Radius", plagueDefaults.poisonRadius(), 0.5, MAX_AOE_RADIUS),
-                values.number("PlagueCarrier.Poison-Seconds", plagueDefaults.poisonSeconds(), 0.05, 600.0));
+                values.number("PlagueCarrier.Poison-Seconds", plagueDefaults.poisonSeconds(), 0.05, 600.0),
+                (int) values.optional("PlagueCarrier.Poison-Amplifier", plagueDefaults.poisonAmplifier(), 0.0, 255.0));
 
         final FeignDeathSettings feignDefaults = FeignDeathSettings.DEFAULTS;
 
@@ -718,7 +731,11 @@ public final class TuningConfig {
 
         smokeBomb = new SmokeBombSettings(
                 values.number("SmokeBomb.Trigger-PP", smokeBombDefaults.triggerPp(), 0.0, 100.0),
-                values.number("SmokeBomb.Radius", smokeBombDefaults.radius(), 0.5, SmokeBombSettings.MAX_RADIUS));
+                values.number("SmokeBomb.Radius", smokeBombDefaults.radius(), 0.5, SmokeBombSettings.MAX_RADIUS),
+                (int) values.optional("SmokeBomb.Slowness-Duration-Ticks", smokeBombDefaults.slownessDurationTicks(), 1.0, 12000.0),
+                (int) values.optional("SmokeBomb.Slowness-Amplifier", smokeBombDefaults.slownessAmplifier(), 0.0, 255.0),
+                (int) values.optional("SmokeBomb.Blindness-Duration-Ticks", smokeBombDefaults.blindnessDurationTicks(), 1.0, 12000.0),
+                (int) values.optional("SmokeBomb.Blindness-Amplifier", smokeBombDefaults.blindnessAmplifier(), 0.0, 255.0));
     }
 
     /**
@@ -745,7 +762,10 @@ public final class TuningConfig {
         rocketEscape = new RocketEscapeSettings(
                 values.number("RocketEscape.Trigger-PP", rocketDefaults.triggerPp(), 0.0, 100.0),
                 values.table("RocketEscape.Velocity", rocketDefaults.velocity(), 0.0, RocketEscapeSettings.MAX_VELOCITY),
-                values.table("RocketEscape.Cooldown-Seconds", rocketDefaults.cooldownSeconds(), 0.0, 3_600.0));
+                values.table("RocketEscape.Cooldown-Seconds", rocketDefaults.cooldownSeconds(), 0.0, 3_600.0),
+                values.optional("RocketEscape.Fall-Immunity-Seconds", rocketDefaults.fallImmunitySeconds(), 0.0, 600.0),
+                (int) values.optional("RocketEscape.Heal-Ticks", rocketDefaults.healTicks(), 0.0, 1200.0),
+                values.optional("RocketEscape.Heal-Per-Tick", rocketDefaults.healPerTick(), 0.0, 20.0));
 
         final EnderShiftSettings shiftDefaults = EnderShiftSettings.DEFAULTS;
         double shiftTrigger = values.number("EnderShift.Trigger-PP", shiftDefaults.triggerPp(), 0.0, 100.0);
@@ -1172,6 +1192,11 @@ public final class TuningConfig {
                 this.warn.accept("Invalid " + path + " value '" + value + "'; using " + fallback + ".");
                 return fallback;
             }
+        }
+
+        /** Like {@link #number}, but a key an older Enchantments.yml lacks keeps the default silently. */
+        double optional(final String key, final double fallback, final double min, final double max) {
+            return this.get.apply("CosmicEnchants." + key) == null ? fallback : number(key, fallback, min, max);
         }
 
         List<Double> table(final String key, final List<Double> fallback, final double min, final double max) {

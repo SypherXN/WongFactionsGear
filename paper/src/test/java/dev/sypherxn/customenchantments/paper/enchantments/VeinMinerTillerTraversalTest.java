@@ -69,7 +69,7 @@ class VeinMinerTillerTraversalTest {
 
         assertInOrder(interact,
                 "for (Block soil : getSoil(player, block))",
-                "soil.getType() != Material.SOUL_SAND && isWaterNearby(soil, 4)",
+                "soil.getType() != Material.SOUL_SAND && isWaterNearby(soil, TuningConfig.classic().tiller().hydrationRadius())",
                 "this.cropSupport.hydrateCrop(soil.getState())");
         assertFalse(interact.contains("getAreaBlocks(soil, 4)"), "the 81-block set is no longer built per soil");
 

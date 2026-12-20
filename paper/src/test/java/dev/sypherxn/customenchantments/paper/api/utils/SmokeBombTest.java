@@ -182,12 +182,12 @@ class SmokeBombTest {
         final String manager = read(MANAGER);
 
         assertTrue(manager.contains("new ArmorEnchantment(CEnchantments.SMOKEBOMB, Arrays.asList("
-                + "new PotionEffects(PotionEffectType.SLOWNESS, 3 * 20, 1), "
-                + "new PotionEffects(PotionEffectType.BLINDNESS, 3 * 20, 0)), false))"),
-                "Smoke Bomb keeps Slowness II and Blindness I for 3s");
+                + "new PotionEffects(PotionEffectType.SLOWNESS, smoke.slownessDurationTicks(), smoke.slownessAmplifier()), "
+                + "new PotionEffects(PotionEffectType.BLINDNESS, smoke.blindnessDurationTicks(), smoke.blindnessAmplifier())), false))"),
+                "Smoke Bomb reads Slowness and Blindness from its tuning (defaults II and I for 3s)");
         assertTrue(manager.contains("new ArmorEnchantment(CEnchantments.FROZEN, "
-                + "new PotionEffects(PotionEffectType.SLOWNESS, 3 * 20, 1), true)"),
-                "Frozen keeps its registration unchanged");
+                + "new PotionEffects(PotionEffectType.SLOWNESS, classic.frozen().durationTicks(), classic.frozen().amplifier()), true)"),
+                "Frozen reads its effect from the classic tuning");
 
         final String source = read(ARMOR);
         final String hit = method(source, "onPlayerDamage");

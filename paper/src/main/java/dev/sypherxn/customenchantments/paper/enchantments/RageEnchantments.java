@@ -14,6 +14,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
 import dev.sypherxn.customenchantments.paper.api.utils.PacifySettings;
 import dev.sypherxn.customenchantments.paper.api.utils.PacifySettings.PacifyState;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
+import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.api.utils.WeaponHit;
 import dev.sypherxn.customenchantments.paper.controllers.BossBarController;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
@@ -134,7 +135,7 @@ public class RageEnchantments implements Listener {
 
                         rageInformPlayer(damager, Messages.RAGE_COOLED_DOWN, 0f);
                     }
-                }.runDelayed(40)); // Two seconds at 20 TPS.
+                }.runDelayed(TuningConfig.classic().rage().decayTicks())); // Two seconds at 20 TPS.
             }
         });
     }

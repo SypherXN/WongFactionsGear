@@ -178,7 +178,8 @@ public class SwordEnchantments implements Listener {
 
         if (en instanceof Player player && Bukkit.isOwnedByCurrentRegion(player)
                 && EnchantUtils.isEventActive(CEnchantments.SKILLSWIPE, damager, item, enchantments)) {
-            int amount = 4 + enchantments.get(CEnchantments.SKILLSWIPE.getEnchantment());
+            final var skillSwipe = TuningConfig.classic().skillSwipe();
+            int amount = skillSwipe.baseXp() + skillSwipe.xpPerLevel() * enchantments.get(CEnchantments.SKILLSWIPE.getEnchantment());
             try {
                 CurrencyAPI.transferExperiencePoints(player, damager, amount);
             } catch (RuntimeException failure) {
@@ -195,9 +196,9 @@ public class SwordEnchantments implements Listener {
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.NUTRITION, damager, item, enchantments)) {
-            if (damager.getSaturation() + (2 * enchantments.get(CEnchantments.NUTRITION.getEnchantment())) <= 20) damager.setSaturation(damager.getSaturation() + (2 * enchantments.get(CEnchantments.NUTRITION.getEnchantment())));
-
-            if (damager.getSaturation() + (2 * enchantments.get(CEnchantments.NUTRITION.getEnchantment())) >= 20) damager.setSaturation(20);
+            final var nutrition = TuningConfig.classic().nutrition();
+            final float next = damager.getSaturation() + (nutrition.saturationPerLevel() * enchantments.get(CEnchantments.NUTRITION.getEnchantment()));
+            damager.setSaturation(Math.min(nutrition.maxSaturation(), next));
         }
 
         // Vampire: a proc schedules one capped heal a few seconds after the strike. While a heal is
@@ -229,7 +230,8 @@ public class SwordEnchantments implements Listener {
                 && !ShackleSupport.suppressesKnockback(en, damager, item, enchantments)) {
             // A hand-set velocity never fires EntityKnockbackByEntityEvent, so Shackle's
             // rule is asked here directly instead of relying on that event.
-            event.getEntity().setVelocity(damager.getLocation().getDirection().multiply(8).setY(5.0));
+            final var obliterate = TuningConfig.classic().obliterate();
+            event.getEntity().setVelocity(damager.getLocation().getDirection().multiply(obliterate.horizontalStrength()).setY(obliterate.verticalStrength()));
         }
 
         final int shortDebuffTicks = 3 * 20;
@@ -239,8 +241,8 @@ public class SwordEnchantments implements Listener {
         // Paralyze keeps the 3s reservation window for its 6s cooldown; only the potion duration is configurable.
         if (isDebuffActive(CEnchantments.PARALYZE, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
 
-            for (LivingEntity entity : this.methods.getNearbyLivingEntities(2D, damager)) {
-                EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(entity, EntityDamageEvent.DamageCause.MAGIC, DamageSource.builder(DamageType.INDIRECT_MAGIC).withDirectEntity(damager).build(), 5D);
+            for (LivingEntity entity : this.methods.getNearbyLivingEntities(paralyze.radius(), damager)) {
+                EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(entity, EntityDamageEvent.DamageCause.MAGIC, DamageSource.builder(DamageType.INDIRECT_MAGIC).withDirectEntity(damager).build(), paralyze.damageHp());
                 this.methods.entityEvent(damager, entity, damageByEntityEvent);
             }
 
@@ -263,7 +265,7 @@ public class SwordEnchantments implements Listener {
             if (!iceAspect.onCooldown(this.iceAspectCooldowns, attackerId, now)
                     && EnchantUtils.isEventActive(CEnchantments.ICE_ASPECT, damager, item, enchantments)
                     && iceAspect.claim(this.iceAspectCooldowns, attackerId, now)) {
-                en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, IceAspectSettings.DURATION_TICKS, iceAspectLevel));
+                en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, iceAspect.durationTicks(), iceAspectLevel));
             }
         }
 
@@ -292,12 +294,13 @@ public class SwordEnchantments implements Listener {
         }
 
         // Insomnia accepts direct swings and projectiles, but not sweep damage.
+        final var insomnia = TuningConfig.classic().insomnia();
         if (isEligibleInsomniaTarget(en instanceof Player, en.equals(damager), event.getCause())
                 && HitAccumulator.finalDamage(event) > 0.0
-                && isDebuffActive(CEnchantments.INSOMNIA, damager, item, enchantments, INSOMNIA_TICKS, debuffTargetReady)) {
-            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
-            en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, INSOMNIA_TICKS, INSOMNIA_AMPLIFIER));
-            en.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, INSOMNIA_TICKS, 0));
+                && isDebuffActive(CEnchantments.INSOMNIA, damager, item, enchantments, insomnia.durationTicks(), debuffTargetReady)) {
+            en.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, insomnia.durationTicks(), insomnia.slownessAmplifier()));
+            en.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, insomnia.durationTicks(), insomnia.miningFatigueAmplifier()));
+            en.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, insomnia.durationTicks(), insomnia.nauseaAmplifier()));
         }
 
         applyDuelEnchants(event, damager, en, item, enchantments, baseDamage);
@@ -506,7 +509,7 @@ public class SwordEnchantments implements Listener {
         if (!(event.getEntity() instanceof LivingEntity victim)) return;
 
         final UUID attackerId = strike.attackerId();
-        final double amount = strike.amount() * DoubleStrikeSettings.SECOND_HIT_FRACTION;
+        final double amount = strike.amount() * doubleStrike.secondHitFraction();
 
         try {
             victim.getScheduler().runDelayed(this.plugin, scheduled -> {
@@ -728,7 +731,8 @@ public class SwordEnchantments implements Listener {
             Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
 
             if (EnchantUtils.isEventActive(CEnchantments.INQUISITIVE, damager, item, enchantments)) {
-                event.setDroppedExp(event.getDroppedExp() * (enchantments.get(CEnchantments.INQUISITIVE.getEnchantment()) + 1));
+                final var inquisitive = TuningConfig.classic().inquisitive();
+                event.setDroppedExp(event.getDroppedExp() * (inquisitive.baseMultiplier() + inquisitive.multiplierPerLevel() * enchantments.get(CEnchantments.INQUISITIVE.getEnchantment())));
             }
 
             // Bounty pays for mob kills only; a player kill never pays.
@@ -763,8 +767,8 @@ public class SwordEnchantments implements Listener {
 
             // The entity that is killed is a player.
             if (event.getEntity() instanceof Player && EnchantUtils.isEventActive(CEnchantments.CHARGE, damager, item, enchantments)) {
-                int radius = TuningConfig.fork().chargeBaseRadius() + enchantments.get(CEnchantments.CHARGE.getEnchantment());
                 final var charge = TuningConfig.fork().charge();
+                int radius = TuningConfig.fork().chargeBaseRadius() + charge.radiusPerLevel() * enchantments.get(CEnchantments.CHARGE.getEnchantment());
                 final PotionEffect speed = new PotionEffect(PotionEffectType.SPEED, charge.speed().durationTicks(), charge.speed().amplifier());
 
                 runOnOwner(damager, () -> damager.addPotionEffect(speed));

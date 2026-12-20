@@ -54,7 +54,7 @@ class KillAuraLogicTest {
         assertTrue(Pattern.compile(Pattern.quote("public void onUnstack(EntityUnstackEvent event) {")
                 + "\\s*" + Pattern.quote(asyncGuard) + "\\s*" + Pattern.quote(playerGuard)).matcher(listener).find());
         assertTrue(listener.contains("EnchantUtils.isEventActive(CEnchantments.KILL_AURA, player, item, enchantments)"));
-        assertTrue(listener.contains("KillAuraLogic.extraKills(level, stackAmount, event.getAmount())"));
+        assertTrue(listener.contains("KillAuraLogic.extraKills(level, TuningConfig.classic().killAura().extraKillsPerLevel(), stackAmount, event.getAmount())"));
         assertTrue(listener.contains("event.setAmount(event.getAmount() + extra);"));
         // The roll must come after the extra-kill decision so a proc is never spent on an exhausted stack.
         assertTrue(listener.indexOf("KillAuraLogic.extraKills(") < listener.indexOf("EnchantUtils.isEventActive("));

@@ -665,7 +665,9 @@ public class ArmorEnchantments implements Listener {
             if (EnchantUtils.isEventActive(CEnchantments.SHOCKWAVE, player, armor, enchants)) {
                 // The direction is read from the wearer this thread owns; the push itself is
                 // applied on the attacker's own region.
-                final Vector push = player.getLocation().getDirection().multiply(2).setY(1.25);
+                final var shockwave = TuningConfig.classic().shockwave();
+                final Vector push = player.getLocation().getDirection().multiply(shockwave.horizontalStrength())
+                        .setY(shockwave.verticalStrength());
 
                 runOnOwner(damager, () -> {
                     if (damager.isValid()) damager.setVelocity(push);
@@ -702,7 +704,8 @@ public class ArmorEnchantments implements Listener {
             }
 
             if (player.getHealth() > 0 && EnchantUtils.isEventActive(CEnchantments.ENLIGHTENED, player, armor, enchants)) {
-                double heal = BlightState.reduced(player, enchants.get(CEnchantments.ENLIGHTENED.getEnchantment()));
+                double heal = BlightState.reduced(player,
+                        TuningConfig.classic().enlightened().healPerLevelHp() * enchants.get(CEnchantments.ENLIGHTENED.getEnchantment()));
 
                 Optional.ofNullable(player.getAttribute(Attribute.MAX_HEALTH)).ifPresentOrElse(attribute -> {
                     final double maxHealth = attribute.getValue();
@@ -716,17 +719,19 @@ public class ArmorEnchantments implements Listener {
             }
 
             if (EnchantUtils.isEventActive(CEnchantments.MOLTEN, player, armor, enchants)) {
-                final int fireTicks = (enchants.get(CEnchantments.MOLTEN.getEnchantment()) * 2) * 20;
+                final int fireTicks = enchants.get(CEnchantments.MOLTEN.getEnchantment())
+                        * TuningConfig.classic().molten().fireSecondsPerLevel() * 20;
 
                 runOnOwner(damager, () -> {
                     if (damager.isValid()) damager.setFireTicks(fireTicks);
                 });
             }
 
-            if (EnchantUtils.isEventActive(CEnchantments.DIMINISH, player, armor, enchants)) HitAccumulator.multiply(event, 0.5);
+            if (EnchantUtils.isEventActive(CEnchantments.DIMINISH, player, armor, enchants)) HitAccumulator.multiply(event, TuningConfig.classic().diminish().damageMultiplier());
 
             if (EnchantUtils.isEventActive(CEnchantments.CACTUS, player, armor, enchants)) {
-                final double cactus = enchants.get(CEnchantments.CACTUS.getEnchantment());
+                final double cactus = enchants.get(CEnchantments.CACTUS.getEnchantment())
+                        * TuningConfig.classic().cactus().reflectDamagePerLevel();
 
                 runOnOwner(damager, () -> {
                     if (damager.isValid() && !damager.isDead()) damager.damage(cactus);
@@ -767,14 +772,14 @@ public class ArmorEnchantments implements Listener {
                         && stormcaller.claim(this.stormcallerCooldowns, stormWearer, System.nanoTime())) {
                     Entity lightning = this.methods.lightning(damager);
 
-                    for (LivingEntity en : this.methods.getNearbyLivingEntities(2D, player)) {
+                    for (LivingEntity en : this.methods.getNearbyLivingEntities(stormcaller.radius(), player)) {
                         if (!Bukkit.isOwnedByCurrentRegion(en)) continue;
 
-                        EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(en, DamageCause.LIGHTNING, DamageSource.builder(DamageType.LIGHTNING_BOLT).withCausingEntity(player).withDirectEntity(lightning).build(), 5D);
+                        EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(en, DamageCause.LIGHTNING, DamageSource.builder(DamageType.LIGHTNING_BOLT).withCausingEntity(player).withDirectEntity(lightning).build(), stormcaller.damageHp());
                         this.methods.entityEvent(player, en, damageByEntityEvent);
                     }
 
-                    damager.damage(5D);
+                    damager.damage(stormcaller.damageHp());
                 }
             }
         }
@@ -796,13 +801,14 @@ public class ArmorEnchantments implements Listener {
                 friendlyChecked = true;
             }
 
-            int radius = 4 + enchants.get(leadership);
+            final var leadershipSettings = TuningConfig.classic().leadership();
+            final double radius = leadershipSettings.baseRadius() + leadershipSettings.radiusPerLevel() * enchants.get(leadership);
             int players = (int) attacker.getNearbyEntities(radius, radius, radius).stream().filter(entity -> entity instanceof Player && this.support.isFriendly(attacker, entity)).count();
 
             // Leadership belongs to the wearer who is hitting, so its permission and
             // use event are checked against the attacker, not the victim.
             if (players > 0 && EnchantUtils.isEventActive(CEnchantments.LEADERSHIP, attacker, armor, enchants)) {
-                HitAccumulator.addFlat(event, players / 2d);
+                HitAccumulator.addFlat(event, players * leadershipSettings.damagePerAlly());
             }
         }
     }
@@ -1794,7 +1800,7 @@ public class ArmorEnchantments implements Listener {
         // The launch must not end in fall damage at the low health that triggered it. The
         // deadline expires on its own, so a quit mid-flight cannot leave immunity behind and
         // no delayed task can remove a newer launch's deadline.
-        this.fallImmunityUntil.put(id, System.nanoTime() + RocketEscapeSettings.FALL_IMMUNITY_NANOS);
+        this.fallImmunityUntil.put(id, System.nanoTime() + settings.fallImmunityNanos());
 
         wearer.getWorld().spawnParticle(Particle.EXPLOSION, wearer.getLocation(), 1);
     }

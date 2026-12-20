@@ -163,7 +163,9 @@ public class PickaxeEnchantments implements Listener {
 
         // TODO(reload-durability-settings): load both Blast and VeinMiner Full-Durability flags in the shared reload hook.
         boolean damage = FileKeys.CONFIG.getConfiguration().getBoolean("Settings.EnchantmentOptions.Blast-Full-Durability", true);
-        Set<Block> blockList = getBlocks(initialBlock.getLocation(), face, level - 1);
+        final var detonate = TuningConfig.classic().detonate();
+        Set<Block> blockList = getBlocks(initialBlock.getLocation(), face, (level - 1) * detonate.extraDepthPerLevel(),
+                detonate.areaRadius());
         this.blocks.remove(player.getUniqueId());
 
         blockList.removeIf(block -> !Bukkit.isOwnedByCurrentRegion(block.getLocation()));
@@ -323,7 +325,8 @@ public class PickaxeEnchantments implements Listener {
 
         if (!EnchantUtils.isEventActive(CEnchantments.EXPERIENCE, player, item, enchants)) return;
 
-        event.setExpToDrop(event.getExpToDrop() + (enchants.get(CEnchantments.EXPERIENCE.getEnchantment()) + 2));
+        event.setExpToDrop(event.getExpToDrop() + (TuningConfig.classic().experience().xpPerLevel()
+                * enchants.get(CEnchantments.EXPERIENCE.getEnchantment()) + TuningConfig.classic().experience().baseXp()));
     }
 
     /**
@@ -421,38 +424,38 @@ public class PickaxeEnchantments implements Listener {
         return locations;
     }
 
-    private HashSet<Block> getBlocks(Location loc, BlockFace blockFace, Integer depth) {
+    private HashSet<Block> getBlocks(Location loc, BlockFace blockFace, Integer depth, int radius) {
         Location loc2 = loc.clone();
 
         switch (blockFace) {
             case SOUTH -> {
-                loc.add(-1, 1, -depth);
-                loc2.add(1, -1, 0);
+                loc.add(-radius, radius, -depth);
+                loc2.add(radius, -radius, 0);
             }
 
             case WEST -> {
-                loc.add(depth, 1, -1);
-                loc2.add(0, -1, 1);
+                loc.add(depth, radius, -radius);
+                loc2.add(0, -radius, radius);
             }
 
             case EAST -> {
-                loc.add(-depth, 1, 1);
-                loc2.add(0, -1, -1);
+                loc.add(-depth, radius, radius);
+                loc2.add(0, -radius, -radius);
             }
 
             case NORTH -> {
-                loc.add(1, 1, depth);
-                loc2.add(-1, -1, 0);
+                loc.add(radius, radius, depth);
+                loc2.add(-radius, -radius, 0);
             }
 
             case UP -> {
-                loc.add(-1, -depth, -1);
-                loc2.add(1, 0, 1);
+                loc.add(-radius, -depth, -radius);
+                loc2.add(radius, 0, radius);
             }
 
             case DOWN -> {
-                loc.add(1, depth, 1);
-                loc2.add(-1, 0, -1);
+                loc.add(radius, depth, radius);
+                loc2.add(-radius, 0, -radius);
             }
 
             default -> {}

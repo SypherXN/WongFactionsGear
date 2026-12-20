@@ -90,6 +90,8 @@ Enchantments:
   Piercing:
     Enabled: true
     Rarity: 'Legendary'
+    Tuning:
+      Damage-Multiplier: 2.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Piercing'
     MaxPower: 3
@@ -129,6 +131,11 @@ Enchantments:
   Self Destruct:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Radius: 3.0
+      Damage-HP: 5.0
+      Knockback-Strength: 1.0
+      Knockback-Upward: 0.5
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Self Destruct'
     MaxPower: 5
@@ -307,6 +314,9 @@ Enchantments:
   Healing:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Base-Heal-HP: 1.0
+      Heal-Per-Level-HP: 1.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Healing'
     MaxPower: 3
@@ -355,6 +365,10 @@ Enchantments:
   Venom:
     Enabled: true
     Rarity: 'Ultimate'
+    Tuning:
+      Burst-HP-Per-Level: 1.25
+      Duration-Ticks: 40
+      Base-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Venom'
     MaxPower: 5
@@ -382,6 +396,7 @@ Enchantments:
       # DOC Chance-based (Enchantments.yml). On a hit, slows the target by Slowness II-IV for 3 seconds by default.
       # FORK Seconds before the same attacker can proc Ice Aspect again.
       Cooldown-Seconds: 6.0
+      Duration-Ticks: 60
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Ice Aspect'
     MaxPower: 3
@@ -637,6 +652,7 @@ Enchantments:
       Slowness-Amplifier: 1
       # FORK Slowness seconds at levels I, II, III. A level past the list uses the last entry.
       Duration-Seconds: [3.0, 4.0, 5.0]
+      Max-Targets: 32
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Pummel'
     MaxPower: 3
@@ -887,6 +903,9 @@ Enchantments:
   Ravenous:
     Enabled: true
     Rarity: 'Unique'
+    Tuning:
+      Food-Per-Level: 2
+      Max-Food: 20
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Ravenous'
     MaxPower: 5
@@ -933,6 +952,10 @@ Enchantments:
   Berserk:
     Enabled: true
     Rarity: 'Unique'
+    Tuning:
+      Base-Duration-Seconds: 5
+      Duration-Per-Level-Seconds: 1
+      Base-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Berserk'
     MaxPower: 3
@@ -1029,6 +1052,8 @@ Enchantments:
   Enlightened:
     Enabled: true
     Rarity: 'Legendary'
+    Tuning:
+      Heal-Per-Level-HP: 1.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Enlightened'
     MaxPower: 5
@@ -1051,6 +1076,9 @@ Enchantments:
   Frozen:
     Enabled: true
     Rarity: 'Unique'
+    Tuning:
+      Duration-Ticks: 60
+      Amplifier: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Frozen'
     MaxPower: 2
@@ -1075,6 +1103,8 @@ Enchantments:
   Molten:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Fire-Seconds-Per-Level: 2
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Molten'
     MaxPower: 5
@@ -1097,6 +1127,9 @@ Enchantments:
   Poisoned:
     Enabled: true
     Rarity: 'Unique'
+    Tuning:
+      Duration-Ticks: 60
+      Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Poisoned'
     MaxPower: 4
@@ -1120,6 +1153,8 @@ Enchantments:
   Diminish:
     Enabled: true
     Rarity: 'Legendary'
+    Tuning:
+      Damage-Multiplier: 0.5
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Diminish'
     MaxPower: 5
@@ -1193,6 +1228,9 @@ Enchantments:
   Experience:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Base-XP: 2
+      XP-Per-Level: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Experience'
     MaxPower: 3
@@ -1232,6 +1270,9 @@ Enchantments:
   Haste:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Duration-Ticks: 100
+      Base-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Haste'
     MaxPower: 3
@@ -1251,6 +1292,9 @@ Enchantments:
   Oxygenate:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Duration-Ticks: 100
+      Amplifier: 5
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Oxygenate'
     MaxPower: 1
@@ -1295,6 +1339,9 @@ Enchantments:
   Snare:
     Enabled: true
     Rarity: 'Elite'
+    Tuning:
+      Duration-Ticks: 100
+      Amplifier: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Snare'
     MaxPower: 1
@@ -1413,6 +1460,9 @@ Enchantments:
   Inquisitive:
     Enabled: true
     Rarity: 'Legendary'
+    Tuning:
+      Base-Multiplier: 1
+      Multiplier-Per-Level: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Inquisitive'
     MaxPower: 5
@@ -1435,6 +1485,11 @@ Enchantments:
   Insomnia:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Duration-Ticks: 60
+      Slowness-Amplifier: 1
+      Mining-Fatigue-Amplifier: 1
+      Nausea-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Insomnia'
     MaxPower: 1
@@ -1459,6 +1514,9 @@ Enchantments:
   Nutrition:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Saturation-Per-Level: 2
+      Max-Saturation: 20
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Nutrition'
     MaxPower: 3
@@ -1480,6 +1538,9 @@ Enchantments:
   Obliterate:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Horizontal-Strength: 8.0
+      Vertical-Strength: 5.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Obliterate'
     MaxPower: 3
@@ -1503,6 +1564,8 @@ Enchantments:
     Tuning:
       Duration-Ticks: 60 # Potion effect only; cooldown reservation stays 3s.
       Amplifier: 2
+      Radius: 2.0
+      Damage-HP: 5.0
     Enabled: true
     Rarity: 'Elite'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -1529,6 +1592,9 @@ Enchantments:
   Skill Swipe:
     Enabled: true
     Rarity: 'Unique'
+    Tuning:
+      Base-XP: 4
+      XP-Per-Level: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Skill Swipe'
     MaxPower: 5
@@ -1607,6 +1673,8 @@ Enchantments:
   Rage:
     Enabled: true
     Rarity: 'Legendary'
+    Tuning:
+      Decay-Ticks: 40
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Rage'
     MaxPower: 6
@@ -1659,6 +1727,10 @@ Enchantments:
       # FORK On a proc, every living enemy within 4 blocks gets Slowness II and Blindness I for 3s.
       Trigger-PP: 40.0
       Radius: 4.0
+      Slowness-Duration-Ticks: 60
+      Slowness-Amplifier: 1
+      Blindness-Duration-Ticks: 60
+      Blindness-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Smoke Bomb'
     MaxPower: 3
@@ -1703,6 +1775,9 @@ Enchantments:
   Voodoo:
     Enabled: true
     Rarity: 'Unique'
+    Tuning:
+      Duration-Ticks: 100
+      Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Voodoo'
     MaxPower: 3
@@ -1775,6 +1850,8 @@ Enchantments:
   Cactus:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Reflect-Damage-Per-Level: 1.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Cactus'
     MaxPower: 3
@@ -1806,6 +1883,9 @@ Enchantments:
       Velocity: [4.5, 5.0, 5.5]
       # FORK Seconds before the same wearer can launch again, at levels I-III. Starts when a launch is accepted.
       Cooldown-Seconds: [30.0, 25.0, 20.0]
+      Fall-Immunity-Seconds: 10.0
+      Heal-Ticks: 50
+      Heal-Per-Tick: 0.2
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Rocket Escape'
     MaxPower: 3
@@ -1931,6 +2011,8 @@ Enchantments:
     Tuning:
       # FORK Seconds before the same wearer can call another bolt. One cooldown covers every worn piece; it starts only when a bolt strikes, so a failed chance roll costs nothing.
       Cooldown-Seconds: 5.0
+      Radius: 2.0
+      Damage-HP: 5.0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Stormcaller'
     MaxPower: 5
@@ -1956,6 +2038,10 @@ Enchantments:
   Leadership:
     Enabled: true
     Rarity: 'Ultimate'
+    Tuning:
+      Base-Radius: 4.0
+      Radius-Per-Level: 1.0
+      Damage-Per-Ally: 0.5
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Leadership'
     MaxPower: 5
@@ -2052,6 +2138,9 @@ Enchantments:
   Detonate:
     Enabled: true
     Rarity: 'Ultimate'
+    Tuning:
+      Area-Radius: 1
+      Extra-Depth-Per-Level: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Detonate'
     MaxPower: 3
@@ -2072,6 +2161,9 @@ Enchantments:
   Excavator:
     Enabled: true
     Rarity: 'Ultimate'
+    Tuning:
+      Area-Radius: 1
+      Extra-Depth-Per-Level: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Excavator'
     MaxPower: 3
@@ -2239,6 +2331,7 @@ Enchantments:
     Tuning:
       Count-Per-Level: 1
       Duration-Seconds: 60
+      Cooldown-Seconds: 120
     Enabled: true
     Rarity: 'Unique'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2261,6 +2354,10 @@ Enchantments:
   Guardians:
     Enabled: true
     Rarity: 'Ultimate'
+    Tuning:
+      Count-Per-Level: 1
+      Duration-Seconds: 60
+      Cooldown-Seconds: 120
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Guardians'
     MaxPower: 3
@@ -2282,6 +2379,7 @@ Enchantments:
     Tuning:
       Count-Per-Level: 3 # Per mob type.
       Duration-Seconds: 60
+      Cooldown-Seconds: 120
     Enabled: true
     Rarity: 'Simple'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2305,6 +2403,10 @@ Enchantments:
   Undead Ruse:
     Enabled: true
     Rarity: 'Elite'
+    Tuning:
+      Count-Per-Level: 2
+      Duration-Seconds: 60
+      Cooldown-Seconds: 120
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Undead Ruse'
     MaxPower: 3
@@ -2326,6 +2428,7 @@ Enchantments:
     Tuning:
       Count-Per-Level: 1
       Duration-Seconds: 60
+      Cooldown-Seconds: 120
     Enabled: true
     Rarity: 'Simple'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2396,6 +2499,9 @@ Enchantments:
   Shockwave:
     Enabled: true
     Rarity: 'Elite'
+    Tuning:
+      Horizontal-Strength: 2.0
+      Vertical-Strength: 1.25
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Shockwave'
     MaxPower: 3
@@ -2468,6 +2574,7 @@ Enchantments:
       Base-Radius: 4 # Adds one block per enchantment level.
       Speed-Duration-Ticks: 200
       Speed-Amplifier: 1
+      Radius-Per-Level: 1
     Enabled: true
     Rarity: 'Unique'
     Sound: "ENTITY_PLAYER_LEVELUP"
@@ -2622,6 +2729,8 @@ Enchantments:
   Harvester:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Area-Radius: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Harvester'
     MaxPower: 1
@@ -2640,6 +2749,9 @@ Enchantments:
   Tiller:
     Enabled: true
     Rarity: 'Simple'
+    Tuning:
+      Area-Radius: 1
+      Hydration-Radius: 4
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Tiller'
     MaxPower: 1
@@ -2696,6 +2808,9 @@ Enchantments:
   Poison Shot:
     Enabled: true
     Rarity: 'Elite'
+    Tuning:
+      Duration-Ticks: 100
+      Base-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Poison Shot'
     MaxPower: 3
@@ -2882,6 +2997,7 @@ Enchantments:
       Heal: 0.5
       # FORK Seconds between heals for one wearer (shared by Poison and Wither).
       Cooldown-Seconds: 1.0
+      Min-Heal-Level: 4
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Ender Walker'
     MaxPower: 5
@@ -3020,6 +3136,7 @@ Enchantments:
       # DOC defenses again, but it cannot trigger Double Strike itself.
       # FORK Seconds before the same attacker can proc Double Strike again.
       Cooldown-Seconds: 1.0
+      Second-Hit-Fraction: 0.5
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Double Strike'
     MaxPower: 3
@@ -3208,6 +3325,8 @@ Enchantments:
     # DOC Requires WildStacker. Uses the chance in Enchantments.yml and kills up to one extra mob per level.
     Enabled: true
     Rarity: 'Legendary'
+    Tuning:
+      Extra-Kills-Per-Level: 1
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Kill Aura'
     MaxPower: 5
@@ -4154,6 +4273,7 @@ Enchantments:
       Apply-Slowness: false
       # FORK Seconds Slowness I lasts on the target. Only read when Apply-Slowness is true.
       Slowness-Seconds: 2.0
+      Slowness-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Destruction'
     MaxPower: 5
@@ -4197,6 +4317,7 @@ Enchantments:
       Poison-Radius: 4.0
       # FORK Seconds Poison I lasts on those enemies.
       Poison-Seconds: 4.0
+      Poison-Amplifier: 0
     Sound: "ENTITY_PLAYER_LEVELUP"
     Name: '&7Plague Carrier'
     MaxPower: 8

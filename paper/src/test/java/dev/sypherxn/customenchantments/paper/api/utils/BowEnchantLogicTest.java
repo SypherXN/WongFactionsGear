@@ -222,10 +222,10 @@ class BowEnchantLogicTest {
     void poisonShotAndVenomKeepTheirPotionRegistrations() throws IOException {
         final String manager = read(JAVA + "api/managers/BowEnchantmentManager.java");
 
-        assertTrue(manager.contains("CEnchantments.VENOM, List.of(new PotionEffects(PotionEffectType.POISON, 2 * 20, -1)), true"),
-                "Venom stays 2 s at amplifier level-1");
-        assertTrue(manager.contains("CEnchantments.POISON_SHOT, List.of(new PotionEffects(PotionEffectType.POISON, 5 * 20, -1)), true"),
-                "Poison Shot stays 5 s at amplifier level-1");
+        assertTrue(manager.contains("CEnchantments.VENOM, List.of(new PotionEffects(PotionEffectType.POISON, venom.durationTicks(), venom.baseAmplifier() - 1)), true"),
+                "Venom stays tuned at amplifier level-1");
+        assertTrue(manager.contains("CEnchantments.POISON_SHOT, List.of(new PotionEffects(PotionEffectType.POISON, poisonShot.durationTicks(), poisonShot.baseAmplifier() - 1)), true"),
+                "Poison Shot stays tuned at amplifier level-1");
     }
 
     @Test
@@ -543,7 +543,7 @@ class BowEnchantLogicTest {
         final String rageSource = read(JAVA + "enchantments/RageEnchantments.java");
         final int rage = rageSource.indexOf("final var rageHit = PacifySettings.rageHit(");
         assertTrue(rage >= 0);
-        final String body = rageSource.substring(rage, rageSource.indexOf("}.runDelayed(40))", rage));
+        final String body = rageSource.substring(rage, rageSource.indexOf("}.runDelayed(TuningConfig.classic().rage().decayTicks()))", rage));
         assertTrue(body.indexOf("PacifyState.remainingMillis") < body.indexOf("() -> EnchantUtils.isEventActive(CEnchantments.RAGE"));
         assertTrue(body.contains("if (rageHit != PacifySettings.RageHit.NONE)"));
         assertTrue(body.contains("if (rageHit == PacifySettings.RageHit.GAIN)"));

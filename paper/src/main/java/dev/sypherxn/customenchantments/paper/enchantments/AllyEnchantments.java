@@ -29,7 +29,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import java.util.Calendar;
-import java.util.EnumSet;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -87,7 +87,7 @@ public class AllyEnchantments implements Listener {
         // pieces of the same ally enchant can still each answer the same hit.
         final ItemStack[] armor = player.getEquipment().getArmorContents();
         final Set<String> fired = new HashSet<>();
-        final Set<CEnchantments> cooled = EnumSet.noneOf(CEnchantments.class);
+        final Map<CEnchantments, Integer> cooled = new EnumMap<>(CEnchantments.class);
 
         for (int slot = 0; slot < armor.length; slot++) {
             Map<CEnchantment, Integer> enchants = this.bookSettings.getEnchantments(armor[slot]);
@@ -97,45 +97,48 @@ public class AllyEnchantments implements Listener {
             checkAllyType(enemy, player, enchants, armor[slot], slot, fired, cooled);
         }
 
-        cooled.forEach(enchant -> markCoolDown(player, enchant));
+        cooled.forEach((enchant, cooldownSeconds) -> markCoolDown(player, enchant, cooldownSeconds));
     }
 
     private void checkAllyType(LivingEntity enemy, Player player, Map<CEnchantment, Integer> enchants, ItemStack item, int slot,
-                               Set<String> fired, Set<CEnchantments> cooled) {
+                               Set<String> fired, Map<CEnchantments, Integer> cooled) {
         final var settings = TuningConfig.fork();
+        final var classic = TuningConfig.classic();
         if (canSummon(player, CEnchantments.TAMER, slot, fired) && EnchantUtils.isEventActive(CEnchantments.TAMER, player, item, enchants)) {
             int power = enchants.get(CEnchantments.TAMER.getEnchantment());
             fired.add(pieceKey(CEnchantments.TAMER, slot));
-            cooled.add(CEnchantments.TAMER);
+            cooled.put(CEnchantments.TAMER, settings.tamer().cooldownSeconds());
             spawnAllies(player, enemy, AllyType.WOLF, power * settings.tamer().countPerLevel(), settings.tamer().durationSeconds());
         }
 
         if (canSummon(player, CEnchantments.GUARDIANS, slot, fired) && EnchantUtils.isEventActive(CEnchantments.GUARDIANS, player, item, enchants)) {
             int power = enchants.get(CEnchantments.GUARDIANS.getEnchantment());
+            final var guardians = classic.guardians();
             fired.add(pieceKey(CEnchantments.GUARDIANS, slot));
-            cooled.add(CEnchantments.GUARDIANS);
-            spawnAllies(player, enemy, AllyType.IRON_GOLEM, power);
+            cooled.put(CEnchantments.GUARDIANS, guardians.cooldownSeconds());
+            spawnAllies(player, enemy, AllyType.IRON_GOLEM, power * guardians.countPerLevel(), guardians.durationSeconds());
         }
 
         if (canSummon(player, CEnchantments.BEEKEEPER, slot, fired) && EnchantUtils.isEventActive(CEnchantments.BEEKEEPER, player, item, enchants)) {
             int power = enchants.get(CEnchantments.BEEKEEPER.getEnchantment());
             fired.add(pieceKey(CEnchantments.BEEKEEPER, slot));
-            cooled.add(CEnchantments.BEEKEEPER);
+            cooled.put(CEnchantments.BEEKEEPER, settings.beeKeeper().cooldownSeconds());
             spawnAllies(player, enemy, AllyType.BEE, power * settings.beeKeeper().countPerLevel(), settings.beeKeeper().durationSeconds());
         }
 
         if (canSummon(player, CEnchantments.UNDEAD_RUSE, slot, fired) && EnchantUtils.isEventActive(CEnchantments.UNDEAD_RUSE, player, item, enchants)) {
             int power = enchants.get(CEnchantments.UNDEAD_RUSE.getEnchantment());
+            final var undeadRuse = classic.undeadRuse();
             fired.add(pieceKey(CEnchantments.UNDEAD_RUSE, slot));
-            cooled.add(CEnchantments.UNDEAD_RUSE);
-            spawnAllies(player, enemy, AllyType.ZOMBIE, power * 2);
+            cooled.put(CEnchantments.UNDEAD_RUSE, undeadRuse.cooldownSeconds());
+            spawnAllies(player, enemy, AllyType.ZOMBIE, power * undeadRuse.countPerLevel(), undeadRuse.durationSeconds());
         }
 
         if (canSummon(player, CEnchantments.INFESTATION, slot, fired) && EnchantUtils.isEventActive(CEnchantments.INFESTATION, player, item, enchants)) {
             int power = enchants.get(CEnchantments.INFESTATION.getEnchantment());
             final int count = power * settings.infestation().countPerLevel();
             fired.add(pieceKey(CEnchantments.INFESTATION, slot));
-            cooled.add(CEnchantments.INFESTATION);
+            cooled.put(CEnchantments.INFESTATION, settings.infestation().cooldownSeconds());
             spawnAllies(player, enemy, AllyType.ENDERMITE, count, settings.infestation().durationSeconds());
             spawnAllies(player, enemy, AllyType.SILVERFISH, count, settings.infestation().durationSeconds());
         }
@@ -206,10 +209,6 @@ public class AllyEnchantments implements Listener {
         this.allyManager.forceRemoveAllies(event.getPlayer());
     }
 
-    private void spawnAllies(Player player, LivingEntity enemy, AllyType allyType, int amount) {
-        spawnAllies(player, enemy, allyType, amount, 60);
-    }
-
     private void spawnAllies(Player player, LivingEntity enemy, AllyType allyType, int amount, int durationSeconds) {
         for (int i = 0; i < amount; i++) {
             AllyMob ally = new AllyMob(player, allyType);
@@ -218,9 +217,9 @@ public class AllyEnchantments implements Listener {
         }
     }
 
-    private void markCoolDown(Player player, CEnchantments enchant) {
+    private void markCoolDown(Player player, CEnchantments enchant, int cooldownSeconds) {
         Calendar coolDown = Calendar.getInstance();
-        coolDown.add(Calendar.MINUTE, 2);
+        coolDown.add(Calendar.SECOND, cooldownSeconds);
 
         this.allyCoolDown.put(coolDownKey(player, enchant), coolDown);
     }

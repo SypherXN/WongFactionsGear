@@ -16,7 +16,8 @@ import java.util.List;
  * workaround: Paper 26.1.2 sends entity motion as a full-range Vec3
  * (MC-299627 removed the old ±3.9 packing clamp in 25w32a).</p>
  */
-public record RocketEscapeSettings(double triggerPp, List<Double> velocity, List<Double> cooldownSeconds) {
+public record RocketEscapeSettings(double triggerPp, List<Double> velocity, List<Double> cooldownSeconds,
+                                   double fallImmunitySeconds, int healTicks, double healPerTick) {
 
     public static final int MAX_LEVEL = 3;
 
@@ -39,6 +40,18 @@ public record RocketEscapeSettings(double triggerPp, List<Double> velocity, List
         triggerPp = TuningConfig.BowValues.checkedNumber(triggerPp, 0.0, 100.0);
         velocity = TuningConfig.BowValues.checkedTable(velocity, MAX_LEVEL, 0.0, MAX_VELOCITY);
         cooldownSeconds = TuningConfig.BowValues.checkedTable(cooldownSeconds, MAX_LEVEL, 0.0, 3_600.0);
+        fallImmunitySeconds = TuningConfig.BowValues.checkedNumber(fallImmunitySeconds, 0.0, 600.0);
+        healTicks = (int) TuningConfig.BowValues.checkedNumber(healTicks, 0.0, 1200.0);
+        healPerTick = TuningConfig.BowValues.checkedNumber(healPerTick, 0.0, 20.0);
+    }
+
+    /** Keeps the three-value signature: the fixed immunity window and heal. */
+    public RocketEscapeSettings(final double triggerPp, final List<Double> velocity, final List<Double> cooldownSeconds) {
+        this(triggerPp, velocity, cooldownSeconds, FALL_IMMUNITY_NANOS / 1_000_000_000.0, HEAL_TICKS, HEAL_PER_TICK);
+    }
+
+    public long fallImmunityNanos() {
+        return Math.round(this.fallImmunitySeconds * 1_000_000_000.0);
     }
 
     /** Health at or below the trigger cut; a dead or max-less wearer never triggers. */

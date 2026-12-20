@@ -499,7 +499,7 @@ final class ArmorWornRuns {
         final boolean landed = SyntheticHit.damage(wearer, target, settings.damageHp());
 
         if (landed && settings.applySlowness()) {
-            target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, settings.slownessTicks(), 0));
+            target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, settings.slownessTicks(), settings.slownessAmplifier()));
         }
     }
 

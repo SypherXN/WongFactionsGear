@@ -160,10 +160,10 @@ class SwordEnchantLogicTest {
         assertTrue(paralyze.contains("PotionEffectType.MINING_FATIGUE, paralyze.durationTicks(), paralyze.amplifier()"),
                 "Paralyze applies tuned Mining Fatigue");
         assertTrue(paralyze.contains("EntityDamageEvent.DamageCause.MAGIC")
-                && paralyze.contains("5D"), "Paralyze keeps its 5 HP magic burst");
+                && paralyze.contains("paralyze.damageHp()"), "Paralyze keeps its tuned magic burst");
         assertFalse(paralyze.contains("PotionEffectType.SLOWNESS"), "Paralyze no longer applies Slowness");
 
-        assertTrue(iceAspect.contains("PotionEffectType.SLOWNESS, IceAspectSettings.DURATION_TICKS, iceAspectLevel"),
+        assertTrue(iceAspect.contains("PotionEffectType.SLOWNESS, iceAspect.durationTicks(), iceAspectLevel"),
                 "Ice Aspect stays the level-scaled slow");
         assertFalse(iceAspect.contains("MINING_FATIGUE"), "Ice Aspect never adds Mining Fatigue");
 
@@ -476,8 +476,8 @@ class SwordEnchantLogicTest {
         final int schedule = body.indexOf("victim.getScheduler().runDelayed(");
         assertTrue(body.contains("doubleStrike.claim(this.doubleStrikeCooldowns, strike.attackerId(), now)"));
         assertTrue(reject >= 0 && reject < claim && claim < schedule);
-        assertTrue(body.contains("strike.amount() * DoubleStrikeSettings.SECOND_HIT_FRACTION"),
-                "the separate hit carries half the captured base damage");
+        assertTrue(body.contains("strike.amount() * doubleStrike.secondHitFraction()"),
+                "the separate hit carries the configured share of the captured base damage");
         final int damage = body.indexOf("victim.damage(amount, attacker);");
         assertTrue(schedule >= 0 && schedule < damage, "the second hit runs from the next-tick scheduler task");
         assertTrue(body.contains("}, null, 1L);"), "the second hit is delayed one tick");
@@ -608,7 +608,7 @@ class SwordEnchantLogicTest {
         final int cooldown = damage.indexOf("!iceAspect.onCooldown(");
         final int roll = damage.indexOf("EnchantUtils.isEventActive(CEnchantments.ICE_ASPECT");
         final int claim = damage.indexOf("iceAspect.claim(");
-        final int effect = damage.indexOf("new PotionEffect(PotionEffectType.SLOWNESS, IceAspectSettings.DURATION_TICKS, iceAspectLevel)");
+        final int effect = damage.indexOf("new PotionEffect(PotionEffectType.SLOWNESS, iceAspect.durationTicks(), iceAspectLevel)");
 
         assertTrue(cooldown > 0 && roll > cooldown && claim > roll && effect > claim,
                 "Ice Aspect skips the roll on cooldown and claims only after a successful roll");

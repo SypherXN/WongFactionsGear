@@ -17,7 +17,7 @@ public record ForkEnchantSettings(
         Prospector prospector, Bounty bounty, Magnet magnet, Overdraw overdraw,
         StraightShot straightShot, Tether tether, Trap trap, Quickdraw quickdraw, Bulwark bulwark,
         Undying undying, Tenacity tenacity, Stripper stripper, Wade wade, Ninja ninja, Lightning lightning,
-        ScaledEffect blind, ScaledEffect featherweight, Effect paralyze, ScaledEffect poison,
+        ScaledEffect blind, ScaledEffect featherweight, Paralyze paralyze, ScaledEffect poison,
         Revenge revenge, Charge charge, Recover recover, Cursed confusion
 ) {
     public static final ForkEnchantSettings DEFAULTS = load(path -> null, warning -> {});
@@ -56,7 +56,11 @@ public record ForkEnchantSettings(
     }
 
     public record Nursery(double healHp, int intervalTicks) {}
-    public record Summon(int countPerLevel, int durationSeconds) {}
+    public record Summon(int countPerLevel, int durationSeconds, int cooldownSeconds) {
+        public Summon(final int countPerLevel, final int durationSeconds) {
+            this(countPerLevel, durationSeconds, 120);
+        }
+    }
     public record BattleCry(double radius, double strength, double verticalOffset) {}
     public record Cursed(int baseDurationSeconds, int amplifier) {
         public int durationTicks(int level) {
@@ -73,7 +77,14 @@ public record ForkEnchantSettings(
         }
     }
     public record Revenge(Effect speed, Effect regeneration, Effect haste) {}
-    public record Charge(Effect speed) {}
+    public record Charge(Effect speed, int radiusPerLevel) {
+        public Charge(final Effect speed) {
+            this(speed, 1);
+        }
+    }
+
+    /** Paralyze: Mining Fatigue on the victim plus a magic burst around it. */
+    public record Paralyze(int durationTicks, int amplifier, double radius, double damageHp) {}
     public record Recover(Effect absorption, Effect regeneration) {}
     public record TreeFeller(int horizontalRadius, int logLimitPerLevel) {}
     public record Boom(double radius, double damageHp, double knockbackStrength, double knockbackUpward) {}
@@ -414,8 +425,10 @@ public record ForkEnchantSettings(
                         read.amplifier("Blind", 0)),
                 new ScaledEffect(read.integer("Featherweight", "Duration-Ticks", 100, 1, 12000),
                         read.amplifier("Featherweight", 0)),
-                new Effect(read.integer("Paralyze", "Duration-Ticks", 60, 1, 12000),
-                        read.amplifier("Paralyze", 2)),
+                new Paralyze(read.integer("Paralyze", "Duration-Ticks", 60, 1, 12000),
+                        read.amplifier("Paralyze", 2),
+                        read.number("Paralyze", "Radius", 2, .5, 16),
+                        read.number("Paralyze", "Damage-HP", 5, 0, 100)),
                 new ScaledEffect(read.integer("Poison", "Duration-Ticks", 100, 1, 12000),
                         read.amplifier("Poison", 1)),
                 new Revenge(
@@ -426,7 +439,8 @@ public record ForkEnchantSettings(
                         new Effect(read.integer("Revenge", "Haste-Duration-Ticks", 100, 1, 12000),
                                 read.integer("Revenge", "Haste-Amplifier", 1, 0, 255))),
                 new Charge(new Effect(read.integer("Charge", "Speed-Duration-Ticks", 200, 1, 12000),
-                        read.integer("Charge", "Speed-Amplifier", 1, 0, 255))),
+                        read.integer("Charge", "Speed-Amplifier", 1, 0, 255)),
+                        read.integer("Charge", "Radius-Per-Level", 1, 0, 8)),
                 new Recover(
                         new Effect(read.integer("Recover", "Absorption-Duration-Ticks", 160, 1, 12000),
                                 read.integer("Recover", "Absorption-Amplifier", 2, 0, 255)),
@@ -444,7 +458,8 @@ public record ForkEnchantSettings(
 
         private Summon summon(String enchant, int count) {
             return new Summon(integer(enchant, "Count-Per-Level", count, 1, 8),
-                    integer(enchant, "Duration-Seconds", 60, 1, 600));
+                    integer(enchant, "Duration-Seconds", 60, 1, 600),
+                    integer(enchant, "Cooldown-Seconds", 120, 0, 3600));
         }
 
         private double radius(String enchant) {

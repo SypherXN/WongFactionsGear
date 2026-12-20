@@ -9,6 +9,7 @@ import dev.sypherxn.customenchantments.paper.api.events.MassBlockBreakEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -103,7 +104,9 @@ public class ShovelEnchantments implements Listener {
         final int level = this.enchantmentBookSettings.useUnsafeEnchantments()
                 ? storedLevel : Math.min(storedLevel, excavator.getMaxLevel());
 
-        final HashSet<Block> blockList = getBlocks(initialBlock.getLocation(), face, level - 1);
+        final var excavatorSettings = TuningConfig.classic().excavator();
+        final HashSet<Block> blockList = getBlocks(initialBlock.getLocation(), face,
+                (level - 1) * excavatorSettings.extraDepthPerLevel(), excavatorSettings.areaRadius());
         this.blocks.remove(player.getUniqueId());
 
         blockList.removeIf(block -> !Bukkit.isOwnedByCurrentRegion(block.getLocation()));
@@ -138,38 +141,38 @@ public class ShovelEnchantments implements Listener {
         return event.isCancelled();
     }
 
-    private HashSet<Block> getBlocks(final Location loc, final BlockFace blockFace, final Integer depth) {
+    private HashSet<Block> getBlocks(final Location loc, final BlockFace blockFace, final Integer depth, final int radius) {
         final Location loc2 = loc.clone();
 
         switch (blockFace) {
             case SOUTH -> {
-                loc.add(-1, 1, -depth);
-                loc2.add(1, -1, 0);
+                loc.add(-radius, radius, -depth);
+                loc2.add(radius, -radius, 0);
             }
 
             case WEST -> {
-                loc.add(depth, 1, -1);
-                loc2.add(0, -1, 1);
+                loc.add(depth, radius, -radius);
+                loc2.add(0, -radius, radius);
             }
 
             case EAST -> {
-                loc.add(-depth, 1, 1);
-                loc2.add(0, -1, -1);
+                loc.add(-depth, radius, radius);
+                loc2.add(0, -radius, -radius);
             }
 
             case NORTH -> {
-                loc.add(1, 1, depth);
-                loc2.add(-1, -1, 0);
+                loc.add(radius, radius, depth);
+                loc2.add(-radius, -radius, 0);
             }
 
             case UP -> {
-                loc.add(-1, -depth, -1);
-                loc2.add(1, 0, 1);
+                loc.add(-radius, -depth, -radius);
+                loc2.add(radius, 0, radius);
             }
 
             case DOWN -> {
-                loc.add(1, depth, 1);
-                loc2.add(-1, 0, -1);
+                loc.add(radius, depth, radius);
+                loc2.add(-radius, 0, -radius);
             }
 
             default -> {}

@@ -6,6 +6,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.KillAuraLogic;
+import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import com.bgsoftware.wildstacker.api.events.EntityUnstackEvent;
 import com.bgsoftware.wildstacker.api.objects.StackedEntity;
@@ -80,7 +81,7 @@ public class KillAuraListener implements Listener {
             return;
         }
 
-        final int extra = KillAuraLogic.extraKills(level, stackAmount, event.getAmount());
+        final int extra = KillAuraLogic.extraKills(level, TuningConfig.classic().killAura().extraKillsPerLevel(), stackAmount, event.getAmount());
         if (extra <= 0) return;
 
         // Roll last so a proc is never spent on a stack with nothing left to take.

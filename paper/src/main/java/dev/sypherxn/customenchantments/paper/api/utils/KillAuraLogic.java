@@ -7,7 +7,11 @@ public final class KillAuraLogic {
     private KillAuraLogic() {}
 
     public static int extraKills(int level, int stackAmount, int amount) {
-        return (int) Math.max(0, Math.min(level, (long) stackAmount - amount));
+        return extraKills(level, 1, stackAmount, amount);
+    }
+
+    public static int extraKills(int level, int extraKillsPerLevel, int stackAmount, int amount) {
+        return (int) Math.max(0, Math.min((long) level * extraKillsPerLevel, (long) stackAmount - amount));
     }
 
     /** WildStacker cannot report why a stack unstacked, so a kill is only trusted when it is recent. */

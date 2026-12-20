@@ -381,8 +381,9 @@ public class Methods {
         spawnExplodeParticles(player.getWorld(), location);
 
         final UUID uuid = player.getUniqueId();
+        final var blast = TuningConfig.classic().selfDestruct();
 
-        for (final Entity entity : getNearbyEntities(3D, player)) {
+        for (final Entity entity : getNearbyEntities(blast.radius(), player)) {
             if (!isBlastCandidate(entity)) continue;
 
             if (entity.getType() == EntityType.ITEM) { //todo() why?
@@ -399,9 +400,10 @@ public class Methods {
 
             if (uuid.equals(entityUUID)) continue;
 
-            livingEntity.damage(5D);
+            livingEntity.damage(blast.damageHp());
 
-            livingEntity.setVelocity(livingEntity.getLocation().toVector().subtract(vector).normalize().multiply(1).setY(.5));
+            livingEntity.setVelocity(livingEntity.getLocation().toVector().subtract(vector).normalize()
+                    .multiply(blast.knockbackStrength()).setY(blast.knockbackUpward()));
         }
     }
 
@@ -526,7 +528,7 @@ public class Methods {
             final Location location = entity.getLocation();
 
             if (this.support.isCombatEnabled(location) && !this.support.isFriendly(damager, entity)) {
-                entity.damage(5D);
+                entity.damage(damageByEntityEvent.getDamage());
             }
         } finally {
             EventUtils.removeIgnoredEvent(damageByEntityEvent);

@@ -55,7 +55,7 @@ class RageEnchantLogicTest {
         assertTrue(rage.contains("HitAccumulator.multiply(event, cePlayer.getRageMultiplier());"));
         assertTrue(rage.contains("gainedRageMultiplier("));
         assertTrue(rage.contains("final double rageMax = this.customManager.getRageMaxLevel();"));
-        assertTrue(rage.contains("}.runDelayed(40));"));
+        assertTrue(rage.contains("}.runDelayed(TuningConfig.classic().rage().decayTicks()));"));
 
         // Nothing of Rage's hit logic may remain in the per-weapon handlers.
         for (final String source : new String[]{sword, axe, bow}) {

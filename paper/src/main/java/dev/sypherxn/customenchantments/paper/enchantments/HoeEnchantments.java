@@ -102,7 +102,7 @@ public class HoeEnchantments implements Listener {
 
                         if (soil.getType() != Material.FARMLAND && soil.getType() != Material.SOUL_SAND) soil.setType(Material.FARMLAND);
 
-                        if (soil.getType() != Material.SOUL_SAND && isWaterNearby(soil, 4)) {
+                        if (soil.getType() != Material.SOUL_SAND && isWaterNearby(soil, TuningConfig.classic().tiller().hydrationRadius())) {
                             this.cropSupport.hydrateCrop(soil.getState());
                         }
 
@@ -232,7 +232,7 @@ public class HoeEnchantments implements Listener {
     private List<Block> getAreaCrops(Block block, BlockFace blockFace) {
         List<Block> blockList = new ArrayList<>();
 
-        for (Block crop : getAreaBlocks(block, blockFace, 1)) { // Radius of 1 is 3x3
+        for (Block crop : getAreaBlocks(block, blockFace, TuningConfig.classic().harvester().areaRadius())) { // Radius of 1 is 3x3
             if (crop.equals(block)) continue; // The broken origin crop drops from its own event.
             // Each crop's own age decides, not the block that was clicked.
             if (this.harvesterCrops.contains(crop.getType()) && this.cropSupport.isCropGrown(crop.getState(false))) {
@@ -246,7 +246,7 @@ public class HoeEnchantments implements Listener {
     private List<Block> getSoil(Player player, Block block) {
         List<Block> soilBlocks = new ArrayList<>();
 
-        for (Block soil : getAreaBlocks(block, 1)) {
+        for (Block soil : getAreaBlocks(block, TuningConfig.classic().tiller().areaRadius())) {
             if (soil.getType() == Material.GRASS_BLOCK || soil.getType() == Material.DIRT || soil.getType() == Material.SOUL_SAND || soil.getType() == Material.FARMLAND) {
 
                 BlockBreakEvent useEvent = new BlockBreakEvent(soil, player);

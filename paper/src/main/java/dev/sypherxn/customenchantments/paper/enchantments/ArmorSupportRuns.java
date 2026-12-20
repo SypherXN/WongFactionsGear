@@ -339,15 +339,22 @@ final class ArmorSupportRuns {
     void startRocketEscapeHeal(final Player wearer) {
         if (this.stopped.getAsBoolean() || wearer.isDead() || !wearer.isValid()) return;
 
+        final RocketEscapeSettings settings = TuningConfig.rocketEscape();
         final UUID id = wearer.getUniqueId();
+
+        if (settings.healTicks() <= 0 || settings.healPerTick() <= 0.0) {
+            stopRocketEscapeHeal(id);
+            return;
+        }
+
         final long epoch = this.reloadEpoch.getAsLong();
         final SupportRun run = new SupportRun();
         final SupportRun previous = this.rocketHealRuns.put(id, run);
 
         if (previous != null && previous.task != null) previous.task.cancel();
 
-        scheduleSupportRun(wearer, id, this.rocketHealRuns, run, RocketEscapeSettings.HEAL_TICKS,
-                () -> this.reloadEpoch.getAsLong() == epoch, age -> heal(wearer, RocketEscapeSettings.HEAL_PER_TICK));
+        scheduleSupportRun(wearer, id, this.rocketHealRuns, run, settings.healTicks(),
+                () -> this.reloadEpoch.getAsLong() == epoch, age -> heal(wearer, settings.healPerTick()));
     }
 
     void stopRocketEscapeHeal(final UUID id) {

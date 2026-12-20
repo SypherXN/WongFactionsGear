@@ -218,7 +218,7 @@ final class ArmorPlagueBursts {
             // Fill a gap only: an existing Poison, from any source, is never overwritten.
             if (!PlagueCarrierSettings.mayPoison(target.hasPotionEffect(PotionEffectType.POISON))) continue;
 
-            target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, settings.poisonTicks(), 0));
+            target.addPotionEffect(new PotionEffect(PotionEffectType.POISON, settings.poisonTicks(), settings.poisonAmplifier()));
         }
     }
 

@@ -8,7 +8,7 @@ import java.util.function.Consumer;
  * Validated Ice Aspect tuning. A successful proc can occur at most once per
  * {@code cooldownSeconds} per attacker. Pure data and math, no Bukkit types.
  */
-public record IceAspectSettings(double cooldownSeconds) {
+public record IceAspectSettings(double cooldownSeconds, int durationTicks) {
 
     public static final int DURATION_TICKS = 3 * 20;
     public static final IceAspectSettings DEFAULTS = new IceAspectSettings(2.0 * DURATION_TICKS / 20.0);
@@ -17,6 +17,14 @@ public record IceAspectSettings(double cooldownSeconds) {
         if (!(cooldownSeconds >= 0.0 && cooldownSeconds <= 600.0)) {
             throw new IllegalArgumentException("Invalid CosmicEnchants.IceAspect.Cooldown-Seconds value '" + cooldownSeconds + "'");
         }
+        if (durationTicks < 1 || durationTicks > 12000) {
+            throw new IllegalArgumentException("Invalid CosmicEnchants.IceAspect.Duration-Ticks value '" + durationTicks + "'");
+        }
+    }
+
+    /** Keeps the cooldown-only signature; the slow lasts {@link #DURATION_TICKS}. */
+    public IceAspectSettings(final double cooldownSeconds) {
+        this(cooldownSeconds, DURATION_TICKS);
     }
 
     public long cooldownMillis() {
@@ -52,12 +60,29 @@ public record IceAspectSettings(double cooldownSeconds) {
     }
 
     public static IceAspectSettings validated(final double cooldownSeconds, final Consumer<String> warn) {
+        return validated(cooldownSeconds, DURATION_TICKS, warn);
+    }
+
+    public static IceAspectSettings validated(final double cooldownSeconds, final int durationTicks, final Consumer<String> warn) {
+        double cooldown = cooldownSeconds;
+        int duration = durationTicks;
+
         try {
-            return new IceAspectSettings(cooldownSeconds);
+            new IceAspectSettings(cooldown, DURATION_TICKS);
         } catch (final IllegalArgumentException exception) {
             if (warn != null) warn.accept(exception.getMessage() + "; using " + DEFAULTS.cooldownSeconds() + ".");
 
-            return DEFAULTS;
+            cooldown = DEFAULTS.cooldownSeconds();
         }
+
+        try {
+            new IceAspectSettings(DEFAULTS.cooldownSeconds(), duration);
+        } catch (final IllegalArgumentException exception) {
+            if (warn != null) warn.accept(exception.getMessage() + "; using " + DEFAULTS.durationTicks() + ".");
+
+            duration = DEFAULTS.durationTicks();
+        }
+
+        return new IceAspectSettings(cooldown, duration);
     }
 }

@@ -136,17 +136,19 @@ public class ToolEnchantments implements Listener {
         ItemStack item = this.methods.getItemInHand(player);
         Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
 
-        int potionTime = 5 * 20;
-
         if (isToolEnchantActive(CEnchantments.HASTE, player, item, enchantments)) {
+            final var haste = TuningConfig.classic().haste();
             int power = enchantments.get(CEnchantments.HASTE.getEnchantment());
             player.removePotionEffect(PotionEffectType.HASTE);
-            player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, potionTime, power - 1));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, haste.durationTicks(),
+                    Math.max(0, Math.min(255, haste.baseAmplifier() + power - 1))));
         }
 
         if (isToolEnchantActive(CEnchantments.OXYGENATE, player, item, enchantments)) {
+            final var oxygenate = TuningConfig.classic().oxygenate();
             player.removePotionEffect(PotionEffectType.WATER_BREATHING);
-            player.addPotionEffect(new PotionEffect(PotionEffectType.WATER_BREATHING, potionTime, 5));
+            player.addPotionEffect(new PotionEffect(PotionEffectType.WATER_BREATHING, oxygenate.durationTicks(),
+                    oxygenate.amplifier()));
         }
     }
 

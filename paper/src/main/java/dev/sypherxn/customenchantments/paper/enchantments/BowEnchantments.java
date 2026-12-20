@@ -964,7 +964,8 @@ public class BowEnchantments implements Listener {
 
         // Operators get no guaranteed proc; isEventActive rolls the chance and honours <name>.deny.
         if (EnchantUtils.isEventActive(CEnchantments.HEALING, shooter, bow, enchantments)) {
-            final int heal = 1 + storedLevel(CEnchantments.HEALING, enchantments);
+            final var healing = TuningConfig.classic().healing();
+            final double heal = healing.baseHealHp() + healing.healPerLevelHp() * storedLevel(CEnchantments.HEALING, enchantments);
 
             // One tick later: a hit that is not cancelled applies its damage first, and healing before it
             // would be wasted on a full-health ally.

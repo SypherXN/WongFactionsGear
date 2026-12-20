@@ -39,6 +39,13 @@ class TuningConfigTest {
             "Stripper", "Wade", "Ninja", "Lightning",
             "Blind", "Featherweight", "Paralyze", "Poison", "Recover", "Confusion");
 
+    /** Classic enchants whose hardcoded gameplay numbers ship as {@code Tuning} and load through ClassicEnchantSettings. */
+    private static final Set<String> CLASSIC_KEYS = Set.of(
+            "Skill Swipe", "Nutrition", "Obliterate", "Insomnia", "Inquisitive", "Berserk", "Ravenous",
+            "Piercing", "Snare", "Venom", "Poison Shot", "Healing", "Rage", "Guardians", "Undead Ruse", "Kill Aura",
+            "Shockwave", "Enlightened", "Molten", "Diminish", "Cactus", "Leadership", "Self Destruct", "Frozen",
+            "Poisoned", "Voodoo", "Haste", "Oxygenate", "Experience", "Detonate", "Excavator", "Tiller", "Harvester");
+
     /** The map is hand-written on purpose: a rename that breaks it must fail here, not at runtime. */
     private static Map<String, String> expected() {
         final Map<String, String> expected = new LinkedHashMap<>();
@@ -143,6 +150,7 @@ class TuningConfigTest {
 
         final Set<String> expectedBlocks = new HashSet<>(map.values());
         expectedBlocks.addAll(FORK_KEYS);
+        expectedBlocks.addAll(CLASSIC_KEYS);
         assertEquals(expectedBlocks, blocksWithTuning, "every mapped key ships exactly one Tuning block");
 
         for (final String key : expectedBlocks) {
@@ -151,9 +159,126 @@ class TuningConfigTest {
             assertFalse(assertInstanceOf(Map.class, block.get("Tuning"), key).isEmpty(), key + ".Tuning must not be empty");
         }
 
-        // KillAura shipped as an empty config.yml block, so it needs no Tuning block.
+        // KillAura shipped as an empty config.yml block, so it has no legacy section to map, but it now
+        // ships a Tuning block of its own that ClassicEnchantSettings reads.
         assertFalse(map.containsValue("Kill Aura"));
-        assertFalse(assertInstanceOf(Map.class, enchantments.get("Kill Aura"), "Kill Aura").containsKey("Tuning"));
+        assertTrue(CLASSIC_KEYS.contains("Kill Aura"));
+        assertFalse(assertInstanceOf(Map.class,
+                assertInstanceOf(Map.class, enchantments.get("Kill Aura"), "Kill Aura").get("Tuning")).isEmpty());
+    }
+
+    @Test
+    void classicSettingsMatchShippedValuesAndReadEveryKeyThroughSource() throws IOException {
+        final Map<String, Object> moved = new HashMap<>();
+        flatten("Enchantments.", enchantments(), moved);
+        final Set<String> shippedKeys = new HashSet<>();
+        moved.forEach((path, value) -> {
+            if (CLASSIC_KEYS.stream().anyMatch(enchant -> path.startsWith("Enchantments." + enchant + ".Tuning."))) {
+                shippedKeys.add(path);
+            }
+        });
+        final List<String> warnings = new ArrayList<>();
+        final var source = new TuningConfig.Source(path -> null, path -> false, moved::get, moved::containsKey, warnings::add);
+        final ClassicEnchantSettings settings = ClassicEnchantSettings.load(path -> {
+            assertTrue(shippedKeys.remove(path), "missing or repeated classic key: " + path);
+            return source.get(path);
+        }, warnings::add);
+
+        assertTrue(shippedKeys.isEmpty(), shippedKeys.toString());
+        assertEquals(ClassicEnchantSettings.DEFAULTS, settings);
+        assertEquals(new ClassicEnchantSettings.Insomnia(60, 1, 1, 0), settings.insomnia());
+        assertEquals(new ClassicEnchantSettings.Allies(2, 60, 120), settings.undeadRuse());
+        assertEquals(new ClassicEnchantSettings.SelfDestruct(3.0, 5.0, 1.0, 0.5), settings.selfDestruct());
+        assertEquals(new ClassicEnchantSettings.Effect(100, 5), settings.oxygenate());
+        assertEquals(new ClassicEnchantSettings.Tiller(1, 4), settings.tiller());
+        assertEquals(new ClassicEnchantSettings.KillAura(1), settings.killAura());
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
+    void classicSettingsAcceptOverridesAndWarnOnceForInvalidValues() {
+        final Map<String, Object> moved = Map.ofEntries(
+                Map.entry("Enchantments.Piercing.Tuning.Damage-Multiplier", 3.0),
+                Map.entry("Enchantments.Insomnia.Tuning.Duration-Ticks", 80),
+                Map.entry("Enchantments.Insomnia.Tuning.Slowness-Amplifier", 256),
+                Map.entry("Enchantments.Rage.Tuning.Decay-Ticks", "soon"),
+                Map.entry("Enchantments.Detonate.Tuning.Area-Radius", 6),
+                Map.entry("Enchantments.Leadership.Tuning.Base-Radius", Double.NaN),
+                Map.entry("Enchantments.Guardians.Tuning.Count-Per-Level", 2.5),
+                Map.entry("Enchantments.Harvester.Tuning.Area-Radius", 2));
+        final List<String> warnings = new ArrayList<>();
+        final ClassicEnchantSettings settings = ClassicEnchantSettings.load(moved::get, warnings::add);
+        final ClassicEnchantSettings defaults = ClassicEnchantSettings.DEFAULTS;
+
+        assertEquals(3.0, settings.piercing().damageMultiplier(), EPS);
+        assertEquals(80, settings.insomnia().durationTicks());
+        assertEquals(2, settings.harvester().areaRadius());
+        assertEquals(defaults.insomnia().slownessAmplifier(), settings.insomnia().slownessAmplifier());
+        assertEquals(defaults.rage(), settings.rage());
+        assertEquals(defaults.detonate(), settings.detonate());
+        assertEquals(defaults.leadership(), settings.leadership());
+        assertEquals(defaults.guardians(), settings.guardians());
+        assertEquals(5, warnings.size(), warnings.toString());
+        assertTrue(warnings.stream().allMatch(warning -> warning.startsWith("Invalid Enchantments.")), warnings.toString());
+    }
+
+    @Test
+    void extendedSettingsReadTheirNewShippedKeysAndEqualTheDefaults() throws Exception {
+        final org.bukkit.configuration.file.YamlConfiguration legacy = new org.bukkit.configuration.file.YamlConfiguration();
+        final org.bukkit.configuration.file.YamlConfiguration shipped = new org.bukkit.configuration.file.YamlConfiguration();
+        legacy.loadFromString(read("src/main/resources/config.yml"));
+        shipped.loadFromString(read("src/main/resources/Enchantments.yml"));
+        final List<String> warnings = new ArrayList<>();
+
+        TuningConfig.load(legacy, shipped, warnings::add);
+
+        assertEquals(IceAspectSettings.DEFAULTS, TuningConfig.iceAspect());
+        assertEquals(60, TuningConfig.iceAspect().durationTicks());
+        assertEquals(DoubleStrikeSettings.DEFAULTS, TuningConfig.doubleStrike());
+        assertEquals(0.5, TuningConfig.doubleStrike().secondHitFraction(), EPS);
+        assertEquals(PummelSettings.DEFAULTS, TuningConfig.pummel());
+        assertEquals(32, TuningConfig.pummel().maxTargets());
+        assertEquals(StormcallerSettings.DEFAULTS, TuningConfig.stormcaller());
+        assertEquals(2.0, TuningConfig.stormcaller().radius(), EPS);
+        assertEquals(5.0, TuningConfig.stormcaller().damageHp(), EPS);
+        assertEquals(SmokeBombSettings.DEFAULTS, TuningConfig.smokeBomb());
+        assertEquals(60, TuningConfig.smokeBomb().slownessDurationTicks());
+        assertEquals(1, TuningConfig.smokeBomb().slownessAmplifier());
+        assertEquals(60, TuningConfig.smokeBomb().blindnessDurationTicks());
+        assertEquals(0, TuningConfig.smokeBomb().blindnessAmplifier());
+        assertEquals(RocketEscapeSettings.DEFAULTS, TuningConfig.rocketEscape());
+        assertEquals(RocketEscapeSettings.FALL_IMMUNITY_NANOS, TuningConfig.rocketEscape().fallImmunityNanos());
+        assertEquals(RocketEscapeSettings.HEAL_TICKS, TuningConfig.rocketEscape().healTicks());
+        assertEquals(RocketEscapeSettings.HEAL_PER_TICK, TuningConfig.rocketEscape().healPerTick(), EPS);
+        assertEquals(DestructionSettings.DEFAULTS, TuningConfig.destruction());
+        assertEquals(0, TuningConfig.destruction().slownessAmplifier());
+        assertEquals(PlagueCarrierSettings.DEFAULTS, TuningConfig.plagueCarrier());
+        assertEquals(0, TuningConfig.plagueCarrier().poisonAmplifier());
+        assertEquals(EnderWalkerSettings.DEFAULTS, TuningConfig.enderWalker());
+        assertEquals(4, TuningConfig.enderWalker().minHealLevel());
+        assertEquals(ClassicEnchantSettings.DEFAULTS, TuningConfig.classic());
+        assertEquals(ForkEnchantSettings.DEFAULTS, TuningConfig.fork());
+        assertEquals(new ForkEnchantSettings.Paralyze(60, 2, 2.0, 5.0), TuningConfig.fork().paralyze());
+        assertEquals(1, TuningConfig.fork().charge().radiusPerLevel());
+        assertEquals(120, TuningConfig.fork().beeKeeper().cooldownSeconds());
+        assertEquals(120, TuningConfig.fork().infestation().cooldownSeconds());
+        assertEquals(120, TuningConfig.fork().tamer().cooldownSeconds());
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    @Test
+    void anOlderEnchantmentsFileWithoutTheNewKeysKeepsTheDefaultsSilently() throws Exception {
+        final org.bukkit.configuration.file.YamlConfiguration legacy = new org.bukkit.configuration.file.YamlConfiguration();
+        final org.bukkit.configuration.file.YamlConfiguration older = new org.bukkit.configuration.file.YamlConfiguration();
+        older.set("Enchantments.Stormcaller.Tuning.Cooldown-Seconds", 5.0);
+        final List<String> warnings = new ArrayList<>();
+
+        TuningConfig.load(legacy, older, warnings::add);
+
+        assertEquals(StormcallerSettings.DEFAULTS, TuningConfig.stormcaller());
+        assertEquals(ClassicEnchantSettings.DEFAULTS, TuningConfig.classic());
+        assertFalse(warnings.stream().anyMatch(warning -> warning.contains("Stormcaller.Tuning.Radius")
+                || warning.contains("Destruction.Tuning.Slowness-Amplifier")), warnings.toString());
     }
 
     @Test
@@ -191,6 +316,12 @@ class TuningConfigTest {
         assertEquals(2, settings.featherweight().amplifierAt(3));
         assertEquals(60, settings.paralyze().durationTicks());
         assertEquals(2, settings.paralyze().amplifier());
+        assertEquals(2.0, settings.paralyze().radius(), EPS);
+        assertEquals(5.0, settings.paralyze().damageHp(), EPS);
+        assertEquals(1, settings.charge().radiusPerLevel());
+        assertEquals(120, settings.beeKeeper().cooldownSeconds());
+        assertEquals(120, settings.infestation().cooldownSeconds());
+        assertEquals(120, settings.tamer().cooldownSeconds());
         assertEquals(100, settings.poison().durationTicks());
         assertEquals(1, settings.poison().amplifierAt(1));
         assertEquals(3, settings.poison().amplifierAt(3));

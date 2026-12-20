@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentMap;
  */
 public record PlagueCarrierSettings(double triggerPp, double rearmPp, double cooldownSeconds, double fuseSeconds,
                                     double explosionRadius, double explosionDamageHp, double poisonRadius,
-                                    double poisonSeconds) {
+                                    double poisonSeconds, int poisonAmplifier) {
 
     public static final int MAX_LEVEL = 8;
 
@@ -50,6 +50,16 @@ public record PlagueCarrierSettings(double triggerPp, double rearmPp, double coo
         explosionDamageHp = TuningConfig.BowValues.checkedNumber(explosionDamageHp, 0.0, 100.0);
         poisonRadius = TuningConfig.BowValues.checkedNumber(poisonRadius, 0.5, 16.0);
         poisonSeconds = TuningConfig.BowValues.checkedNumber(poisonSeconds, 0.05, 600.0);
+        poisonAmplifier = (int) TuningConfig.BowValues.checkedNumber(poisonAmplifier, 0.0, 255.0);
+    }
+
+    /** Keeps the eight-value signature: Poison I. */
+    public PlagueCarrierSettings(final double triggerPp, final double rearmPp, final double cooldownSeconds,
+                                 final double fuseSeconds, final double explosionRadius,
+                                 final double explosionDamageHp, final double poisonRadius,
+                                 final double poisonSeconds) {
+        this(triggerPp, rearmPp, cooldownSeconds, fuseSeconds, explosionRadius, explosionDamageHp, poisonRadius,
+                poisonSeconds, 0);
     }
 
     /**

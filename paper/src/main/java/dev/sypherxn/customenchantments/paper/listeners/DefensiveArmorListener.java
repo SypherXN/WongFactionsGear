@@ -7,6 +7,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.BowBlastContext;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
+import dev.sypherxn.customenchantments.paper.api.utils.EnderWalkerSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import dev.sypherxn.customenchantments.paper.enchantments.ArmorEnchantments;
@@ -145,7 +146,7 @@ public class DefensiveArmorListener implements Listener {
         final int level = activeLevel(wearer, CEnchantments.ENDER_WALKER, wearer.getEquipment().getBoots());
         if (level < 1) return;
         event.setCancelled(true);
-        if (level < 4 || level > 5) return;
+        if (level < TuningConfig.enderWalker().minHealLevel() || level > EnderWalkerSettings.MAX_HEAL_LEVEL) return;
 
         final AttributeInstance attribute = wearer.getAttribute(Attribute.MAX_HEALTH);
         if (attribute == null) return;

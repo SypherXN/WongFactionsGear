@@ -12,7 +12,7 @@ import java.util.function.Supplier;
  * <p>The constructor throws {@link IllegalArgumentException} on a bad value;
  * {@link #validated} turns that into one warning per bad key plus the default.</p>
  */
-public record PummelSettings(double radius, int amplifier, List<Double> durationSeconds) {
+public record PummelSettings(double radius, int amplifier, List<Double> durationSeconds, int maxTargets) {
 
     public static final int MAX_LEVEL = 3;
     public static final int MAX_TARGETS = 32;
@@ -23,6 +23,12 @@ public record PummelSettings(double radius, int amplifier, List<Double> duration
         radius = checkRadius(radius);
         amplifier = checkAmplifier(amplifier);
         durationSeconds = checkDurations(durationSeconds);
+        maxTargets = checkMaxTargets(maxTargets);
+    }
+
+    /** Keeps the three-value signature; the proc hits up to {@link #MAX_TARGETS} enemies. */
+    public PummelSettings(final double radius, final int amplifier, final List<Double> durationSeconds) {
+        this(radius, amplifier, durationSeconds, MAX_TARGETS);
     }
 
     /**
@@ -43,13 +49,30 @@ public record PummelSettings(double radius, int amplifier, List<Double> duration
             final List<Double> durationSeconds,
             final Consumer<String> warn
     ) {
+        return validated(radius, amplifier, durationSeconds, MAX_TARGETS, warn);
+    }
+
+    public static PummelSettings validated(
+            final double radius,
+            final int amplifier,
+            final List<Double> durationSeconds,
+            final int maxTargets,
+            final Consumer<String> warn
+    ) {
         final PummelSettings fallback = DEFAULTS;
 
         return new PummelSettings(
                 orDefault(() -> checkRadius(radius), fallback.radius(), warn),
                 orDefault(() -> checkAmplifier(amplifier), fallback.amplifier(), warn),
-                orDefault(() -> checkDurations(durationSeconds), fallback.durationSeconds(), warn)
+                orDefault(() -> checkDurations(durationSeconds), fallback.durationSeconds(), warn),
+                orDefault(() -> checkMaxTargets(maxTargets), fallback.maxTargets(), warn)
         );
+    }
+
+    private static int checkMaxTargets(final int value) {
+        if (value < 1 || value > 256) throw bad("Max-Targets", value);
+
+        return value;
     }
 
     private static double checkRadius(final double value) {

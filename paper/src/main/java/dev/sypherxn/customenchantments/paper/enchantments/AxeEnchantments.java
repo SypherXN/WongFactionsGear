@@ -351,19 +351,22 @@ public class AxeEnchantments implements Listener {
 
         if (EnchantUtils.isEventActive(CEnchantments.BERSERK, damager, item, enchantments)) {
             final int berserkLevel = enchantments.get(CEnchantments.BERSERK.getEnchantment());
+            final var berserk = TuningConfig.classic().berserk();
             // Strength and Mining Fatigue share one amplifier per level (I-III).
-            final int berserkTicks = (berserkLevel + 5) * 20;
-            damager.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, berserkTicks, berserkLevel - 1));
-            damager.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, berserkTicks, berserkLevel - 1));
+            final int berserkTicks = (berserk.baseDurationSeconds() + berserk.durationPerLevelSeconds() * berserkLevel) * 20;
+            final int berserkAmplifier = Math.max(0, Math.min(255, berserk.baseAmplifier() + berserkLevel - 1));
+            damager.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, berserkTicks, berserkAmplifier));
+            damager.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, berserkTicks, berserkAmplifier));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.BLESSED, damager, item, enchantments)) removeBadPotions(damager);
 
-        if (EnchantUtils.isEventActive(CEnchantments.RAVENOUS, damager, item, enchantments) && damager.getFoodLevel() < 20) {
+        final var ravenous = TuningConfig.classic().ravenous();
+        if (EnchantUtils.isEventActive(CEnchantments.RAVENOUS, damager, item, enchantments) && damager.getFoodLevel() < ravenous.maxFood()) {
             // Restore real hunger from the current food level; saturation never sets the bar.
-            final int food = 2 * enchantments.get(CEnchantments.RAVENOUS.getEnchantment());
+            final int food = ravenous.foodPerLevel() * enchantments.get(CEnchantments.RAVENOUS.getEnchantment());
 
-            damager.setFoodLevel(Math.min(20, damager.getFoodLevel() + food));
+            damager.setFoodLevel(Math.min(ravenous.maxFood(), damager.getFoodLevel() + food));
         }
 
         if (EnchantUtils.isEventActive(CEnchantments.REKT, damager, item, enchantments)) HitAccumulator.multiply(event, TuningConfig.fork().rektMultiplier());
@@ -714,7 +717,7 @@ public class AxeEnchantments implements Listener {
         final double searchSquared = search * search;
         final double pummelSquared = pummelRadius * pummelRadius;
         final double cleaveSquared = cleaveRadius * cleaveRadius;
-        final int pummelLimit = PummelSettings.MAX_TARGETS - 1; // reserve the primary victim
+        final int pummelLimit = pummelSettings.maxTargets() - 1; // reserve the primary victim
         final PriorityQueue<NearbyTarget> pummelTargets = new PriorityQueue<>(Comparator.reverseOrder());
         final List<NearbyTarget> cleaveTargets = new ArrayList<>();
 
