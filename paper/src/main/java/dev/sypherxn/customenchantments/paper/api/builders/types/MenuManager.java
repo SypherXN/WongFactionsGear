@@ -30,11 +30,9 @@ public class MenuManager {
 
     private static final FusionPaper fusion = platform.getFusion();
 
-    private static final List<EnchantmentType> enchantmentTypes = new ArrayList<>();
+    private static volatile List<EnchantmentType> enchantmentTypes = List.of();
 
     public static void load() {
-        enchantmentTypes.clear();
-
         final FileConfiguration file = FileKeys.ENCHANTMENT_TYPES.getConfiguration();
 
         final ConfigurationSection section = file.getConfigurationSection("Types");
@@ -42,12 +40,18 @@ public class MenuManager {
         if (section == null) {
             fusion.log(Level.WARNING, "The types section cannot be found in enchantment-types.yml, It's possible the file is badly formatted!");
 
+            enchantmentTypes = List.of();
+
             return;
         }
 
+        final List<EnchantmentType> next = new ArrayList<>();
+
         for (String type : section.getKeys(false)) {
-            enchantmentTypes.add(new EnchantmentType(type));
+            next.add(new EnchantmentType(type));
         }
+
+        enchantmentTypes = List.copyOf(next);
     }
 
     public static List<EnchantmentType> getEnchantmentTypes() {

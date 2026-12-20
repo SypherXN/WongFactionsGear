@@ -44,7 +44,7 @@ public class KitCommand {
     public void reset(final CommandSender sender, @Suggestion("kits") final String kit, final Player player) {
         Optional.ofNullable(this.customManager.getGKitFromName(kit)).ifPresentOrElse(gkit -> {
             this.customManager.getCEPlayer(player.getUniqueId()).ifPresent(cePlayer -> {
-                cePlayer.removeCoolDown(gkit);
+                this.customManager.resetGKitCooldown(cePlayer.getUuid(), gkit);
 
                 final Map<String, String> placeholders = new HashMap<>();
 

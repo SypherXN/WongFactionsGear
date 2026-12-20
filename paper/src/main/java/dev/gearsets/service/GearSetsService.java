@@ -4,14 +4,15 @@ import dev.gearsets.config.GearSet;
 import dev.gearsets.config.SetConfig;
 import dev.gearsets.logic.PotionPulse;
 import dev.gearsets.logic.SetDetector;
+import io.papermc.paper.persistence.PersistentDataContainerView;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 
 /**
@@ -38,12 +40,14 @@ public final class GearSetsService {
     private static final List<EquipmentSlot> SLOTS =
             List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
+    private final Plugin plugin;
     private final SetConfig config;
     private final NamespacedKey setKey;
     private final NamespacedKey pieceKey;
-    private final Map<UUID, ActiveState> active = new HashMap<>();
+    private final ConcurrentHashMap<UUID, ActiveState> active = new ConcurrentHashMap<>();
 
     public GearSetsService(Plugin plugin, SetConfig config) {
+        this.plugin = plugin;
         this.config = config;
         this.setKey = new NamespacedKey("gearsets", "set");
         this.pieceKey = new NamespacedKey("gearsets", "piece");
@@ -66,13 +70,10 @@ public final class GearSetsService {
         if (item == null || item.getType().isAir()) {
             return null;
         }
-        ItemMeta meta = item.getItemMeta();
-        if (meta == null) {
-            return null;
-        }
         try {
-            String set = meta.getPersistentDataContainer().get(setKey, PersistentDataType.STRING);
-            String piece = meta.getPersistentDataContainer().get(pieceKey, PersistentDataType.STRING);
+            final PersistentDataContainerView data = item.getPersistentDataContainer();
+            final String set = data.get(setKey, PersistentDataType.STRING);
+            final String piece = data.get(pieceKey, PersistentDataType.STRING);
             return set == null && piece == null ? null : new SetDetector.Tag(set, piece);
         } catch (RuntimeException ex) {
             // A tag under either key holding a different PDC type is not a GearSets tag.
@@ -90,6 +91,12 @@ public final class GearSetsService {
         SetDetector.Tag[] tags = new SetDetector.Tag[4];
         for (int i = 0; i < worn.length; i++) {
             tags[i] = tagsOf(worn[i]);
+
+            // Stop at the first piece that cannot be part of a set instead of inspecting all slots.
+            if (tags[i] == null || tags[i].set() == null || tags[i].set().isBlank()
+                    || tags[i].piece() == null || tags[i].piece().isBlank()) {
+                return null;
+            }
         }
         String id = SetDetector.resolve(tags[0], tags[1], tags[2], tags[3]);
         GearSet set = id == null ? null : config.sets().get(id);
@@ -141,49 +148,64 @@ public final class GearSetsService {
         }
         Map<UUID, ActiveState> previous = new HashMap<>(active);
         active.clear();
+
+        if (this.plugin == null) {
+            return true;
+        }
+
         for (Player player : List.copyOf(Bukkit.getOnlinePlayers())) {
-            GearSet next = isEligible(player) ? setFor(player) : null;
-            if (next == null) {
-                continue;
+            try {
+                player.getScheduler().run(this.plugin,
+                        task -> resyncAfterReload(player, previous.get(player.getUniqueId())), null);
+            } catch (IllegalPluginAccessException exception) {
+                if (this.plugin.isEnabled()) throw exception;
             }
-            ActiveState state = new ActiveState(next);
-            ActiveState old = previous.get(player.getUniqueId());
-            if (old != null && old.set.id().equals(next.id())) {
-                state.ownedPotions.addAll(old.ownedPotions);
-            }
-            active.put(player.getUniqueId(), state);
-            pulsePotions(player, state);
         }
         return true;
     }
 
+    private void resyncAfterReload(Player player, ActiveState old) {
+        if (!isEligible(player)) {
+            return;
+        }
+        GearSet next = setFor(player);
+        if (next == null) {
+            return;
+        }
+        ActiveState state = new ActiveState(next);
+        if (old != null && old.set.id().equals(next.id())) {
+            state.ownedPotions.addAll(old.ownedPotions);
+        }
+        active.put(player.getUniqueId(), state);
+        pulsePotions(player, state);
+    }
+
     /**
-     * One periodic task: re-evaluate slots, refresh potion pulses and emit due auras.
+     * One periodic tick for a single player, run on the player's own region thread:
+     * re-evaluate slots, refresh potion pulses and emit due auras.
      */
-    public void tick(int elapsedTicks, BiConsumer<Player, GearSet> spawnAura) {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (!isEligible(player)) {
-                continue;
-            }
-            update(player);
-            ActiveState state = active.get(player.getUniqueId());
-            if (state == null) {
-                continue;
-            }
-            state.potionTicks += elapsedTicks;
-            if (state.potionTicks >= PULSE_REFRESH_TICKS) {
-                state.potionTicks = 0;
-                pulsePotions(player, state);
-            }
-            GearSet.Display display = state.set.display();
-            if (!display.particlesEnabled() || display.particleCount() <= 0) {
-                continue;
-            }
-            state.auraTicks += elapsedTicks;
-            if (state.auraTicks >= display.particleIntervalTicks()) {
-                state.auraTicks = 0;
-                spawnAura.accept(player, state.set);
-            }
+    public void tick(Player player, int elapsedTicks, BiConsumer<Player, GearSet> spawnAura) {
+        if (!isEligible(player)) {
+            return;
+        }
+        update(player);
+        ActiveState state = active.get(player.getUniqueId());
+        if (state == null) {
+            return;
+        }
+        state.potionTicks += elapsedTicks;
+        if (state.potionTicks >= PULSE_REFRESH_TICKS) {
+            state.potionTicks = 0;
+            pulsePotions(player, state);
+        }
+        GearSet.Display display = state.set.display();
+        if (!display.particlesEnabled() || display.particleCount() <= 0) {
+            return;
+        }
+        state.auraTicks += elapsedTicks;
+        if (state.auraTicks >= display.particleIntervalTicks()) {
+            state.auraTicks = 0;
+            spawnAura.accept(player, state.set);
         }
     }
 

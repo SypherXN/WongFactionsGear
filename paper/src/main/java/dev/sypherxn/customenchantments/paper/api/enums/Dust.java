@@ -4,7 +4,6 @@ import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
-import dev.sypherxn.customenchantments.paper.api.enums.pdc.DustData;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.builders.types.tinkerer.TinkererManager;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -13,8 +12,9 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public enum Dust {
@@ -23,13 +23,13 @@ public enum Dust {
     DESTROY_DUST("Destroy-Dust", "DestroyDust", Arrays.asList("d", "destroy")),
     MYSTERY_DUST("Mystery-Dust", "MysteryDust", Arrays.asList("m", "mystery")),
     FAILED_DUST("Failed-Dust", "FailedDust", Arrays.asList("f", "failed"));
+
+    private record DustType(ItemBuilder itemBuilder, int min, int max) {}
     
-    private static final HashMap<Dust, ItemBuilder> itemBuilderDust = new HashMap<>();
+    private static volatile Map<Dust, DustType> dustTypes = Map.of();
     private final String name;
     private final String configName;
     private final List<String> knownNames;
-    private final int max;
-    private final int min;
 
     @NotNull
     private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
@@ -41,29 +41,35 @@ public enum Dust {
         this.name = name;
         this.knownNames = knowNames;
         this.configName = configName;
-        
-        final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
-        
-        final int configuredMax = config.getInt("Settings.Dust." + configName + ".PercentRange.Max", TinkererManager.MAX_TIERED_DUST_PERCENT);
-        final int configuredMin = config.getInt("Settings.Dust." + configName + ".PercentRange.Min", configuredMax);
-
-        this.max = TinkererManager.clampDustRangeMax(configuredMin, configuredMax);
-        this.min = TinkererManager.clampDustRangeMin(configuredMin, configuredMax);
     }
     
     public static void loadDust() {
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
-
-        itemBuilderDust.clear();
+        final Map<Dust, DustType> next = new EnumMap<>(Dust.class);
 
         for (Dust dust : values()) {
-            String path = "Settings.Dust." + dust.getConfigName() + ".";
-            Dust.itemBuilderDust.put(dust, new ItemBuilder()
+            final String path = "Settings.Dust." + dust.getConfigName() + ".";
+            final int configuredMax = config.getInt(path + "PercentRange.Max", TinkererManager.MAX_TIERED_DUST_PERCENT);
+            final int configuredMin = config.getInt(path + "PercentRange.Min", configuredMax);
+            final int max = TinkererManager.clampDustRangeMax(configuredMin, configuredMax);
+            final int min = TinkererManager.clampDustRangeMin(configuredMin, configuredMax);
+
+            next.put(dust, new DustType(new ItemBuilder()
             .setName(config.getString(path + "Name", "Error getting name."))
             .setLore(config.getStringList(path + "Lore"))
             .setItemModel(config.getString(path + "Model.Namespace", ""), config.getString(path + "Model.Key", ""))
-            .setMaterial(config.getString(path + "Item", "GLOWSTONE_DUST")));
+            .setMaterial(config.getString(path + "Item", "GLOWSTONE_DUST")), min, max));
         }
+
+        dustTypes = Map.copyOf(next);
+    }
+
+    private DustType type() {
+        final DustType type = dustTypes.get(this);
+
+        if (type == null) throw new IllegalStateException("Dust " + this.name + " has not been loaded");
+
+        return type;
     }
     
     public static Dust getFromName(String nameString) {
@@ -92,7 +98,9 @@ public enum Dust {
     }
     
     public ItemStack getDust(int amount) {
-        return getDust(rollPercent(this.min, this.max), amount);
+        final DustType type = type();
+
+        return createDust(rollPercent(type.min(), type.max()), amount, false, null, null, type);
     }
 
     private int rollPercent(final int min, final int max) {
@@ -117,10 +125,15 @@ public enum Dust {
     }
 
     public ItemStack getDust(final int percent, final int amount, final boolean rollFromZero, final String tier, final Integer rollMinimum) {
+        return createDust(percent, amount, rollFromZero, tier, rollMinimum, type());
+    }
+
+    private ItemStack createDust(final int percent, final int amount, final boolean rollFromZero,
+                                 final String tier, final Integer rollMinimum, final DustType type) {
         final TinkererManager.DustIssuance issuance = TinkererManager.issueDust(
-                getConfigName(), this.min, this.max, percent, rollFromZero, tier, rollMinimum);
+                getConfigName(), type.min(), type.max(), percent, rollFromZero, tier, rollMinimum);
         final String tierLabel = TinkererManager.colorDustTier(tier);
-        final ItemStack item = new ItemBuilder(itemBuilderDust.get(this))
+        final ItemStack item = new ItemBuilder(type.itemBuilder())
                 .addNamePlaceholder("%tier%", tierLabel)
                 .addLorePlaceholder("%Percent%", issuance.lorePercent())
                 .addLorePlaceholder("%tier%", tierLabel)

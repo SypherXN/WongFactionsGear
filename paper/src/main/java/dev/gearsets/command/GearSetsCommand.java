@@ -15,6 +15,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.plugin.IllegalPluginAccessException;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -30,10 +32,12 @@ public final class GearSetsCommand implements BasicCommand {
 
     private final GearSetsModule module;
     private final GearSetsService service;
+    private final Plugin plugin;
 
-    public GearSetsCommand(GearSetsModule module, GearSetsService service) {
+    public GearSetsCommand(GearSetsModule module, GearSetsService service, Plugin plugin) {
         this.module = module;
         this.service = service;
+        this.plugin = plugin;
     }
 
     /**
@@ -164,17 +168,26 @@ public final class GearSetsCommand implements BasicCommand {
         for (GearSet.Piece piece : pieces) {
             items.add(ItemFactory.create(set, piece, service.setKey(), service.pieceKey()));
         }
-        Map<Integer, ItemStack> leftover = target.getInventory().addItem(items.toArray(new ItemStack[0]));
-        for (ItemStack drop : leftover.values()) {
-            target.getWorld().dropItemNaturally(target.getLocation(), drop);
-        }
-        sender.sendMessage(Component.text("Gave ", NamedTextColor.GRAY)
-                .append(Component.text(pieceArg.equalsIgnoreCase("all") ? "the full " + set.name() + " set" : pieces.get(0).name(),
-                        set.display().color()))
-                .append(Component.text(" to " + target.getName() + ".", NamedTextColor.GRAY)));
-        if (!leftover.isEmpty()) {
-            sender.sendMessage(Component.text(leftover.size()
-                    + " piece(s) did not fit and were dropped at the player.", NamedTextColor.YELLOW));
+        try {
+            target.getScheduler().run(this.plugin, task -> {
+                if (!target.isOnline()) {
+                    return;
+                }
+                Map<Integer, ItemStack> leftover = target.getInventory().addItem(items.toArray(new ItemStack[0]));
+                for (ItemStack drop : leftover.values()) {
+                    target.getWorld().dropItemNaturally(target.getLocation(), drop);
+                }
+                sender.sendMessage(Component.text("Gave ", NamedTextColor.GRAY)
+                        .append(Component.text(pieceArg.equalsIgnoreCase("all") ? "the full " + set.name() + " set" : pieces.get(0).name(),
+                                set.display().color()))
+                        .append(Component.text(" to " + target.getName() + ".", NamedTextColor.GRAY)));
+                if (!leftover.isEmpty()) {
+                    sender.sendMessage(Component.text(leftover.size()
+                            + " piece(s) did not fit and were dropped at the player.", NamedTextColor.YELLOW));
+                }
+            }, null);
+        } catch (final IllegalPluginAccessException ignored) {
+            // The target left or the plugin is shutting down.
         }
     }
 

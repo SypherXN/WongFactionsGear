@@ -6,8 +6,9 @@ import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.enums.Messages;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.controllers.settings.ProtectionCrystalSettings;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -15,12 +16,15 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class ProtectionCrystalListener implements Listener {
 
@@ -75,30 +79,102 @@ public class ProtectionCrystalListener implements Listener {
             if (ProtectionCrystalSettings.isProtected(item.getPersistentDataContainer()) && this.protectionCrystalSettings.isProtectionSuccessful(player)) savedItems.add(item);
         }
 
-        savedItems.forEach(item -> event.getDrops().remove(item));
-
+        // Persist before removing from the drops, so a serialization failure leaves a normal drop.
         this.protectionCrystalSettings.addPlayer(player, savedItems);
+
+        savedItems.forEach(item -> event.getDrops().remove(item));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        final Player player = event.getPlayer();
+
+        runOnPlayer(player, () -> {
+            // A player still dead on join keeps the persisted items for PlayerRespawnEvent.
+            if (!player.isOnline() || player.isDead() || player.getHealth() <= 0.0) return;
+
+            restorePendingItems(player, player.getLocation());
+        });
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerRespawn(PlayerRespawnEvent event) {
-        Player player = event.getPlayer();
+        final Player player = event.getPlayer();
+        final Location respawnLocation = event.getRespawnLocation().clone();
 
-        if (this.protectionCrystalSettings.containsPlayer(player)) {
-            final YamlConfiguration configuration = FileKeys.CONFIG.getConfiguration();
+        runOnPlayerLater(player, () -> {
+            if (player.isOnline() && !player.isDead() && player.getHealth() > 0.0) {
+                restorePendingItems(player, respawnLocation);
+            }
+        });
+    }
 
-            // If the config does not have the option then it will lose the protection by default.
-            if (configuration.getBoolean("Settings.ProtectionCrystal.Lose-Protection-On-Death", true)) {
-                for (ItemStack item : this.protectionCrystalSettings.getCrystalItems().get(player.getUniqueId())) {
-                    player.getInventory().addItem(this.protectionCrystalSettings.removeProtection(item));
-                }
-            } else {
-                for (ItemStack item : this.protectionCrystalSettings.getPlayer(player)) {
-                    player.getInventory().addItem(item);
+    private void restorePendingItems(final Player player, final Location dropLocation) {
+        final List<ItemStack> pending = new ArrayList<>(this.protectionCrystalSettings.readPendingItems(player));
+
+        if (pending.isEmpty()) return;
+
+        // If the config does not have the option then it will lose the protection by default.
+        final boolean loseProtection = FileKeys.CONFIG.getConfiguration()
+                .getBoolean("Settings.ProtectionCrystal.Lose-Protection-On-Death", true);
+
+        while (!pending.isEmpty()) {
+            final ItemStack item = pending.get(0).clone();
+            final ItemStack restored = loseProtection ? this.protectionCrystalSettings.removeProtection(item) : item;
+            final Map<Integer, ItemStack> leftover;
+
+            try {
+                leftover = player.getInventory().addItem(restored);
+            } catch (RuntimeException exception) {
+                this.protectionCrystalSettings.addPlayer(player, pending);
+                this.plugin.getLogger().warning("Could not restore protected items for " + player.getName()
+                        + ": " + exception.getMessage() + "; leaving them pending");
+                return;
+            }
+
+            final List<ItemStack> failedDrops = new ArrayList<>();
+
+            for (ItemStack drop : leftover.values()) {
+                try {
+                    dropLocation.getWorld().dropItemNaturally(dropLocation, drop);
+                } catch (RuntimeException exception) {
+                    failedDrops.add(drop);
                 }
             }
 
-            this.protectionCrystalSettings.removePlayer(player);
+            if (!failedDrops.isEmpty()) {
+                pending.remove(0);
+                pending.addAll(0, failedDrops);
+                this.protectionCrystalSettings.addPlayer(player, pending);
+                this.plugin.getLogger().warning("Could not drop leftover protected items for " + player.getName()
+                        + "; leaving them pending");
+                return;
+            }
+
+            pending.remove(0);
+            this.protectionCrystalSettings.addPlayer(player, pending);
+        }
+    }
+
+    private void runOnPlayer(final Player player, final Runnable action) {
+        if (Bukkit.isOwnedByCurrentRegion(player)) {
+            action.run();
+
+            return;
+        }
+
+        try {
+            player.getScheduler().run(this.plugin, task -> action.run(), null);
+        } catch (IllegalPluginAccessException ignored) {
+            // The player is leaving or the plugin is shutting down.
+        }
+    }
+
+    private void runOnPlayerLater(final Player player, final Runnable action) {
+        try {
+            player.getScheduler().runDelayed(this.plugin, task -> action.run(), null, 1L);
+        } catch (IllegalPluginAccessException ignored) {
+            // The player is leaving or the plugin is shutting down.
         }
     }
 

@@ -11,6 +11,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemLore;
 import io.papermc.paper.persistence.PersistentDataContainerView;
 import net.kyori.adventure.text.Component;
+import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -30,8 +31,6 @@ public class ProtectionCrystalSettings {
 
     @NotNull
     private final Methods methods = this.starter.getMethods();
-
-    private final Map<UUID, List<ItemStack>> crystalItems = new HashMap<>();
 
     private String protectionString;
     private ItemBuilder crystal;
@@ -54,7 +53,7 @@ public class ProtectionCrystalSettings {
     }
 
     public final ItemStack getCrystal(final int amount) {
-        final ItemStack item = this.crystal.setAmount(amount).build();
+        final ItemStack item = new ItemBuilder(this.crystal).setAmount(amount).build();
 
         item.editPersistentDataContainer(container -> container.set(DataKeys.protection_crystal.getNamespacedKey(), PersistentDataType.BOOLEAN, true));
 
@@ -62,44 +61,48 @@ public class ProtectionCrystalSettings {
     }
 
     /**
-     * Add a player to the map to protect items.
+     * Stores the player's protected drops in the player's persistent data container, so
+     * they survive quit, restart and crash with the player's saved data. An empty list
+     * clears any previously pending drops.
      * @param player - The player object.
      * @param items - The items in the player's inventory.
      */
     public void addPlayer(Player player, List<ItemStack> items) {
-        this.crystalItems.put(player.getUniqueId(), items);
+        final NamespacedKey key = DataKeys.pending_protected_items.getNamespacedKey();
+
+        if (items == null || items.isEmpty()) {
+            player.getPersistentDataContainer().remove(key);
+
+            return;
+        }
+
+        final byte[] data = ItemStack.serializeItemsAsBytes(new ArrayList<>(items));
+
+        player.getPersistentDataContainer().set(key, PersistentDataType.BYTE_ARRAY, data);
     }
 
     /**
-     * Remove the player from the map.
-     * @param player - The player object.
+     * Reads the player's pending protected items without consuming them. Corrupt data
+     * is logged and left stored for recovery rather than deleted.
      */
-    public void removePlayer(Player player) {
-        this.crystalItems.remove(player.getUniqueId());
+    public List<ItemStack> readPendingItems(Player player) {
+        final NamespacedKey key = DataKeys.pending_protected_items.getNamespacedKey();
+        final byte[] data = player.getPersistentDataContainer().get(key, PersistentDataType.BYTE_ARRAY);
+
+        if (data == null) return List.of();
+
+        try {
+            return List.of(ItemStack.deserializeItemsFromBytes(data));
+        } catch (RuntimeException exception) {
+            this.plugin.getLogger().warning("Could not read protected items for " + player.getName()
+                    + ": " + exception.getMessage() + "; leaving them stored");
+            return List.of();
+        }
     }
 
-    /**
-     * Check if the map contains the player.
-     * @param player - The player object.
-     */
-    public boolean containsPlayer(Player player) {
-        return this.crystalItems.containsKey(player.getUniqueId());
-    }
-
-    /**
-     * Get the player from the map.
-     * @param player - The player object.
-     * @return Get the player's items stored.
-     */
-    public List<ItemStack> getPlayer(Player player) {
-        return this.crystalItems.get(player.getUniqueId());
-    }
-
-    /**
-     * @return The hash map.
-     */
-    public Map<UUID, List<ItemStack>> getCrystalItems() {
-        return this.crystalItems;
+    /** Clears the persisted pending drops after they have been delivered. */
+    public void clearPendingItems(Player player) {
+        player.getPersistentDataContainer().remove(DataKeys.pending_protected_items.getNamespacedKey());
     }
 
     /**

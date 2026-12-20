@@ -13,6 +13,7 @@ public enum DataKeys {
     stored_enchantments("Stored_Enchantments", PersistentDataType.STRING),
     protection_crystal("is_Protections_Crystal", PersistentDataType.BOOLEAN),
     protected_item("isProtected", PersistentDataType.BOOLEAN),
+    pending_protected_items("Pending_Protected_Items", PersistentDataType.BYTE_ARRAY),
     scrambler("isScrambler", PersistentDataType.BOOLEAN),
     lost_book("Lost_Book_Type", PersistentDataType.STRING),
     no_firework_damage("no_firework_damage", PersistentDataType.BOOLEAN),

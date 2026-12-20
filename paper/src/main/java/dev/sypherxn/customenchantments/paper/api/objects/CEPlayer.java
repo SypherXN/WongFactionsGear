@@ -17,12 +17,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentHashMap;
 
 //todo() register gkit permissions
 public class CEPlayer {
@@ -41,7 +39,7 @@ public class CEPlayer {
     private boolean hasRage;
     private int rageLevel;
     private ScheduledTask rageTask;
-    private final Set<CEnchantments> onCooldown = new HashSet<>();
+    private final ConcurrentHashMap<CEnchantments, Long> onCooldown = new ConcurrentHashMap<>();
     
     /**
      * Used to make a new CEPlayer.
@@ -165,9 +163,9 @@ public class CEPlayer {
             return true;
         } else {
             if (player.hasPermission("customenchantments.gkitz." + kit.getName().toLowerCase())) {
-                for (GkitCoolDown gkitCooldown : getCoolDowns()) {
-                    if (gkitCooldown.getGKitz() == kit) return gkitCooldown.isCoolDownOver();
-                }
+                final GkitCoolDown coolDown = getCoolDown(kit);
+
+                if (coolDown != null) return coolDown.isCoolDownOver();
             } else {
                 return false;
             }
@@ -190,8 +188,12 @@ public class CEPlayer {
      * @return The cool-down object the player has.
      */
     public GkitCoolDown getCoolDown(GKitz kit) {
+        if (kit == null) return null;
+
         for (GkitCoolDown gkitCoolDown : this.gkitCoolDowns) {
-            if (gkitCoolDown.getGKitz() == kit) return gkitCoolDown;
+            final GKitz cooldownKit = gkitCoolDown.getGKitz();
+
+            if (cooldownKit != null && cooldownKit.getName().equalsIgnoreCase(kit.getName())) return gkitCoolDown;
         }
 
         return null;
@@ -322,18 +324,33 @@ public class CEPlayer {
      * @return True if they already had a cooldown.
      */
     public boolean onEnchantCooldown(final CEnchantments enchant, final int delay) {
-        if (this.onCooldown.contains(enchant)) return true;
+        return onCooldown(this.onCooldown, enchant, delay, System.currentTimeMillis());
+    }
 
-        this.onCooldown.add(enchant);
+    /**
+     * Atomically claims the enchant's window if absent or expired, without scheduling a task.
+     * At exactly {@code expiryMillis} the enchant is ready again; a still-running window is
+     * never extended. Package-private for the expiry/concurrency tests.
+     *
+     * @return True if the enchant was already cooling down.
+     */
+    static <E> boolean onCooldown(final ConcurrentHashMap<E, Long> cooldowns,
+                                  final E enchant, final int delay, final long nowMillis) {
+        final Long current = cooldowns.get(enchant);
 
-        // Limit players to using each enchant only once per second.
-        new FoliaScheduler(this.plugin, Scheduler.async_scheduler, TimeUnit.MILLISECONDS) {
-            @Override
-            public void run() {
-                onCooldown.remove(enchant);
-            }
-        }.runDelayed(delay * 50L);
+        if (current != null && current > nowMillis) return true;
 
-        return false;
+        final boolean[] claimed = {false};
+        final long expiryMillis = nowMillis + delay * 50L;
+
+        cooldowns.compute(enchant, (key, existing) -> {
+            if (existing != null && existing > nowMillis) return existing;
+
+            claimed[0] = true;
+
+            return expiryMillis;
+        });
+
+        return !claimed[0];
     }
 }

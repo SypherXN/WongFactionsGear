@@ -1,7 +1,9 @@
 package dev.sypherxn.customenchantments.paper;
 
 import dev.sypherxn.customenchantments.paper.api.utils.AngelicSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.FeignDeathSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.LifebloomSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.PlagueCarrierSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.SpiritLinkSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.SpiritsSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
@@ -10,9 +12,12 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.function.BiPredicate;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -129,6 +134,22 @@ class ArmorEnchantLogicTest3 {
         assertFalse(settings.claim(cooldowns, WEARER, 2 * SECOND - 51));
         assertTrue(settings.claim(cooldowns, WEARER, 2 * SECOND - 50));
         assertFalse(settings.claim(cooldowns, WEARER, 2 * SECOND - 49));
+    }
+
+    @Test
+    void cooldownMapsPruneExpiredPlayersOnClaim() {
+        final List<BiPredicate<ConcurrentMap<UUID, Long>, Long>> claims = List.of(
+                (cooldowns, now) -> SpiritLinkSettings.DEFAULTS.claim(cooldowns, WEARER, now),
+                (cooldowns, now) -> SpiritsSettings.DEFAULTS.claim(cooldowns, WEARER, now),
+                (cooldowns, now) -> PlagueCarrierSettings.DEFAULTS.claim(cooldowns, WEARER, now),
+                (cooldowns, now) -> FeignDeathSettings.DEFAULTS.claim(cooldowns, WEARER, now));
+        for (final var claim : claims) {
+            final var cooldowns = new ConcurrentHashMap<UUID, Long>();
+            cooldowns.put(OTHER, 0L);
+            assertTrue(claim.test(cooldowns, 121 * SECOND), "a past-window entry doesn't block another wearer's claim");
+            assertFalse(cooldowns.containsKey(OTHER), "claiming prunes expired entries so maps stay bounded");
+            assertEquals(1, cooldowns.size());
+        }
     }
 
     @Test

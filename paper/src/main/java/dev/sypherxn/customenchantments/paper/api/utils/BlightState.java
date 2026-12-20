@@ -4,6 +4,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.ForkEnchantSettings.Bligh
 import org.bukkit.entity.LivingEntity;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -12,7 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * its own timed entry, so the two coexist and the strongest still-running reduction
  * applies. A heal can be reduced from the health event and from the plugin's own
  * setHealth paths without either one owning the other. Entries are dropped on quit,
- * death and world change, and lazily once their windows have passed.
+ * death and world change, lazily once their windows have passed, and by the plugin's
+ * periodic {@link #pruneExpired(long)} sweep so mobs that despawn, unload or are
+ * removed without a death event do not leave expired entries behind.
  */
 public final class BlightState {
 
@@ -112,6 +115,23 @@ public final class BlightState {
 
     public static void clear(@NotNull final UUID id) {
         active.remove(id);
+    }
+
+    /**
+     * Drops every victim whose Blight and Cauterize windows have both passed. Called by
+     * the plugin's periodic global sweep; entries with any still-running source are kept.
+     *
+     * @param nowMillis Current time in milliseconds.
+     * @return The number of entries removed.
+     */
+    public static int pruneExpired(final long nowMillis) {
+        int removed = 0;
+
+        for (final Map.Entry<UUID, Active> entry : active.entrySet()) {
+            if (entry.getValue().expired(nowMillis) && active.remove(entry.getKey(), entry.getValue())) removed++;
+        }
+
+        return removed;
     }
 
     /** Package-private test seams with an explicit clock. */

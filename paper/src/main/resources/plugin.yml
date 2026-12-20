@@ -8,6 +8,7 @@ authors:
 
 version: '${version}'
 api-version: '${minecraft}'
+folia-supported: true
 description: '${description}'
 
 website: '${website}'

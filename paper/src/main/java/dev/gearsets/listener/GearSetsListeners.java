@@ -1,5 +1,6 @@
 package dev.gearsets.listener;
 
+import dev.gearsets.GearSetsModule;
 import dev.gearsets.config.GearSet;
 import dev.gearsets.logic.DamageMath;
 import dev.gearsets.logic.MobRewards;
@@ -25,7 +26,6 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,11 +41,11 @@ import java.util.List;
  */
 public final class GearSetsListeners implements Listener {
 
-    private final Plugin plugin;
+    private final GearSetsModule module;
     private final GearSetsService service;
 
-    public GearSetsListeners(Plugin plugin, GearSetsService service) {
-        this.plugin = plugin;
+    public GearSetsListeners(GearSetsModule module, GearSetsService service) {
+        this.module = module;
         this.service = service;
     }
 
@@ -63,22 +63,12 @@ public final class GearSetsListeners implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) {
-                service.update(player);
-            }
-        });
+        module.trackPlayer(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRespawn(PlayerRespawnEvent event) {
-        Player player = event.getPlayer();
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) {
-                service.update(player);
-            }
-        });
+        module.respawnPlayer(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -88,7 +78,7 @@ public final class GearSetsListeners implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
-        service.clear(event.getPlayer());
+        module.untrackPlayer(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

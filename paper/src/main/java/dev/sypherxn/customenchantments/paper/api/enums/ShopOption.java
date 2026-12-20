@@ -8,7 +8,8 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
-import java.util.HashMap;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.logging.Level;
 
 public enum ShopOption {
@@ -28,7 +29,7 @@ public enum ShopOption {
     TRANSMOG_SCROLL("TransmogScroll", "TransmogScroll", "GUIName", "Lore", true),
     SLOT_CRYSTAL("Slot_Crystal", "Slot_Crystal", "GUIName", "GUILore", true);
     
-    private static final HashMap<ShopOption, Option> shopOptions = new HashMap<>();
+    private static volatile Map<ShopOption, Option> shopOptions = Map.of();
     private final String optionPath;
     private final String path;
     private final String namePath;
@@ -49,14 +50,15 @@ public enum ShopOption {
     
     public static void loadShopOptions() {
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
-        shopOptions.clear();
+        final Map<ShopOption, Option> previous = shopOptions;
+        final Map<ShopOption, Option> next = new EnumMap<>(ShopOption.class);
 
         for (ShopOption shopOption : values()) {
             String itemPath = "Settings." + shopOption.getPath() + ".";
             String costPath = "Settings.Costs." + shopOption.getOptionPath() + ".";
 
             try {
-                shopOptions.put(shopOption, new Option(new ItemBuilder()
+                next.put(shopOption, new Option(new ItemBuilder()
                 .setName(config.getString(itemPath + shopOption.getNamePath(), "Error getting name."))
                 .setLore(config.getStringList(itemPath + shopOption.getLorePath()))
                 .setMaterial(config.getString(itemPath + "Item", "CHEST"))
@@ -69,8 +71,23 @@ public enum ShopOption {
                 Currency.getCurrency(config.getString(costPath + "Currency", "Vault"))));
             } catch (Exception exception) {
                 plugin.getLogger().log(Level.SEVERE, "The option " + shopOption.getOptionPath() + " has failed to load.", exception);
+
+                final Option old = previous.get(shopOption);
+                next.put(shopOption, old != null ? old : fallbackOption());
             }
         }
+
+        shopOptions = Map.copyOf(next);
+    }
+
+    private static Option fallbackOption() {
+        return new Option(new ItemBuilder().setMaterial("CHEST").setName("Error getting name."),
+                0, false, 0, Currency.VAULT);
+    }
+
+    private Option option() {
+        final Option option = shopOptions.get(this);
+        return option != null ? option : fallbackOption();
     }
     
     public ItemStack getItem() {
@@ -78,23 +95,23 @@ public enum ShopOption {
     }
     
     public ItemBuilder getItemBuilder() {
-        return shopOptions.get(this).itemBuilder();
+        return option().itemBuilder();
     }
     
     public int getSlot() {
-        return shopOptions.get(this).slot();
+        return option().slot();
     }
     
     public boolean isInGUI() {
-        return shopOptions.get(this).inGUI();
+        return option().inGUI();
     }
     
     public int getCost() {
-        return shopOptions.get(this).cost();
+        return option().cost();
     }
     
     public Currency getCurrency() {
-        return shopOptions.get(this).currency();
+        return option().currency();
     }
     
     private String getOptionPath() {

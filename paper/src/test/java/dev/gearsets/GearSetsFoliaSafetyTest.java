@@ -1,0 +1,129 @@
+package dev.gearsets;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Folia and partial-enable safety for GearSets: per-player entity schedulers instead of the
+ * Bukkit scheduler, rollback/cleanup on enable failure, and plugin.yml Folia declaration.
+ * Source guards, matching the project's pattern for listener wiring that needs a booted server.
+ */
+class GearSetsFoliaSafetyTest {
+
+    private static final String MODULE = "src/main/java/dev/gearsets/GearSetsModule.java";
+    private static final String LISTENERS = "src/main/java/dev/gearsets/listener/GearSetsListeners.java";
+    private static final String SERVICE = "src/main/java/dev/gearsets/service/GearSetsService.java";
+    private static final String COMMAND = "src/main/java/dev/gearsets/command/GearSetsCommand.java";
+    private static final String PLUGIN = "src/main/java/dev/sypherxn/customenchantments/paper/CustomEnchantments.java";
+
+    @Test
+    void moduleSchedulesPerPlayerTickersAndRollsBackOnFailure() throws IOException {
+        final String source = read(MODULE);
+
+        assertFalse(source.contains("plugin.getServer().getScheduler()"), "no Bukkit scheduler in GearSets");
+        assertFalse(source.contains("runTaskTimer"), "no Bukkit timer");
+        assertFalse(source.contains("BukkitTask"), "no BukkitTask handle");
+
+        assertTrue(source.contains("player.getScheduler().runAtFixedRate(this.plugin"));
+        assertTrue(source.contains("current.tick(player, TICK_PERIOD, this::spawnAura)"),
+                "the ticker runs service work on the player's own region thread");
+        assertTrue(source.contains("this.tickers.get(playerId) != scheduled"),
+                "a stale ticker cannot act after replacement or disable");
+        assertTrue(source.contains("ConcurrentHashMap.newKeySet()"), "aura warnings are thread-safe");
+        assertTrue(source.contains("catch (final RuntimeException | Error failure) {\n            disable();\n            throw failure;"),
+                "enable failure rolls back listener, tickers and service");
+        assertTrue(source.indexOf("for (final Player player : List.copyOf(plugin.getServer().getOnlinePlayers()))")
+                        < source.indexOf("plugin.getServer().getPluginManager().registerEvents(newListeners, plugin)"),
+                "listeners register only after initial player setup");
+        assertTrue(source.contains("HandlerList.unregisterAll(this.listeners)"), "disable removes the listener");
+        assertTrue(source.contains("task.cancel()") && source.contains("this.service.shutdown()"),
+                "disable cancels tickers and shuts the service down");
+        assertTrue(source.contains("new GearSetsCommand(this, newService, plugin)"),
+                "the command is registered last with the module's plugin");
+
+        final int respawn = source.indexOf("public void respawnPlayer(final Player player)");
+        final int respawnEnd = source.indexOf("private void scheduleRefresh(", respawn);
+        final String respawnBody = source.substring(respawn, respawnEnd);
+
+        assertTrue(respawn > 0 && respawnEnd > respawn);
+        assertTrue(respawnBody.contains("this.tickers.remove(player.getUniqueId())"),
+                "respawn removes the stale UUID mapping before restarting");
+        assertTrue(respawnBody.indexOf("this.tickers.remove(player.getUniqueId())") < respawnBody.indexOf("ensureTicker(player)"),
+                "the old player-bound ticker is replaced before ensureTicker");
+        assertTrue(respawnBody.contains("previous.cancel()"), "the old respawned-player ticker is cancelled");
+    }
+
+    @Test
+    void listenersDelegatePlayerWorkToTheModuleSchedulers() throws IOException {
+        final String source = read(LISTENERS);
+
+        assertFalse(source.contains("getServer().getScheduler()"), "no Bukkit scheduler in listeners");
+        assertFalse(source.contains("runTask(plugin"), "no Bukkit runTask");
+        assertTrue(source.contains("module.trackPlayer(event.getPlayer())"),
+                "join hands off to the player's own scheduler through the module");
+        assertTrue(source.contains("module.respawnPlayer(event.getPlayer())"),
+                "respawn explicitly restarts the player-bound ticker");
+        assertTrue(source.contains("module.untrackPlayer(event.getPlayer())"), "quit cancels the ticker and clears state");
+        assertTrue(source.contains("service.clear(event.getEntity())"), "death clear is preserved");
+    }
+
+    @Test
+    void serviceTicksOnePlayerAndReloadsOnPlayerSchedulers() throws IOException {
+        final String source = read(SERVICE);
+
+        assertTrue(source.contains("ConcurrentHashMap<UUID, ActiveState> active = new ConcurrentHashMap<>()"),
+                "per-player region threads share a concurrent active map");
+        assertTrue(source.contains("public void tick(Player player, int elapsedTicks, BiConsumer<Player, GearSet> spawnAura)"),
+                "the ticker ticks one player on that player's region thread");
+        assertTrue(source.contains("player.getScheduler().run(this.plugin"),
+                "reload re-evaluates each player on their own scheduler");
+
+        final int tick = source.indexOf("public void tick(Player player");
+        final int pulse = source.indexOf("private void pulsePotions(", tick);
+
+        assertFalse(source.substring(tick, pulse).contains("Bukkit.getOnlinePlayers"),
+                "a per-player tick never walks online players across regions");
+    }
+
+    @Test
+    void armourReadUsesPdcViewDirectlyAndStopsAtTheFirstMissingTag() throws IOException {
+        final String source = read(SERVICE);
+
+        assertTrue(source.contains("item.getPersistentDataContainer()"), "reads the Paper PDC view directly");
+        assertFalse(source.contains("getItemMeta()"), "no ItemMeta copy per slot");
+        assertTrue(source.contains("if (tags[i] == null || tags[i].set() == null || tags[i].set().isBlank()"),
+                "setFor returns early at the first piece missing required tags");
+        assertTrue(source.indexOf("if (tags[i] == null") < source.indexOf("SetDetector.resolve("),
+                "the early exit happens before resolution");
+    }
+
+    @Test
+    void foliaSupportIsDeclaredAndModuleFailureCleansUp() throws IOException {
+        final String yaml = read("src/main/resources/plugin.yml");
+        final String command = read(COMMAND);
+        final String plugin = read(PLUGIN);
+
+        assertTrue(yaml.contains("folia-supported: true"), "plugin.yml declares Folia support");
+        assertTrue(command.contains("target.getScheduler().run(this.plugin"),
+                "admin give touches the target's inventory on the target's region thread");
+        assertTrue(plugin.contains("gearsets = new GearSetsModule(this)"));
+        assertTrue(plugin.contains("if (gearsets != null) gearsets.disable();"),
+                "the parent catch disables the local module before dropping it");
+        assertTrue(plugin.contains("this.gearSetsModule = null;"));
+    }
+
+    private static String read(final String relative) throws IOException {
+        Path root = Path.of(System.getProperty("user.dir"));
+        final Path direct = root.resolve(relative);
+
+        if (!Files.exists(direct)) root = root.resolve("paper");
+
+        return Files.readString(root.resolve(relative)).replace("\r\n", "\n");
+    }
+}

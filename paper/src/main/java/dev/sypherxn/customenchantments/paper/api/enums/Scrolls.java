@@ -15,8 +15,9 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 public enum Scrolls {
     
@@ -24,7 +25,7 @@ public enum Scrolls {
     WHITE_SCROLL("White-Scroll", "WhiteScroll", Arrays.asList("w", "white", "whitescroll")),
     TRANSMOG_SCROLL("Transmog-Scroll", "TransmogScroll", Arrays.asList("t", "transmog", "transmogscroll"));
     
-    private static final HashMap<Scrolls, ItemBuilder> itemBuilderScrolls = new HashMap<>();
+    private static volatile Map<Scrolls, ItemBuilder> itemBuilderScrolls = Map.of();
     private final String name;
     private final String configName;
     private final List<String> knownNames;
@@ -37,18 +38,19 @@ public enum Scrolls {
     
     public static void loadScrolls() {
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
-
-        itemBuilderScrolls.clear();
+        final Map<Scrolls, ItemBuilder> next = new EnumMap<>(Scrolls.class);
 
         for (Scrolls scroll : values()) {
             String path = "Settings." + scroll.getConfigName() + ".";
-            itemBuilderScrolls.put(scroll, new ItemBuilder()
+            next.put(scroll, new ItemBuilder()
             .setName(config.getString(path + "Name", "Error getting name."))
             .setLore(config.getStringList(path + "Item-Lore"))
             .setItemModel(config.getString(path + "Model.Namespace", ""), config.getString(path + "Model.Key", ""))
             .setMaterial(config.getString(path + "Item", "BOOK"))
             .setGlow(config.getBoolean(path + "Glowing", false)));
         }
+
+        itemBuilderScrolls = Map.copyOf(next);
     }
     
     public static Scrolls getFromName(String nameString) {
@@ -86,7 +88,7 @@ public enum Scrolls {
     }
 
     public ItemStack getScroll() {
-        final ItemStack item = itemBuilderScrolls.get(this).build();
+        final ItemStack item = new ItemBuilder(itemBuilderScrolls.get(this)).build();
 
         item.editPersistentDataContainer(container -> {
             container.set(scroll, PersistentDataType.STRING, this.configName);
@@ -96,7 +98,7 @@ public enum Scrolls {
     }
 
     public ItemStack getScroll(final int amount) {
-        final ItemStack item = itemBuilderScrolls.get(this).setAmount(amount).build();
+        final ItemStack item = new ItemBuilder(itemBuilderScrolls.get(this)).setAmount(amount).build();
 
         item.editPersistentDataContainer(container -> {
             container.set(scroll, PersistentDataType.STRING, this.configName);

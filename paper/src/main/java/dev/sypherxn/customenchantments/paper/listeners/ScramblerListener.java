@@ -29,9 +29,13 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Level;
 
 public class ScramblerListener implements Listener {
+
+    private static final List<Integer> SLOW_SPIN = slowSpin();
 
     @NotNull
     private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
@@ -47,9 +51,9 @@ public class ScramblerListener implements Listener {
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
 
-    // Roll tasks are keyed by player but touched from different regions, so the
-    // map has to tolerate concurrent players.
-    private final ConcurrentHashMap<Player, ScheduledTask> roll = new ConcurrentHashMap<>();
+    // One roll per player: each record holds the task and its consumed book, so finish,
+    // cancel and refund claim both atomically.
+    private final ScramblerRolls<ScheduledTask, ItemStack> roll = new ScramblerRolls<>(ScheduledTask::cancel);
 
     private ItemBuilder scramblerItem;
     private ItemBuilder pointer;
@@ -88,7 +92,7 @@ public class ScramblerListener implements Listener {
      * @return The scramblers.
      */
     public ItemStack getScramblers(int amount) {
-        ItemStack item = this.scramblerItem.setAmount(amount).build();
+        ItemStack item = new ItemBuilder(this.scramblerItem).setAmount(amount).build();
 
         item.editPersistentDataContainer(container -> {
             container.set(DataKeys.scrambler.getNamespacedKey(), PersistentDataType.BOOLEAN, true);
@@ -127,33 +131,25 @@ public class ScramblerListener implements Listener {
     }
 
     private void startScrambler(final Player player, final Inventory inventory, final ItemStack book) {
-        this.roll.put(player, new FoliaScheduler(this.plugin, null, player) {
-            int time = 1;
-            int full = 0;
-            int open = 0;
+        final UUID playerId = player.getUniqueId();
+        final ItemStack refundCopy = book.clone();
+        final ScheduledTask task;
 
-            @Override
-            public void run() {
-                if (this.full <= 50) { // When spinning.
-                    moveItems(inventory, book);
+        try {
+            task = new FoliaScheduler(this.plugin, null, player) {
+                int time = 1;
+                int full = 0;
+                int open = 0;
 
-                    setGlass(inventory);
+                @Override
+                public void run() {
+                    if (!ScramblerListener.this.roll.isCurrent(playerId, getTask())) {
+                        if (getTask() != null) cancel();
 
-                    player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1, 1);
-                }
+                        return;
+                    }
 
-                this.open++;
-
-                if (this.open >= 5) {
-                    player.openInventory(inventory);
-
-                    this.open = 0;
-                }
-
-                this.full++;
-
-                if (this.full > 51) {
-                    if (slowSpin().contains(this.time)) { // When Slowing Down
+                    if (this.full <= 50) { // When spinning.
                         moveItems(inventory, book);
 
                         setGlass(inventory);
@@ -161,40 +157,131 @@ public class ScramblerListener implements Listener {
                         player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1, 1);
                     }
 
-                    this.time++;
+                    this.open++;
 
-                    if (this.time == 60) { // When done
-                        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1);
+                    if (this.open >= 5) {
+                        player.openInventory(inventory);
 
-                        cancel();
+                        this.open = 0;
+                    }
 
-                        roll.remove(player);
+                    this.full++;
 
-                        final ItemStack item = inventory.getItem(13);
+                    if (this.full > 51) {
+                        if (SLOW_SPIN.contains(this.time)) { // When Slowing Down
+                            moveItems(inventory, book);
 
-                        if (item != null) {
-                            ItemStack clone;
+                            setGlass(inventory);
 
-                            clone = item.withType(enchantmentBookSettings.getEnchantmentBookItem().getType());
-
-                            methods.setDurability(item, methods.getDurability(enchantmentBookSettings.getEnchantmentBookItem()));
-
-                            methods.addItemToInventory(player, clone);
-                        } else {
-                            logger.error("The item at slot 13 is null, We cannot continue!");
+                            player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1, 1);
                         }
 
-                    } else if (this.time > 60) { // Just in case the cancel fails.
-                        cancel();
+                        this.time++;
 
-                        roll.remove(player);
+                        if (this.time == 60) { // When done
+                            cancel();
+
+                            // A task cancelled by a re-roll or quit must not pay out its book.
+                            if (!ScramblerListener.this.roll.finish(playerId, getTask())) return;
+
+                            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1);
+
+                            final ItemStack item = inventory.getItem(13);
+
+                            if (item != null) {
+                                ItemStack clone;
+
+                                clone = item.withType(enchantmentBookSettings.getEnchantmentBookItem().getType());
+
+                                methods.setDurability(item, methods.getDurability(enchantmentBookSettings.getEnchantmentBookItem()));
+
+                                methods.addItemToInventory(player, clone);
+                            } else {
+                                logger.error("The item at slot 13 is null, We cannot continue!");
+                            }
+
+                        } else if (this.time > 60) { // Just in case the cancel fails.
+                            cancel();
+
+                            if (ScramblerListener.this.roll.finish(playerId, getTask())) {
+                                refundBook(player, refundCopy);
+                            }
+                        }
                     }
                 }
-            }
-        }.runAtFixedRate(1, 1));
+            }.runAtFixedRate(1, 1);
+        } catch (final RuntimeException | Error failure) {
+            refundBook(player, refundCopy);
+            throw failure;
+        }
+
+        if (task == null) {
+            refundBook(player, refundCopy);
+
+            return;
+        }
+
+        final ScramblerRolls.Roll<ScheduledTask, ItemStack> displaced = this.roll.start(playerId, task, refundCopy);
+
+        if (displaced != null) {
+            final ItemStack previousBook = displaced.payload();
+
+            if (previousBook != null) refundBook(player, previousBook);
+        }
     }
 
-    private List<Integer> slowSpin() {
+    private void refundBook(final Player player, final ItemStack book) {
+        if (book == null) return;
+
+        final Map<Integer, ItemStack> leftover = player.getInventory().addItem(book.clone());
+
+        for (final ItemStack drop : leftover.values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), drop);
+        }
+    }
+
+    private void cancelAndRefund(final Player player, final UUID playerId) {
+        final ScramblerRolls.Roll<ScheduledTask, ItemStack> cancelled = this.roll.cancelIfActive(playerId);
+
+        if (cancelled == null) return;
+
+        final ItemStack book = cancelled.payload();
+
+        if (book != null) refundBook(player, book);
+    }
+
+    /**
+     * Cancels every active roll and returns each player's consumed book. Called by the
+     * plugin disable path before scheduler tasks are cancelled.
+     */
+    public void refundActiveRolls() {
+        for (final UUID playerId : this.roll.activePlayers()) {
+            try {
+                final ScramblerRolls.Roll<ScheduledTask, ItemStack> cancelled = this.roll.cancelIfActive(playerId);
+
+                if (cancelled == null) continue;
+
+                final ItemStack book = cancelled.payload();
+
+                if (book == null) continue;
+
+                final Player player = this.plugin.getServer().getPlayer(playerId);
+
+                if (player == null || !player.isOnline()) {
+                    this.plugin.getLogger().log(Level.WARNING,
+                            "Could not refund a Scrambler book to offline player " + playerId);
+                    continue;
+                }
+
+                refundBook(player, book);
+            } catch (final RuntimeException exception) {
+                this.plugin.getLogger().log(Level.WARNING,
+                        "Could not refund an active Scrambler roll for " + playerId, exception);
+            }
+        }
+    }
+
+    private static List<Integer> slowSpin() {
         List<Integer> slow = new ArrayList<>();
         int full = 120;
         int cut = 15;
@@ -207,7 +294,7 @@ public class ScramblerListener implements Listener {
             }
         }
 
-        return slow;
+        return List.copyOf(slow);
     }
 
     private void moveItems(Inventory inv, ItemStack book) {
@@ -247,6 +334,11 @@ public class ScramblerListener implements Listener {
             return;
         }
 
+        if (this.roll.isActive(player.getUniqueId())) {
+            event.setCancelled(true);
+            return;
+        }
+
         event.setCancelled(true);
         player.setItemOnCursor(new ItemStack(Material.AIR));
 
@@ -274,12 +366,9 @@ public class ScramblerListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerLeave(PlayerQuitEvent event) {
-        Player player = event.getPlayer();
+        final Player player = event.getPlayer();
 
-        try {
-            this.roll.get(player).cancel();
-            this.roll.remove(player);
-        } catch (Exception ignored) {}
+        cancelAndRefund(player, player.getUniqueId());
     }
 
     @EventHandler(ignoreCancelled = true)

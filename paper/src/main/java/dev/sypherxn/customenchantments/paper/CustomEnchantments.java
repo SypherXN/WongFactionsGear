@@ -18,6 +18,7 @@ import dev.sypherxn.customenchantments.paper.enchantments.BootEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.BowEnchantments;
 import dev.sypherxn.customenchantments.paper.enchantments.HoeEnchantments;
 import dev.sypherxn.customenchantments.paper.api.utils.AutoSellSupport;
+import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcNotify;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
@@ -101,7 +102,7 @@ public class CustomEnchantments extends JavaPlugin {
             isSave = true;
         }
 
-        if (!config.contains("Settings.CESuccessOverride")) {
+        if (!config.contains("Settings.CEFailureOverride")) {
             config.set("Settings.CEFailureOverride", "-1");
 
             isSave = true;
@@ -136,6 +137,11 @@ public class CustomEnchantments extends JavaPlugin {
 
         // Load what we need to properly enable the plugin.
         this.starter.getCustomManager().load();
+
+        // BlightState entries also expire lazily, but mobs that despawn, unload or are
+        // removed without a death event would otherwise stay in the map forever.
+        this.getServer().getGlobalRegionScheduler().runAtFixedRate(this,
+                task -> BlightState.pruneExpired(System.currentTimeMillis()), 100L, 100L);
 
         this.pluginManager.registerEvents(new MiscListener(), this);
         this.pluginManager.registerEvents(new DustControlListener(), this);
@@ -288,12 +294,20 @@ public class CustomEnchantments extends JavaPlugin {
             this.durabilityModule = null;
         }
 
+        GearSetsModule gearsets = null;
         try {
-            this.gearSetsModule = new GearSetsModule(this);
-            this.gearSetsModule.enable();
+            gearsets = new GearSetsModule(this);
+            this.gearSetsModule = gearsets;
+            gearsets.enable();
         } catch (Throwable ex) {
             getLogger().log(java.util.logging.Level.SEVERE, "Failed to enable GearSets module", ex);
-            this.gearSetsModule = null;
+            try {
+                if (gearsets != null) gearsets.disable();
+            } catch (Throwable cleanup) {
+                getLogger().log(java.util.logging.Level.WARNING, "Failed to clean up GearSets module", cleanup);
+            } finally {
+                this.gearSetsModule = null;
+            }
         }
 
         // Last HIGHEST handler: GearSets is the last lane, this writes the one total once.
@@ -326,6 +340,15 @@ public class CustomEnchantments extends JavaPlugin {
     }
 
     private void disableCustomEnchantments() {
+        if (this.starter != null && this.starter.getScramblerListener() != null) {
+            try {
+                this.starter.getScramblerListener().refundActiveRolls();
+            } catch (final RuntimeException exception) {
+                getLogger().log(java.util.logging.Level.WARNING,
+                        "Failed to refund active Scrambler rolls during disable", exception);
+            }
+        }
+
         final Server server = getServer();
 
         server.getGlobalRegionScheduler().cancelTasks(this);
@@ -334,11 +357,20 @@ public class CustomEnchantments extends JavaPlugin {
         if (this.starter != null) {
             final var manager = this.starter.getCustomManager();
             if (manager != null) {
-                manager.cancelBackupTask();
-                server.getOnlinePlayers().forEach(manager::unloadCEPlayer);
+                try {
+                    manager.cancelBackupTask();
+                    manager.unloadAllCEPlayers();
+                } catch (final RuntimeException exception) {
+                    getLogger().log(java.util.logging.Level.WARNING,
+                            "Failed to save player data during disable", exception);
+                }
             }
 
-            this.bossBarController.removeAllBossBars();
+            try {
+                this.bossBarController.removeAllBossBars();
+            } catch (final RuntimeException exception) {
+                getLogger().log(java.util.logging.Level.WARNING, "Failed to clear boss bars during disable", exception);
+            }
 
             if (this.starter.getNameTagListener() != null) this.starter.getNameTagListener().clearAll();
 

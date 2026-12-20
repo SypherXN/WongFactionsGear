@@ -10,6 +10,7 @@ import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.Scheduler;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import net.kyori.adventure.util.TriState;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -20,8 +21,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -102,9 +101,16 @@ public class WingsUtils {
         }
 
         if (wingsManager.isEnemyCheckEnabled() && !player.hasPermission("customenchantments.bypass.wings")) {
-            final List<Player> players = getNearbyPlayers(player, wingsManager.getEnemyRadius());
+            if (!Bukkit.isOwnedByCurrentRegion(player)) return false;
 
-            for (final Player target : players) {
+            final int radius = wingsManager.getEnemyRadius();
+
+            for (final Entity entity : player.getNearbyEntities(radius, radius, radius)) {
+                if (!(entity instanceof Player target)) continue;
+
+                // Live friendship checks and entity updates need the target on this region.
+                if (!Bukkit.isOwnedByCurrentRegion(target)) continue;
+
                 if (!target.hasLineOfSight(player)) {
                     continue;
                 }
@@ -135,17 +141,5 @@ public class WingsUtils {
         // range no longer needs a claim or a whitelist entry, which used to make the enchant
         // dead on an ordinary survival world.
         return true;
-    }
-
-    private static List<Player> getNearbyPlayers(Player player, int radius) {
-        final List<Player> players = new ArrayList<>();
-
-        for (final Entity entity : player.getNearbyEntities(radius, radius, radius)) {
-            if (entity instanceof Player target) {
-                players.add(target);
-            }
-        }
-
-        return players;
     }
 }

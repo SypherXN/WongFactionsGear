@@ -279,11 +279,6 @@ public class CustomManager {
         // Loads the Scroll Control settings.
         this.scrollListener.loadScrollControl();
 
-        // Loads the scrolls.
-        Scrolls.loadScrolls();
-        // Loads the dust.
-        Dust.loadDust();
-
         // Loads the ShopOptions.
         ShopOption.loadShopOptions();
 
@@ -462,10 +457,13 @@ public class CustomManager {
         final UUID uuid = player.getUniqueId();
         final String asString = uuid.toString();
 
-        final List<GkitCoolDown> gkitCoolDowns = new CopyOnWriteArrayList<>();
-
         synchronized (this.playerDataLock) {
+            // A reload re-loads online players; keep their live CEPlayer (rage, cooldowns, state).
+            if (getCEPlayer(uuid).isPresent()) return;
+
+            final List<GkitCoolDown> gkitCoolDowns = new CopyOnWriteArrayList<>();
             final FileConfiguration data = FileKeys.DATA.getConfiguration();
+
             for (GKitz kit : getGKitz()) {
                 if (data.contains("Players." + asString + ".GKitz." + kit.getName())) {
                     Calendar coolDown = Calendar.getInstance();
@@ -473,6 +471,7 @@ public class CustomManager {
                     gkitCoolDowns.add(new GkitCoolDown(kit, coolDown));
                 }
             }
+
             addCEPlayer(uuid, new CEPlayer(uuid, gkitCoolDowns));
         }
     }
@@ -486,16 +485,54 @@ public class CustomManager {
         final UUID uuid = player.getUniqueId();
 
         synchronized (this.playerDataLock) {
-            getCEPlayer(uuid).ifPresent(cePlayer -> {
-                writeCEPlayer(FileKeys.DATA.getConfiguration(), cePlayer);
-                removeCEPlayer(uuid);
-            });
+            final CEPlayer cePlayer = this.players.get(uuid);
+
+            if (cePlayer == null) return;
+
+            writeCEPlayer(FileKeys.DATA.getConfiguration(), cePlayer);
+            removeCEPlayer(uuid);
+            this.dataDirty = true;
         }
 
         // The cooldowns are already in the in-memory config, so nothing is lost by
         // deferring the file write. Disable is the exception: the global scheduler
         // is cancelled before this runs, so the file has to be written right here.
-        this.dataDirty = true;
+        if (!this.plugin.isEnabled()) {
+            saveDataNow();
+
+            return;
+        }
+
+        scheduleDataSave();
+    }
+
+    /**
+     * Writes and unloads every loaded player and saves Data.yml once. Used when the
+     * plugin disables after the schedulers are cancelled, instead of saving per player.
+     */
+    public void unloadAllCEPlayers() {
+        synchronized (this.playerDataLock) {
+            if (!this.players.isEmpty()) {
+                final FileConfiguration data = FileKeys.DATA.getConfiguration();
+                this.players.values().forEach(cePlayer -> writeCEPlayer(data, cePlayer));
+                this.players.clear();
+                this.dataDirty = true;
+            }
+        }
+
+        saveDataNow();
+    }
+
+    /**
+     * Resets one gkit's cooldown for a player, clearing both memory and the stored
+     * Data.yml entry so a relog cannot restore it. Other kits and players are untouched.
+     */
+    public void resetGKitCooldown(final UUID uuid, final GKitz kit) {
+        synchronized (this.playerDataLock) {
+            getCEPlayer(uuid).ifPresent(cePlayer -> cePlayer.removeCoolDown(kit));
+            clearStoredGKitCooldown(FileKeys.DATA.getConfiguration(), uuid, kit.getName());
+            this.dataDirty = true;
+        }
 
         if (!this.plugin.isEnabled()) {
             saveDataNow();
@@ -510,12 +547,20 @@ public class CustomManager {
      * One shared save for every quit in the next second instead of one per quit.
      */
     private void scheduleDataSave() {
-        if (this.pendingDataSave != null && !this.pendingDataSave.isCancelled()) return;
+        synchronized (this.playerDataLock) {
+            if (!this.dataDirty) return;
+            if (this.pendingDataSave != null && !this.pendingDataSave.isCancelled()) return;
 
-        this.pendingDataSave = this.server.getGlobalRegionScheduler().runDelayed(this.plugin, task -> {
-            this.pendingDataSave = null;
-            saveDataNow();
-        }, 20L);
+            final ScheduledTask task = this.server.getGlobalRegionScheduler().runDelayed(this.plugin, scheduled -> {
+                synchronized (this.playerDataLock) {
+                    if (this.pendingDataSave == scheduled) this.pendingDataSave = null;
+                }
+
+                saveDataNow();
+            }, 20L);
+
+            this.pendingDataSave = task;
+        }
     }
 
     /**
@@ -526,6 +571,9 @@ public class CustomManager {
 
         synchronized (this.playerDataLock) {
             if (!this.dataDirty) return;
+
+            // Drop expired cooldowns across every stored player before writing the file.
+            pruneExpiredGKitCooldowns(FileKeys.DATA.getConfiguration(), System.currentTimeMillis());
 
             // Cleared only after a successful write, so a failed save is retried
             // instead of silently discarding the dirty flag.
@@ -566,11 +614,92 @@ public class CustomManager {
     }
 
     private static void writeCEPlayer(final FileConfiguration data, final CEPlayer cePlayer) {
-        final String uuid = cePlayer.getUuid().toString();
+        final Map<String, Long> cooldowns = new HashMap<>();
+        final long nowMillis = System.currentTimeMillis();
 
         for (GkitCoolDown gkitCooldown : cePlayer.getCoolDowns()) {
-            data.set("Players." + uuid + ".GKitz." + gkitCooldown.getGKitz().getName(), gkitCooldown.getCoolDown().getTimeInMillis());
+            if (gkitCooldown.getCoolDown() == null) continue;
+
+            final long expiryMillis = gkitCooldown.getCoolDown().getTimeInMillis();
+
+            if (expiryMillis <= nowMillis) continue;
+
+            cooldowns.put(gkitCooldown.getGKitz().getName(), expiryMillis);
         }
+
+        writeStoredGKitCooldowns(data, cePlayer.getUuid(), cooldowns);
+    }
+
+    /**
+     * Updates one player's stored gkit cooldowns without clearing stored keys for kits
+     * that are not currently loaded. Explicit resets remove their own key through
+     * {@link #clearStoredGKitCooldown}, and expired entries are removed by
+     * {@link #pruneExpiredGKitCooldowns}.
+     */
+    static void writeStoredGKitCooldowns(final FileConfiguration data, final UUID uuid,
+                                         final Map<String, Long> cooldowns) {
+        final String path = "Players." + uuid + ".GKitz";
+
+        for (final Map.Entry<String, Long> cooldown : cooldowns.entrySet()) {
+            data.set(path + "." + cooldown.getKey(), cooldown.getValue());
+        }
+    }
+
+    /**
+     * Removes every stored gkit cooldown whose expiry is at or before {@code nowMillis},
+     * then removes empty GKitz and player sections. Future cooldowns and unrelated player
+     * data are kept.
+     *
+     * @return The number of expired cooldown entries removed.
+     */
+    static int pruneExpiredGKitCooldowns(final FileConfiguration data, final long nowMillis) {
+        final ConfigurationSection players = data.getConfigurationSection("Players");
+
+        if (players == null) return 0;
+
+        int removed = 0;
+
+        for (final String playerId : new ArrayList<>(players.getKeys(false))) {
+            final String playerPath = "Players." + playerId;
+            final ConfigurationSection gkitz = data.getConfigurationSection(playerPath + ".GKitz");
+
+            if (gkitz != null) {
+                for (final String kitName : new ArrayList<>(gkitz.getKeys(false))) {
+                    final String path = playerPath + ".GKitz." + kitName;
+                    final Object value = data.get(path);
+
+                    if (value instanceof Number number && number.longValue() > nowMillis) continue;
+
+                    data.set(path, null);
+                    removed++;
+                }
+
+                final ConfigurationSection remaining = data.getConfigurationSection(playerPath + ".GKitz");
+
+                if (remaining == null || remaining.getKeys(false).isEmpty()) {
+                    data.set(playerPath + ".GKitz", null);
+                }
+            }
+
+            final ConfigurationSection player = data.getConfigurationSection(playerPath);
+
+            if (player == null || player.getKeys(false).isEmpty()) {
+                data.set(playerPath, null);
+            }
+        }
+
+        final ConfigurationSection remainingPlayers = data.getConfigurationSection("Players");
+
+        if (remainingPlayers != null && remainingPlayers.getKeys(false).isEmpty()) {
+            data.set("Players", null);
+        }
+
+        return removed;
+    }
+
+    /** Removes one kit's stored cooldown for one player, leaving every other kit and player alone. */
+    static void clearStoredGKitCooldown(final FileConfiguration data, final UUID uuid, final String kitName) {
+        data.set("Players." + uuid + ".GKitz." + kitName, null);
     }
 
     public boolean checkVanillaLimit() {
