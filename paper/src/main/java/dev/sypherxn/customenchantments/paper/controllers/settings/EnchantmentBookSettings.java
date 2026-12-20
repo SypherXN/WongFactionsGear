@@ -18,6 +18,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.LoreLines;
 import dev.sypherxn.customenchantments.paper.api.utils.NumberUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.RegistrySnapshot;
+import dev.sypherxn.customenchantments.paper.api.utils.ResolvedEnchantCache;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import com.ryderbelserion.fusion.core.api.enums.Level;
 import com.ryderbelserion.fusion.paper.FusionPaper;
@@ -66,6 +67,13 @@ public class EnchantmentBookSettings {
     // ponytail: bounded map clear at 2048 entries; swap to LRU/Caffeine only if unique item-enchant strings churn heavily.
     private static final int MAX_PARSED_ENCHANT_CACHE = 2048;
     private final ConcurrentHashMap<String, Map<String, Integer>> parsedEnchantCache = new ConcurrentHashMap<>();
+
+    // Registry- and activation-resolved maps keyed by the exact stored string; see ResolvedEnchantCache.
+    private final ResolvedEnchantCache<CEnchantment> resolvedEnchantCache = new ResolvedEnchantCache<>(
+            CEnchantment::resolutionEpoch, this::parseStored, CEnchantment::getName, CEnchantment::isActivated,
+            // Only the stock class's name and activation are tracked by the epoch; a registered
+            // subclass may override either from external state, so its generation resolves live.
+            enchant -> enchant.getClass() == CEnchantment.class, MAX_PARSED_ENCHANT_CACHE);
 
     /**
      *
@@ -195,20 +203,27 @@ public class EnchantmentBookSettings {
     }
 
     /**
-     * Note: If the enchantment is not active it will not be added to the Map.
-     * @param item Item you want to get the enchantments from.
-     * @return A Map of all enchantments and their levels on the item.
+     * Reads stored enchantment names and levels from the item's PDC without consulting the
+     * registry or activation flags. Returns an immutable map, or an empty map when absent.
      */
     @NotNull
-    public Map<CEnchantment, Integer> getEnchantments(@Nullable final ItemStack item) {
-        if (item == null || item.isEmpty()) return Collections.emptyMap();
+    public Map<String, Integer> getStoredEnchantments(@Nullable final ItemStack item) {
+        final String data = storedData(item);
 
-        final PersistentDataContainerView view = item.getPersistentDataContainer();
+        return data == null ? Collections.emptyMap() : parseStored(data);
+    }
 
-        final String data = view.get(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
+    @Nullable
+    private static String storedData(@Nullable final ItemStack item) {
+        if (item == null || item.isEmpty()) return null;
 
-        if (data == null || data.isEmpty()) return Collections.emptyMap();
+        final String data = item.getPersistentDataContainer().get(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
 
+        return data == null || data.isEmpty() ? null : data;
+    }
+
+    @NotNull
+    private Map<String, Integer> parseStored(final String data) {
         Map<String, Integer> parsed = this.parsedEnchantCache.get(data);
 
         if (parsed == null) {
@@ -231,20 +246,44 @@ public class EnchantmentBookSettings {
             this.parsedEnchantCache.put(data, parsed);
         }
 
-        if (parsed.isEmpty()) return Collections.emptyMap();
+        return parsed;
+    }
 
-        final RegistrySnapshot<CEnchantment> snapshot = this.registry.enchantments();
-        final Map<CEnchantment, Integer> enchantments = new HashMap<>(parsed.size());
+    /**
+     * Note: If the enchantment is not active it will not be added to the Map.
+     * @param item Item you want to get the enchantments from.
+     * @return A Map of all enchantments and their levels on the item.
+     */
+    @NotNull
+    public Map<CEnchantment, Integer> getEnchantments(@Nullable final ItemStack item) {
+        final Map<CEnchantment, Integer> resolved = getImmutableEnchantments(item);
 
-        for (final Map.Entry<String, Integer> entry : parsed.entrySet()) {
-            final CEnchantment enchantment = snapshot.byName(entry.getKey());
+        // Collections.emptyMap() is what an item with nothing stored always returned; every
+        // other result was a fresh mutable map the caller owns, so keep handing out a copy.
+        return resolved == Collections.<CEnchantment, Integer>emptyMap() ? resolved : new HashMap<>(resolved);
+    }
 
-            if (enchantment != null && enchantment.isActivated() && enchantment.getName().equals(entry.getKey())) {
-                enchantments.put(enchantment, entry.getValue());
-            }
-        }
+    /**
+     * Same enchants as {@link #getEnchantments}, but the one cached map every caller shares:
+     * unmodifiable, never copied, and answering {@code get(null)} / {@code containsKey(null)}
+     * with absent. It is a snapshot, not a live view: it reflects the registry, activation
+     * flags and names as of this call, so a hit that must stay consistent should keep the map
+     * it resolved rather than call again. Use this on per-hit hot paths; use
+     * {@link #getEnchantments} when the caller needs a map it can change.
+     *
+     * <p>A publish, register/unregister, activation change or rename that has returned is seen
+     * by every later call on any thread; a call overlapping one may see either side.
+     *
+     * @param item Item to read; null or empty yields an empty map.
+     * @return Immutable map of active enchantments and their levels.
+     */
+    @NotNull
+    public Map<CEnchantment, Integer> getImmutableEnchantments(@Nullable final ItemStack item) {
+        final String data = storedData(item);
 
-        return enchantments;
+        if (data == null) return Collections.emptyMap();
+
+        return this.resolvedEnchantCache.get(data, this.registry.enchantments());
     }
 
     public List<CEnchantment> getEnchantmentsOnItem(final ItemStack item) {

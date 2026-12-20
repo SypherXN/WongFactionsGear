@@ -169,7 +169,11 @@ public final class HitAccumulator {
      * ulp guard skips a rewrite when no later lane changed the total.
      */
     public static void finish(final EntityDamageEvent event) {
-        final HitState hit = HITS.get().remove(event);
+        final Map<EntityDamageEvent, HitState> hits = HITS.get();
+
+        if (hits.isEmpty()) return;
+
+        final HitState hit = hits.remove(event);
 
         if (hit == null || event.isCancelled()) return;
 

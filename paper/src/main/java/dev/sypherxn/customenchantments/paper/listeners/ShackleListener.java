@@ -89,6 +89,6 @@ public class ShackleListener implements Listener {
         final ItemStack weapon = ItemStack.deserializeBytes(bytes);
         if (weapon.isEmpty()) return null;
 
-        return new WeaponHit(wielder, weapon, WeaponHit.Delivery.ARROW, this.books.getEnchantments(weapon));
+        return new WeaponHit(wielder, weapon, WeaponHit.Delivery.ARROW, this.books.getImmutableEnchantments(weapon));
     }
 }

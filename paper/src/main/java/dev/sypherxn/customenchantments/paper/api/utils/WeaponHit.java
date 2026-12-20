@@ -17,7 +17,11 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-/** Weapon and stored enchants for a combat stage, independent of book application rules. */
+/**
+ * Weapon and stored enchants for a combat stage, independent of book application rules.
+ * Factory methods return unmodifiable enchant maps, shared when the registry permits caching.
+ * The record constructor stores the supplied map as-is.
+ */
 public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Map<CEnchantment, Integer> enchantments) {
 
     public enum Delivery { MELEE, ARROW, TRIDENT }
@@ -26,7 +30,7 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
     public static @Nullable WeaponHit fromDamage(final EntityDamageByEntityEvent event,
                                                  final EnchantmentBookSettings books, final BowUtils bowUtils) {
         return fromDamage(event.getCause(), event.getEntity(), event.getDamager(), Bukkit::isOwnedByCurrentRegion,
-                bowUtils::getEnchantedArrow, books::getEnchantments);
+                bowUtils::getEnchantedArrow, books::getImmutableEnchantments);
     }
 
     static @Nullable WeaponHit fromDamage(final DamageCause cause, final Entity victim, final Entity damager,
@@ -50,7 +54,7 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
 
     /** Call only on the attacker's owning region. Stage-specific eligibility stays with the caller. */
     public static @Nullable WeaponHit melee(final @Nullable Entity damager, final EnchantmentBookSettings books) {
-        return melee(damager, books::getEnchantments);
+        return melee(damager, books::getImmutableEnchantments);
     }
 
     static @Nullable WeaponHit melee(final @Nullable Entity damager, final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
@@ -71,7 +75,7 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
      */
     public static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow, final EnchantmentBookSettings books,
                                             final BowUtils bowUtils) {
-        return arrow(arrow, bowUtils::getEnchantedArrow, books::getEnchantments);
+        return arrow(arrow, bowUtils::getEnchantedArrow, books::getImmutableEnchantments);
     }
 
     static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow,

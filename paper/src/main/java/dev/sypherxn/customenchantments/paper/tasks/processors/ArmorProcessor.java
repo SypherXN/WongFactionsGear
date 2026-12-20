@@ -5,6 +5,7 @@ import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
+import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
@@ -22,6 +23,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
@@ -96,6 +98,7 @@ public class ArmorProcessor {
         Player player = this.plugin.getServer().getPlayer(playerId);
 
         if (player == null) return;
+        if (!hasProcessorPayload(player)) return;
 
         for (final ItemStack armor : Objects.requireNonNull(player.getEquipment()).getArmorContents()) {
             Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(armor);
@@ -127,6 +130,19 @@ public class ArmorProcessor {
 
         useHellForge(player, inv.getItemInMainHand(), this.enchantmentBookSettings.getEnchantments(inv.getItemInMainHand()));
         useHellForge(player, inv.getItemInOffHand(), this.enchantmentBookSettings.getEnchantments(inv.getItemInOffHand()));
+    }
+
+    private static boolean hasProcessorPayload(final Player player) {
+        final var inventory = player.getInventory();
+
+        return hasEnchantData(inventory.getHelmet()) || hasEnchantData(inventory.getChestplate())
+                || hasEnchantData(inventory.getLeggings()) || hasEnchantData(inventory.getBoots())
+                || hasEnchantData(inventory.getItemInMainHand()) || hasEnchantData(inventory.getItemInOffHand());
+    }
+
+    private static boolean hasEnchantData(final ItemStack item) {
+        return item != null && !item.isEmpty()
+                && item.getPersistentDataContainer().has(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
     }
 
     private void checkCommander(ItemStack armor, Player player, Map<CEnchantment, Integer> enchantments) {

@@ -213,6 +213,7 @@ public enum CEnchantments {
 
     private final String name;
     private final String typeName;
+    private final String denyPermission;
     private final boolean hasChanceSystem;
     private final int chance;
     private final int chanceIncrease;
@@ -243,6 +244,7 @@ public enum CEnchantments {
     CEnchantments(String name, String typeName) {
         this.name = name;
         this.typeName = typeName;
+        this.denyPermission = "customenchantments." + name + ".deny";
         this.chance = 0;
         this.chanceIncrease = 0;
         this.hasChanceSystem = false;
@@ -257,6 +259,7 @@ public enum CEnchantments {
     CEnchantments(String name, String typeName, int chance, int chanceIncrease) {
         this.name = name;
         this.typeName = typeName;
+        this.denyPermission = "customenchantments." + name + ".deny";
         this.chance = chance;
         this.chanceIncrease = chanceIncrease;
         this.hasChanceSystem = true;
@@ -268,6 +271,11 @@ public enum CEnchantments {
      */
     public String getName() {
         return this.name;
+    }
+
+    /** Precomputed {@code customenchantments.<name>.deny} node, avoiding per-proc formatting. */
+    public String getDenyPermission() {
+        return this.denyPermission;
     }
 
     /**

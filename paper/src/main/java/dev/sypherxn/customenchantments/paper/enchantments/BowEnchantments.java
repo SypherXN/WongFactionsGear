@@ -576,16 +576,20 @@ public class BowEnchantments implements Listener {
         if (!(event.getEntity() instanceof LivingEntity entity)) return;
 
         final AbstractArrow entityArrow = event.getDamager() instanceof AbstractArrow arrow ? arrow : null;
+        final UUID arrowId = entityArrow == null ? null : entityArrow.getUniqueId();
 
         // Consume the draw entry up front so an ally hit, a cancelled hit or a
         // re-entrant handler can never leave it to the TTL.
-        final SniperSettings.Shot drawnShot = entityArrow == null
-                ? null : this.drawnShots.remove(entityArrow.getUniqueId());
+        final SniperSettings.Shot drawnShot = arrowId == null ? null : this.drawnShots.remove(arrowId);
 
         final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) {
             return;
         }
+
+        // Overdraw may already have procced at launch even if no enchants resolve at impact.
+        final boolean noEnchants = hit.enchantments().isEmpty();
+        if (noEnchants && (arrowId == null || !this.overdrawDamage.containsKey(arrowId))) return;
 
         final Player shooter = hit.attacker();
         if (!Bukkit.isOwnedByCurrentRegion(shooter)) {
@@ -601,13 +605,14 @@ public class BowEnchantments implements Listener {
         // Overdraw's damage share is part of the base every later bonus uses.
         // Read it up front so a friendly or cancelled hit cannot leave it behind,
         // but only apply it after the friendly check below.
-        final Double overdraw = entityArrow == null ? null : this.overdrawDamage.remove(entityArrow.getUniqueId());
+        final Double overdraw = arrowId == null ? null : this.overdrawDamage.remove(arrowId);
 
         // Healing / Teleportation on an ally now run from onLand (the hit), so a cancelled ally hit still
         // procs them; running them here too would double-apply. A friendly victim gets no enemy effects.
         if (this.support.isFriendly(shooter, entity)) return;
 
         if (overdraw != null && overdraw > 1.0) HitAccumulator.multiply(event, overdraw);
+        if (noEnchants) return;
 
         // The direction is validated before the roll: overlapping or non-finite
         // positions must not consume a proc or fire the use event.
@@ -1192,6 +1197,9 @@ public class BowEnchantments implements Listener {
         final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
 
+        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
+        if (enchantments.isEmpty()) return;
+
         final Player player = hit.attacker();
         if (!Bukkit.isOwnedByCurrentRegion(player)) return;
         if (isIgnored(player) || (arrow != null && isIgnored(arrow)) || isIgnored(target)
@@ -1211,10 +1219,6 @@ public class BowEnchantments implements Listener {
         if (!combat) return;
 
         final ItemStack bow = hit.weapon();
-        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
-        if (enchantments.isEmpty()) {
-            return;
-        }
 
         // Fold eligible direct splash into this hit, never a second hit during the target's i-frames.
         final List<Blast> blasts = rollExplosions(player, bow, enchantments, eligibleArrowTarget(player, target));

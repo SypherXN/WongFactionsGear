@@ -80,18 +80,30 @@ public class DamageModifierListener implements Listener {
         // Entity-based integrations (friendly/team) need the owning region.
         // A cross-region arrow still gets Heavy on the victim's side without
         // querying the remote shooter.
-        if (attackerOwned && (EventUtils.isIgnoredUUID(attacker.getUniqueId())
-                || (victim != null && this.support.isFriendly(attacker, victim)))) return;
+        if (attackerOwned && EventUtils.isIgnoredUUID(attacker.getUniqueId())) return;
 
         final DamageModifierSettings settings = TuningConfig.damageModifiers();
 
         double reductionPp = 0.0;
 
+        final EntityEquipment meleeEquipment = victim != null
+                && (cause == DamageCause.ENTITY_ATTACK || cause == DamageCause.ENTITY_SWEEP_ATTACK)
+                && damager instanceof LivingEntity living && Bukkit.isOwnedByCurrentRegion(living) ? living.getEquipment() : null;
+        final DamageModifiers.Reduction victimReduction = victim != null
+                ? DamageModifiers.reductionFor(arrow, meleeEquipment != null,
+                () -> meleeEquipment.getItemInMainHand().getType().name())
+                : DamageModifiers.Reduction.NONE;
+
+        if (attackerOwned && victim != null) {
+            // Cheap pre-gate: when neither side could contribute a modifier, nothing below would roll,
+            // fire a use event or change the hit, so the friendly/team provider call is skipped. This
+            // gate only reads live gear and never runs a callback; every lane below re-reads live gear.
+            if (!canContribute(victim, attacker, victimReduction, arrow)) return;
+            if (this.support.isFriendly(attacker, victim)) return;
+        }
+
         if (victim != null) {
-            final EntityEquipment meleeEquipment = (cause == DamageCause.ENTITY_ATTACK || cause == DamageCause.ENTITY_SWEEP_ATTACK)
-                    && damager instanceof LivingEntity living && Bukkit.isOwnedByCurrentRegion(living) ? living.getEquipment() : null;
-            final double classPp = switch (DamageModifiers.reductionFor(arrow, meleeEquipment != null,
-                    () -> meleeEquipment.getItemInMainHand().getType().name())) {
+            final double classPp = switch (victimReduction) {
                 case HEAVY -> wornPP(victim, CEnchantments.HEAVY, settings.heavyReductionPerLevelPp());
                 case ARMORED -> wornPP(victim, CEnchantments.ARMORED, settings.armoredReductionPerLevelPp());
                 case TANK -> wornPP(victim, CEnchantments.TANK, settings.tankReductionPerLevelPp());
@@ -99,8 +111,9 @@ public class DamageModifierListener implements Listener {
             };
 
             // Valor stacks with the class reduction above: it counts whatever the hit is, but only
-            // while the wearer holds a sword. The victim is on this region (checked at the top).
-            final double valorPp = ValorSettings.isSword(victim.getEquipment().getItemInMainHand().getType().name())
+            // while the wearer holds a sword. The class lane's use-event callbacks may have changed
+            // the held item, the armor or the wearer's region, so all three are read live here.
+            final double valorPp = Bukkit.isOwnedByCurrentRegion(victim) && ValorSettings.isSword(victim.getEquipment().getItemInMainHand().getType().name())
                     ? wornPP(victim, CEnchantments.VALOR, TuningConfig.valor().reductionPerLevelPp())
                     : 0.0;
 
@@ -129,23 +142,64 @@ public class DamageModifierListener implements Listener {
     }
 
     /**
+     * Whether any lane below could touch the hit: the victim's class reduction or
+     * sword Valor, or the attacker's Marksman or Deathbringer. Reads live gear
+     * without building a retained armor snapshot or firing any enchant use event.
+     */
+    private boolean canContribute(final Player victim, final Player attacker, final DamageModifiers.Reduction reduction, final boolean arrow) {
+        final CEnchantment classTarget = switch (reduction) {
+            case HEAVY -> CEnchantments.HEAVY.getEnchantment();
+            case ARMORED -> CEnchantments.ARMORED.getEnchantment();
+            case TANK -> CEnchantments.TANK.getEnchantment();
+            case NONE -> null;
+        };
+        final CEnchantment valor = Bukkit.isOwnedByCurrentRegion(victim)
+                && ValorSettings.isSword(victim.getEquipment().getItemInMainHand().getType().name())
+                ? CEnchantments.VALOR.getEnchantment() : null;
+
+        if ((classTarget != null || valor != null) && wearsAny(victim, classTarget, valor)) return true;
+
+        return wearsAny(attacker, arrow ? CEnchantments.MARKSMAN.getEnchantment() : null, CEnchantments.DEATHBRINGER.getEnchantment());
+    }
+
+    private boolean wearsAny(final Player wearer, final CEnchantment first, final CEnchantment second) {
+        if (first == null && second == null) return false;
+
+        for (final ItemStack armor : wearer.getEquipment().getArmorContents()) {
+            if (armor == null || armor.getType().isAir()) continue;
+
+            final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getImmutableEnchantments(armor);
+
+            if (first != null && enchantments.getOrDefault(first, 0) >= 1) return true;
+            if (second != null && enchantments.getOrDefault(second, 0) >= 1) return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Percentage points the wearer's active pieces of {@code enchant} add up to.
-     * Each piece is rolled on its own.
+     * Each piece is rolled on its own. Live timing, as in the baseline: the armor
+     * array is read once at lane start and each piece is resolved when reached,
+     * so a use-event callback from an earlier piece or lane is seen. The warm
+     * resolved-map cache keeps that resolution cheap.
      */
     private double wornPP(final Player wearer, final CEnchantments enchant, final double perLevelPp) {
         final CEnchantment target = enchant.getEnchantment();
 
-        if (target == null) return 0.0;
+        if (target == null || !Bukkit.isOwnedByCurrentRegion(wearer)) return 0.0;
 
         double total = 0.0;
 
         for (final ItemStack armor : wearer.getEquipment().getArmorContents()) {
             if (armor == null || armor.getType().isAir()) continue;
 
-            final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(armor);
+            final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getImmutableEnchantments(armor);
             final Integer level = enchantments.get(target);
 
             if (level == null || level < 1) continue;
+            // A prior use-event callback may have disabled the enchant or moved the wearer.
+            if (!target.isActivated() || !Bukkit.isOwnedByCurrentRegion(wearer)) break;
             if (!EnchantUtils.isEventActive(enchant, wearer, armor, enchantments)) continue;
 
             total += DamageModifiers.piecePP(perLevelPp, level);
@@ -157,21 +211,23 @@ public class DamageModifierListener implements Listener {
     /**
      * Rolls Deathbringer on every worn piece with an exact-percent roll, so a
      * declared 3% really is 3%. Any number of procs is still one multiplier.
+     * Read live like {@link #wornPP}.
      */
     private int deathbringerProcs(final Player wearer) {
         final CEnchantment target = CEnchantments.DEATHBRINGER.getEnchantment();
 
-        if (target == null) return 0;
+        if (target == null || !Bukkit.isOwnedByCurrentRegion(wearer)) return 0;
 
         int procs = 0;
 
         for (final ItemStack armor : wearer.getEquipment().getArmorContents()) {
             if (armor == null || armor.getType().isAir()) continue;
 
-            final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(armor);
+            final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getImmutableEnchantments(armor);
             final Integer level = enchantments.get(target);
 
             if (level == null || level < 1) continue;
+            if (!target.isActivated() || !Bukkit.isOwnedByCurrentRegion(wearer)) break;
             if (!EnchantUtils.isEventActive(CEnchantments.DEATHBRINGER, wearer, armor, enchantments)) continue;
 
             procs++;

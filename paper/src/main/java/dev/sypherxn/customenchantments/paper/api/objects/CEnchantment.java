@@ -17,8 +17,22 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class CEnchantment {
+
+    /**
+     * Advances after every name or activation change on any enchant, registered or not.
+     * Cached item-to-enchant resolutions are tagged with the value read before they were
+     * built, so a setter that has returned invalidates them for every later lookup. Each
+     * setter writes its field first and advances this second.
+     */
+    private static final AtomicLong RESOLUTION_EPOCH = new AtomicLong();
+
+    /** @return The current resolution epoch; see {@link #setName} and {@link #setActivated}. */
+    public static long resolutionEpoch() {
+        return RESOLUTION_EPOCH.get();
+    }
 
     @NotNull
     private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
@@ -111,6 +125,7 @@ public class CEnchantment {
 
     public CEnchantment setName(String name) {
         this.name = name;
+        RESOLUTION_EPOCH.incrementAndGet();
 
         return this;
     }
@@ -149,6 +164,7 @@ public class CEnchantment {
 
     public CEnchantment setActivated(boolean activated) {
         this.activated = activated;
+        RESOLUTION_EPOCH.incrementAndGet();
 
         return this;
     }

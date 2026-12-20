@@ -157,6 +157,9 @@ public class ArmorEnchantments implements Listener {
     private final ConcurrentHashMap<UUID, Long> bloodLustCooldowns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Long> lastStandCooldowns = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Long> bulwarkCooldowns = new ConcurrentHashMap<>();
+    /** Last damage-driven worn-run recovery check per wearer (nanoTime); lifecycle callers bypass it. */
+    private final ConcurrentHashMap<UUID, Long> wornDamageChecks = new ConcurrentHashMap<>();
+    private static final long WORN_DAMAGE_CHECK_NANOS = 1_000_000_000L;
     private final ConcurrentHashMap<UUID, Long> undyingCooldowns = new ConcurrentHashMap<>();
 
     // Bulwark applies at NORMAL but may only spend its cooldown if the event is
@@ -473,6 +476,7 @@ public class ArmorEnchantments implements Listener {
                 // The server may already be tearing the player down.
             }
         }
+        this.wornDamageChecks.clear();
     }
 
     @EventHandler
@@ -806,12 +810,17 @@ public class ArmorEnchantments implements Listener {
 
         if (!(event.getDamager() instanceof LivingEntity damager) || !(event.getEntity() instanceof Player player)) return;
 
-        if (this.support.isFriendly(damager, player)) return;
+        boolean friendlyChecked = false;
         final UUID wearerId = player.getUniqueId();
 
         for (ItemStack armor : player.getEquipment().getArmorContents()) {
-            Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(armor);
+            Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getImmutableEnchantments(armor);
             if (enchants.isEmpty()) continue;
+
+            if (!friendlyChecked) {
+                if (this.support.isFriendly(damager, player)) return;
+                friendlyChecked = true;
+            }
 
             for (ArmorEnchantment armorEnchantment : this.armorEnchantmentManager.getArmorEnchantments()) {
                 CEnchantments enchantment = armorEnchantment.getEnchantment();
@@ -992,11 +1001,19 @@ public class ArmorEnchantments implements Listener {
         // The radius scan and the proc both belong to the attacker's region.
         if (!Bukkit.isOwnedByCurrentRegion(attacker)) return;
 
-        for (ItemStack armor : Objects.requireNonNull(attacker.getEquipment()).getArmorContents()) {
-            Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(armor);
-            if (!enchants.containsKey(CEnchantments.LEADERSHIP.getEnchantment())) continue;
+        final CEnchantment leadership = CEnchantments.LEADERSHIP.getEnchantment();
+        if (leadership == null) return;
 
-            int radius = 4 + enchants.get(CEnchantments.LEADERSHIP.getEnchantment());
+        for (ItemStack armor : Objects.requireNonNull(attacker.getEquipment()).getArmorContents()) {
+            Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getImmutableEnchantments(armor);
+            if (!enchants.containsKey(leadership)) continue;
+
+            if (!friendlyChecked) {
+                if (this.support.isFriendly(damager, player)) return;
+                friendlyChecked = true;
+            }
+
+            int radius = 4 + enchants.get(leadership);
             int players = (int) attacker.getNearbyEntities(radius, radius, radius).stream().filter(entity -> entity instanceof Player && this.support.isFriendly(attacker, entity)).count();
 
             // Leadership belongs to the wearer who is hitting, so its permission and
@@ -1899,6 +1916,7 @@ public class ArmorEnchantments implements Listener {
         this.lastStandCooldowns.remove(id);
         this.bulwarkCooldowns.remove(id);
         this.undyingCooldowns.remove(id);
+        this.wornDamageChecks.remove(id);
 
         synchronized (this.pendingBulwark) {
             this.pendingBulwark.values().removeIf(claim -> claim.wearer().equals(id));
@@ -2441,6 +2459,19 @@ public class ArmorEnchantments implements Listener {
         if (this.supportStopped || !(event.getEntity() instanceof Player wearer)) return;
         if (!Bukkit.isOwnedByCurrentRegion(wearer)) return;
 
+        // Damage is only a recovery path (lifecycle callers start runs immediately), so it
+        // is limited to one check per wearer per second; the first hit is always checked.
+        if (this.registryUnpublished || !wearer.isValid()) return; // gate closed: keep the window for the real check
+
+        // The handler runs on the wearer's owning region, so a plain get/put is enough and the
+        // throttled path allocates nothing. The first hit is always checked.
+        final UUID id = wearer.getUniqueId();
+        final long now = System.nanoTime();
+        final Long last = this.wornDamageChecks.get(id);
+
+        if (last != null && now - last < WORN_DAMAGE_CHECK_NANOS) return;
+
+        this.wornDamageChecks.put(id, now);
         startWornRuns(wearer);
     }
 
@@ -2470,7 +2501,8 @@ public class ArmorEnchantments implements Listener {
      * the boots (or the enchant) removes both keys.
      */
     private void updateWade(final Player player) {
-        final int level = wornLevel(player, CEnchantments.WADE, player.getEquipment().getBoots());
+        final ItemStack boots = player.getEquipment().getBoots();
+        final int level = wornLevel(player, CEnchantments.WADE, boots);
         final var settings = TuningConfig.fork().wade();
 
         setWadeModifier(player, Attribute.WATER_MOVEMENT_EFFICIENCY, this.wadeWaterKey, settings.waterEfficiency(level));
@@ -2498,6 +2530,7 @@ public class ArmorEnchantments implements Listener {
         instance.addTransientModifier(new AttributeModifier(key, amount, AttributeModifier.Operation.ADD_NUMBER));
     }
 
+    /** Removes both Wade keys. The keys are exclusively plugin-owned. */
     private void removeWade(final Player player) {
         final AttributeInstance water = player.getAttribute(Attribute.WATER_MOVEMENT_EFFICIENCY);
         final AttributeInstance land = player.getAttribute(Attribute.MOVEMENT_EFFICIENCY);
@@ -2513,6 +2546,13 @@ public class ArmorEnchantments implements Listener {
     private static boolean hasEnchantData(final ItemStack item) {
         return item != null && !item.isEmpty()
                 && item.getPersistentDataContainer().has(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
+    }
+
+    private static boolean hasFeignDeathPayload(final Player player) {
+        final var inventory = player.getInventory();
+
+        return hasEnchantData(inventory.getHelmet()) || hasEnchantData(inventory.getChestplate())
+                || hasEnchantData(inventory.getLeggings()) || hasEnchantData(inventory.getBoots());
     }
 
     /**
@@ -3398,6 +3438,7 @@ public class ArmorEnchantments implements Listener {
 
         // Eligibility without spending: on cooldown, nothing rolls and no use event fires.
         if (!settings.ready(this.feignCooldowns, id, now)) return false;
+        if (!hasFeignDeathPayload(wearer)) return false;
 
         final double finalDamage = HitAccumulator.finalDamage(event);
         final ItemStack[] armor = wearer.getEquipment().getArmorContents();

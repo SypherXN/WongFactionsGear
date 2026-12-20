@@ -520,6 +520,9 @@ public class AxeEnchantments implements Listener {
         if (!(event.getEntity() instanceof Player victim)) return;
         final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
+        final CEnchantment demonForged = CEnchantments.DEMONFORGED.getEnchantment();
+        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
+        if (demonForged == null || !enchantments.containsKey(demonForged)) return;
         final Player damager = hit.attacker();
         if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
         if (damager.getUniqueId().equals(victim.getUniqueId())) return;
@@ -529,7 +532,6 @@ public class AxeEnchantments implements Listener {
         if (this.support.isFriendly(damager, victim)) return;
 
         final ItemStack item = hit.weapon();
-        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
         if (!EnchantUtils.isEventActive(CEnchantments.DEMONFORGED, damager, item, enchantments)) return;
 
         final DemonForgedSettings df = TuningConfig.demonForged();
@@ -828,7 +830,7 @@ public class AxeEnchantments implements Listener {
         final CEnchantment antiGank = CEnchantments.ANTI_GANK.getEnchantment();
         if (item.isEmpty() || antiGank == null) return;
         if (this.enchantmentBookSettings.getEnchantments(item).getOrDefault(antiGank, 0) < 1
-                || (!wielder.isOp() && wielder.hasPermission("customenchantments.%s.deny".formatted(CEnchantments.ANTI_GANK.getName())))
+                || (!wielder.isOp() && wielder.hasPermission(CEnchantments.ANTI_GANK.getDenyPermission()))
                 || this.support.isFriendly(attacker, wielder)) return;
 
         final Map<UUID, Long> hits = state.recentAttackers.computeIfAbsent(wielder.getUniqueId(), id -> new HashMap<>());

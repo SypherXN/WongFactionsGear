@@ -55,7 +55,7 @@ public class EnchantUtils {
         final Integer level = key == null ? null : enchants.get(key);
 
         return level != null && level > 0 && enchant.isActivated()
-                && (player.isOp() || !player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName())));
+                && (player.isOp() || !player.hasPermission(enchant.getDenyPermission()));
     }
 
     public static boolean isEventActive(CEnchantments enchant, Entity damager, ItemStack item, Map<CEnchantment, Integer> enchants, double multiplier) {
@@ -87,7 +87,7 @@ public class EnchantUtils {
      * {@link #isArmorEventActive} already do.
      */
     public static boolean denied(Player player, CEnchantments enchant) {
-        return !player.isOp() && player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName()));
+        return !player.isOp() && player.hasPermission(enchant.getDenyPermission());
     }
 
     /**
@@ -103,7 +103,7 @@ public class EnchantUtils {
     private static boolean isActive(Player player, CEnchantments enchant, Map<CEnchantment, Integer> enchants, double multiplier) {
         //if (CustomEnchantments.getPlugin().getStarter().getCustomManager().getCEPlayer(player.getUniqueId()).onEnchantCooldown(enchant)) return false;
         return enchants.containsKey(enchant.getEnchantment())
-                && (player.isOp() || !player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName())))
+                && (player.isOp() || !player.hasPermission(enchant.getDenyPermission()))
                 && (!enchant.hasChanceSystem() || ProcTest.isEnabled(player.getUniqueId())
                         || enchant.chanceSuccessful(enchants.get(enchant.getEnchantment()), multiplier));
         // TODO Potentially add in entity support.
@@ -130,7 +130,7 @@ public class EnchantUtils {
     public static boolean isArmorEventActive(Player player, CEnchantments enchant, ItemStack item) {
         if (player.isOp()) return true;
 
-        if (player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName()))) return false;
+        if (player.hasPermission(enchant.getDenyPermission())) return false;
 
         return normalEnchantEvent(enchant, player, item);
     }

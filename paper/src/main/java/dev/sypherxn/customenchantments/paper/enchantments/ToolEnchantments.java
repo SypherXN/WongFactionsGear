@@ -4,6 +4,7 @@ import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
+import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
@@ -31,6 +32,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
@@ -82,9 +84,18 @@ public class ToolEnchantments implements Listener {
         boolean liveHand = false;
 
         if (owned && !empty) {
-            unbreakable = item.hasData(DataComponentTypes.UNBREAKABLE);
-
             final CEnchantment reforged = CEnchantments.REFORGED.getEnchantment();
+
+            if (reforged == null) return false;
+
+            // Cheap payload check before reading components or unwrapping/copying live stacks.
+            final boolean hasPayload = enchantments != null
+                    ? enchantments.containsKey(reforged)
+                    : item.getPersistentDataContainer().has(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
+
+            if (!hasPayload) return false;
+
+            unbreakable = item.hasData(DataComponentTypes.UNBREAKABLE);
             applicable = reforged != null;
 
             // Either hand. Paper returns different Bukkit mirrors for the same live stack, so compare the

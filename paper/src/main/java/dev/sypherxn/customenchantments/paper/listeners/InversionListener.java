@@ -75,17 +75,19 @@ public class InversionListener implements Listener {
         // Ownership before any live read; see the class note on cross-region hits.
         if (!Bukkit.isOwnedByCurrentRegion(victim) || !Bukkit.isOwnedByCurrentRegion(attacker)) return;
         if (victim.isDead()) return;
-        if (attacker instanceof Player player && this.support.isFriendly(player, victim)) return;
 
         // A hit that deals nothing must not spend the cooldown or heal.
         if (!(event.getDamage() > 0.0)) return;
 
-        final ItemStack item = this.methods.getItemInHand(victim);
-        final Map<CEnchantment, Integer> enchantments = this.books.getEnchantments(item);
         final CEnchantment key = CEnchantments.INVERSION.getEnchantment();
-        final int level = key == null ? 0 : enchantments.getOrDefault(key, 0);
+        if (key == null) return;
+
+        final ItemStack item = this.methods.getItemInHand(victim);
+        final Map<CEnchantment, Integer> enchantments = this.books.getImmutableEnchantments(item);
+        final int level = enchantments.getOrDefault(key, 0);
 
         if (level < 1) return;
+        if (attacker instanceof Player player && this.support.isFriendly(player, victim)) return;
 
         final InversionSettings inversion = TuningConfig.inversion();
 

@@ -103,6 +103,22 @@ class BowProjectileHitTest {
     }
 
     @Test
+    void emptyWeaponHitsSkipBowWorkButKeepShotTimeOverdraw() throws IOException {
+        final String source = read(JAVA + "enchantments/BowEnchantments.java");
+        final String damage = method(source, "public void onArrowDamage(");
+        final int skip = damage.indexOf("if (noEnchants && (arrowId == null || !this.overdrawDamage.containsKey(arrowId))) return;");
+        final int drawCleanup = damage.indexOf("this.drawnShots.remove(");
+        final int overdraw = damage.indexOf("HitAccumulator.multiply(event, overdraw)");
+        final int skipProcs = damage.indexOf("if (noEnchants) return;");
+        assertTrue(drawCleanup >= 0 && drawCleanup < skip && skip < damage.indexOf("isCombatEnabled("));
+        assertTrue(overdraw >= 0 && overdraw < skipProcs && skipProcs < damage.indexOf("pullVelocity("));
+
+        final String landed = method(source, "public void onLandedBowDamage(");
+        final int empty = landed.indexOf("if (enchantments.isEmpty()) return;");
+        assertTrue(empty >= 0 && empty < landed.indexOf("isCombatEnabled("));
+    }
+
+    @Test
     void pullRefusesAZeroLengthDirectionWhenMeleeEntitiesOverlap() throws IOException {
         final String body = method(read(JAVA + "enchantments/BowEnchantments.java"), "public void onArrowDamage(");
         final int validate = body.indexOf("pullVelocity(shooter.getLocation()");

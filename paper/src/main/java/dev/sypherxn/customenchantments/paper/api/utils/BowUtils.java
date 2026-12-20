@@ -29,9 +29,9 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 
@@ -54,14 +54,14 @@ public class BowUtils {
     @NotNull
     private final EnchantmentBookSettings enchantmentBookSettings = this.starter.getEnchantmentBookSettings();
 
-    // Sticky Shot. Region threads place and retract webs, so the list is concurrent: a plain
-    // ArrayList can lose entries or throw while growing when two regions touch it at once.
-    private final List<Block> webBlocks = new CopyOnWriteArrayList<>();
+    // Sticky Shot. Region threads place and retract webs, so the set is concurrent.
+    private final Set<Block> webBlocks = ConcurrentHashMap.newKeySet();
 
     // S06: per-shot records are read-mostly and written once at shoot time, so
     // they are keyed by projectile UUID instead of a list that has to be scanned
     // and can be left behind when the arrow never reports a hit.
     private final Map<UUID, TrackedArrow> enchantedArrows = new ConcurrentHashMap<>();
+    private final Map<UUID, ConcurrentHashMap<UUID, TrackedArrow>> shooterArrows = new ConcurrentHashMap<>();
 
     private final AtomicLong lastArrowSweep = new AtomicLong(Long.MIN_VALUE);
 
@@ -70,7 +70,7 @@ public class BowUtils {
      * itself cannot carry the timestamp: {@link EnchantedArrow} is a public
      * record this class does not own.
      */
-    private record TrackedArrow(EnchantedArrow arrow, UUID shooter, long expiresAtMillis) {
+    record TrackedArrow(EnchantedArrow arrow, UUID shooter, long expiresAtMillis) {
 
         boolean expired(final long nowMillis) {
             return nowMillis >= this.expiresAtMillis;
@@ -86,22 +86,74 @@ public class BowUtils {
 
         final UUID shooter = shooterId(arrow);
 
-        if (shooter != null) makeRoom(shooter, now);
-
         // Snapshot owns its references: the caller's live bow and enchant map may change later.
         final ItemStack snapshotBow = bow == null ? null : bow.clone();
         final Map<CEnchantment, Integer> snapshotEnchantments = enchantments == null
                 ? Map.of()
                 : Collections.unmodifiableMap(new LinkedHashMap<>(enchantments));
+        final TrackedArrow tracked = new TrackedArrow(new EnchantedArrow(arrow, snapshotBow, snapshotEnchantments),
+                shooter, now + ARROW_TTL_MILLIS);
 
-        this.enchantedArrows.put(arrow.getUniqueId(),
-                new TrackedArrow(new EnchantedArrow(arrow, snapshotBow, snapshotEnchantments), shooter, now + ARROW_TTL_MILLIS));
+        registerArrow(this.enchantedArrows, this.shooterArrows, arrow.getUniqueId(), tracked, now);
+    }
+
+    /**
+     * Evicts/prunes and inserts under one per-shooter compute, so a concurrent retirement
+     * cannot make the cap see a stale live count or detach the new bucket.
+     */
+    static void registerArrow(final Map<UUID, TrackedArrow> arrows,
+                              final Map<UUID, ConcurrentHashMap<UUID, TrackedArrow>> shooterArrows,
+                              final UUID projectileId, final TrackedArrow tracked, final long now) {
+        final UUID shooter = tracked.shooter();
+
+        if (shooter == null) {
+            arrows.put(projectileId, tracked);
+
+            return;
+        }
+
+        shooterArrows.compute(shooter, (id, bucket) -> {
+            if (bucket == null) bucket = new ConcurrentHashMap<>();
+
+            UUID oldest = null;
+            long oldestExpiry = Long.MAX_VALUE;
+            int live = 0;
+
+            // ponytail: O(n) over this shooter's snapshots per shot; bounded by 64 per shooter.
+            for (final Map.Entry<UUID, TrackedArrow> entry : bucket.entrySet()) {
+                final TrackedArrow existing = entry.getValue();
+
+                if (existing.expired(now)) {
+                    if (bucket.remove(entry.getKey(), existing)) arrows.remove(entry.getKey(), existing);
+
+                    continue;
+                }
+
+                live++;
+
+                if (existing.expiresAtMillis() < oldestExpiry) {
+                    oldestExpiry = existing.expiresAtMillis();
+                    oldest = entry.getKey();
+                }
+            }
+
+            if (live >= MAX_ARROWS_PER_SHOOTER && oldest != null) {
+                final TrackedArrow removed = bucket.remove(oldest);
+
+                if (removed != null) arrows.remove(oldest, removed);
+            }
+
+            bucket.put(projectileId, tracked);
+            arrows.put(projectileId, tracked);
+
+            return bucket;
+        });
     }
 
     public void removeArrow(EnchantedArrow enchantedArrow) {
         if (enchantedArrow == null || enchantedArrow.arrow() == null) return;
 
-        this.enchantedArrows.remove(enchantedArrow.arrow().getUniqueId());
+        removeTracked(enchantedArrow.arrow().getUniqueId(), this.enchantedArrows.get(enchantedArrow.arrow().getUniqueId()));
     }
 
     /**
@@ -112,7 +164,7 @@ public class BowUtils {
     public void removeArrow(UUID projectileId) {
         if (projectileId == null) return;
 
-        this.enchantedArrows.remove(projectileId);
+        removeTracked(projectileId, this.enchantedArrows.get(projectileId));
     }
 
     public boolean isBowEnchantActive(CEnchantments customEnchant, EnchantedArrow enchantedArrow) {
@@ -135,12 +187,39 @@ public class BowUtils {
 
         // A missed record must never be handed out even if no sweep has run yet.
         if (tracked.expired(nowMillis())) {
-            this.enchantedArrows.remove(projectileId, tracked);
+            removeTracked(projectileId, tracked);
 
             return null;
         }
 
         return tracked.arrow();
+    }
+
+    private void removeTracked(final UUID projectileId, final TrackedArrow tracked) {
+        removeTracked(this.enchantedArrows, this.shooterArrows, projectileId, tracked);
+    }
+
+    static void removeTracked(final Map<UUID, TrackedArrow> arrows,
+                              final Map<UUID, ConcurrentHashMap<UUID, TrackedArrow>> shooterArrows,
+                              final UUID projectileId, final TrackedArrow tracked) {
+        if (projectileId == null || tracked == null) return;
+
+        final UUID shooter = tracked.shooter();
+
+        if (shooter == null) {
+            arrows.remove(projectileId, tracked);
+
+            return;
+        }
+
+        // Update the bucket and global map under the same per-shooter lock as registerArrow.
+        shooterArrows.compute(shooter, (id, bucket) -> {
+            if (bucket != null) bucket.remove(projectileId, tracked);
+
+            arrows.remove(projectileId, tracked);
+
+            return bucket == null || bucket.isEmpty() ? null : bucket;
+        });
     }
 
     /**
@@ -153,39 +232,11 @@ public class BowUtils {
         if (previous != Long.MIN_VALUE && now - previous < 1_000L) return;
         if (!this.lastArrowSweep.compareAndSet(previous, now)) return;
 
-        this.enchantedArrows.values().removeIf(tracked -> tracked.expired(now));
-    }
-
-    /**
-     * S06's per-shooter limit: the oldest live record of that shooter frees the
-     * slot, so spamming arrows never disables the newest one.
-     */
-    private void makeRoom(final UUID shooter, final long now) {
-        UUID oldest = null;
-        long oldestExpiry = Long.MAX_VALUE;
-        int live = 0;
-
-        // ponytail: O(n) over live snapshots per shot; bounded by 64 per shooter.
         for (final Map.Entry<UUID, TrackedArrow> entry : this.enchantedArrows.entrySet()) {
             final TrackedArrow tracked = entry.getValue();
 
-            if (!shooter.equals(tracked.shooter())) continue;
-
-            if (tracked.expired(now)) {
-                this.enchantedArrows.remove(entry.getKey(), tracked);
-
-                continue;
-            }
-
-            live++;
-
-            if (tracked.expiresAtMillis() < oldestExpiry) {
-                oldestExpiry = tracked.expiresAtMillis();
-                oldest = entry.getKey();
-            }
+            if (tracked.expired(now)) removeTracked(entry.getKey(), tracked);
         }
-
-        if (live >= MAX_ARROWS_PER_SHOOTER && oldest != null) this.enchantedArrows.remove(oldest);
     }
 
     private static UUID shooterId(final AbstractArrow arrow) {
@@ -229,7 +280,7 @@ public class BowUtils {
     // Multi Arrow End!
 
     // Sticky Shot Start!
-    public List<Block> getWebBlocks() {
+    public Set<Block> getWebBlocks() {
         return this.webBlocks;
     }
 

@@ -71,6 +71,7 @@ public class CustomEnchantments extends JavaPlugin {
     private FireworkDamageListener fireworkDamageListener;
     private ArmorEnchantments armorEnchantments;
     private AxeEnchantments axeEnchantments;
+    private AuraListener auraListener;
 
     private final BossBarController bossBarController = new BossBarController(this);
 
@@ -271,7 +272,8 @@ public class CustomEnchantments extends JavaPlugin {
         }, this, true);
 
         this.pluginManager.registerEvents(new ProtectionCrystalListener(), this);
-        this.pluginManager.registerEvents(new AuraListener(), this);
+        this.pluginManager.registerEvents(this.auraListener = new AuraListener(this), this);
+        this.auraListener.seedOnlinePlayers();
 
         this.pluginManager.registerEvents(new LostBookController(), this);
 
@@ -377,6 +379,7 @@ public class CustomEnchantments extends JavaPlugin {
             BleedSystem.shutdown();
 
             if (this.armorEnchantments != null) this.armorEnchantments.stop();
+            if (this.auraListener != null) this.auraListener.stop();
 
             if (this.starter.getAllyManager() != null) this.starter.getAllyManager().forceRemoveAllies();
         }

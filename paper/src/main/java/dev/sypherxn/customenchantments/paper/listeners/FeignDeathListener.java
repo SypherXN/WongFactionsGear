@@ -21,7 +21,7 @@ import java.util.function.Predicate;
  */
 public class FeignDeathListener implements Listener {
 
-    // No entry: no HIGHEST decision. False: decided. True: eligible but not yet at the threshold.
+    // No entry: no retry (ineligible, decided, or already fired). True: eligible but not yet at the threshold.
     private final Map<EntityDamageEvent, Boolean> retryByEvent = Collections.synchronizedMap(new IdentityHashMap<>());
     private final Predicate<EntityDamageEvent> trigger;
 
@@ -31,7 +31,9 @@ public class FeignDeathListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(final EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player) this.retryByEvent.put(event, this.trigger.test(event));
+        if (event.getEntity() instanceof Player && this.trigger.test(event)) {
+            this.retryByEvent.put(event, Boolean.TRUE);
+        }
     }
 
     // Registered with ignoreCancelled = true, after the folds and reduction.

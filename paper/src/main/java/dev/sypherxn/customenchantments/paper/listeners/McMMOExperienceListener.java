@@ -68,7 +68,7 @@ public final class McMMOExperienceListener implements Listener {
         final CEnchantment key = enchant.getEnchantment();
         if (key == null || !key.isActivated()) return 0;
         // Mirror EnchantUtils: operators bypass the deny permission.
-        if (!player.isOp() && player.hasPermission("customenchantments.%s.deny".formatted(enchant.getName()))) return 0;
+        if (!player.isOp() && player.hasPermission(enchant.getDenyPermission())) return 0;
 
         return McMMOXpLogic.heldLevel(levelInHand(key, mainHand), levelInHand(key, offHand), key.getMaxLevel());
     }

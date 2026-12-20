@@ -147,6 +147,8 @@ public class SwordEnchantments implements Listener {
         if (this.customManager.isBreakRageOnDamageOn() && event.getEntity() instanceof Player player
                 && !this.support.isFriendly(event.getDamager(), player)) {
             this.customManager.getCEPlayer(player).ifPresent(cePlayer -> {
+                if (!cePlayer.hasRage()) return;
+
                 RageBreakEvent rageBreakEvent = new RageBreakEvent(player, event.getDamager(), this.methods.getItemInHand(player));
                 this.plugin.getServer().getPluginManager().callEvent(rageBreakEvent);
 
@@ -528,6 +530,9 @@ public class SwordEnchantments implements Listener {
         if (!(event.getEntity() instanceof Player victim)) return;
         final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
         if (hit == null) return;
+        final CEnchantment disintegrate = CEnchantments.DISINTEGRATE.getEnchantment();
+        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
+        if (disintegrate == null || !enchantments.containsKey(disintegrate)) return;
         final Player damager = hit.attacker();
         if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
         if (damager.getUniqueId().equals(victim.getUniqueId())) return;
@@ -537,9 +542,6 @@ public class SwordEnchantments implements Listener {
         if (this.support.isFriendly(damager, victim)) return;
 
         final ItemStack item = hit.weapon();
-        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
-
-        if (levelOf(enchantments, CEnchantments.DISINTEGRATE) < 1) return;
         if (!EnchantUtils.isEventActive(CEnchantments.DISINTEGRATE, damager, item, enchantments)) return;
 
         final DisintegrateSettings ds = TuningConfig.disintegrate();

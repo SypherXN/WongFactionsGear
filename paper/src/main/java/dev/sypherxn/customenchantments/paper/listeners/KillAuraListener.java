@@ -133,6 +133,8 @@ public class KillAuraListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof LivingEntity entity)) return;
+        // Only stacked mobs can unstack for Kill Aura/Bounty attribution; player hits never matter.
+        if (entity instanceof Player) return;
         if (event.isAsynchronous()) return;
         if (!Bukkit.isOwnedByCurrentRegion(entity)) return;
 
