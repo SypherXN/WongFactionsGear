@@ -7,7 +7,6 @@ import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.economy.Currency;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
-import dev.sypherxn.customenchantments.paper.api.events.MassBlockBreakEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.AutoSellLogic;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
@@ -164,8 +163,8 @@ public class PickaxeEnchantments implements Listener {
         // TODO(reload-durability-settings): load both Blast and VeinMiner Full-Durability flags in the shared reload hook.
         boolean damage = FileKeys.CONFIG.getConfiguration().getBoolean("Settings.EnchantmentOptions.Blast-Full-Durability", true);
         final var detonate = TuningConfig.classic().detonate();
-        Set<Block> blockList = getBlocks(initialBlock.getLocation(), face, (level - 1) * detonate.extraDepthPerLevel(),
-                detonate.areaRadius());
+        Set<Block> blockList = ToolAreaSupport.blocks(this.methods, initialBlock.getLocation(), face,
+                (level - 1) * detonate.extraDepthPerLevel(), detonate.areaRadius());
         this.blocks.remove(player.getUniqueId());
 
         blockList.removeIf(block -> !Bukkit.isOwnedByCurrentRegion(block.getLocation()));
@@ -217,13 +216,16 @@ public class PickaxeEnchantments implements Listener {
 
     @EventHandler(priority =  EventPriority.LOW, ignoreCancelled = true)
     public void onVeinMinerBreak(BlockBreakEvent event) {
-        if (!isOreBlock(event.getBlock().getType())
+        Player player = event.getPlayer();
+        Block currentBlock = event.getBlock();
+        // Folia gives no safe cross-region block read: stop before inspecting an unowned or unloaded origin.
+        if (!Bukkit.isOwnedByCurrentRegion(player) || !ToolAreaSupport.ownedAndLoaded(currentBlock)) return;
+
+        if (!isOreBlock(currentBlock.getType())
                 || !event.isDropItems()
                 || EventUtils.isIgnoredEvent(event))
             return;
 
-        Player player = event.getPlayer();
-        Block currentBlock = event.getBlock();
         ItemStack currentItem = methods.getItemInHand(player);
         Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(currentItem);
         if (!EnchantUtils.isMassBlockBreakActive(player, CEnchantments.VEINMINER, enchantments)) return;
@@ -239,6 +241,7 @@ public class PickaxeEnchantments implements Listener {
         event.setCancelled(true);
 
         for (Block block : blockList) {
+            if (!ToolAreaSupport.ownedAndLoaded(block)) continue;
             if (block.isEmpty()) continue;
             if (this.methods.playerBreakBlock(player, block, currentItem, this.customManager.isDropBlocksVeinMiner())) continue;
             if (damage) this.methods.removeDurability(currentItem, player, enchantments);
@@ -248,10 +251,7 @@ public class PickaxeEnchantments implements Listener {
     }
 
     private boolean massBlockBreakCheck(Player player, Set<Block> blockList) {
-        MassBlockBreakEvent event = new MassBlockBreakEvent(player, blockList);
-        this.plugin.getServer().getPluginManager().callEvent(event);
-
-        return event.isCancelled();
+        return ToolAreaSupport.isVetoed(this.plugin.getServer().getPluginManager(), player, blockList);
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -411,57 +411,24 @@ public class PickaxeEnchantments implements Listener {
     } 
     
     private HashSet<Block> getSurroundingBlocks(Block block) {
-        // Same six neighbours, added in the same order, without cloning a Location per neighbour.
+        // Same six neighbours, added in the same order, stopping at any chunk this region cannot read.
         HashSet<Block> locations = new HashSet<>();
+        final int x = block.getX(), y = block.getY(), z = block.getZ();
 
-        locations.add(block.getRelative(BlockFace.UP));
-        locations.add(block.getRelative(BlockFace.DOWN));
-        locations.add(block.getRelative(BlockFace.EAST));
-        locations.add(block.getRelative(BlockFace.WEST));
-        locations.add(block.getRelative(BlockFace.SOUTH));
-        locations.add(block.getRelative(BlockFace.NORTH));
+        Block neighbor = ToolAreaSupport.loadedBlock(block, x, y + 1, z); // UP
+        if (neighbor != null) locations.add(neighbor);
+        neighbor = ToolAreaSupport.loadedBlock(block, x, y - 1, z); // DOWN
+        if (neighbor != null) locations.add(neighbor);
+        neighbor = ToolAreaSupport.loadedBlock(block, x + 1, y, z); // EAST
+        if (neighbor != null) locations.add(neighbor);
+        neighbor = ToolAreaSupport.loadedBlock(block, x - 1, y, z); // WEST
+        if (neighbor != null) locations.add(neighbor);
+        neighbor = ToolAreaSupport.loadedBlock(block, x, y, z + 1); // SOUTH
+        if (neighbor != null) locations.add(neighbor);
+        neighbor = ToolAreaSupport.loadedBlock(block, x, y, z - 1); // NORTH
+        if (neighbor != null) locations.add(neighbor);
 
         return locations;
-    }
-
-    private HashSet<Block> getBlocks(Location loc, BlockFace blockFace, Integer depth, int radius) {
-        Location loc2 = loc.clone();
-
-        switch (blockFace) {
-            case SOUTH -> {
-                loc.add(-radius, radius, -depth);
-                loc2.add(radius, -radius, 0);
-            }
-
-            case WEST -> {
-                loc.add(depth, radius, -radius);
-                loc2.add(0, -radius, radius);
-            }
-
-            case EAST -> {
-                loc.add(-depth, radius, radius);
-                loc2.add(0, -radius, -radius);
-            }
-
-            case NORTH -> {
-                loc.add(radius, radius, depth);
-                loc2.add(-radius, -radius, 0);
-            }
-
-            case UP -> {
-                loc.add(-radius, -depth, -radius);
-                loc2.add(radius, 0, radius);
-            }
-
-            case DOWN -> {
-                loc.add(radius, depth, radius);
-                loc2.add(-radius, 0, -radius);
-            }
-
-            default -> {}
-        }
-
-        return this.methods.getEnchantBlocks(loc, loc2);
     }
 
     private boolean isOre(Material material) {

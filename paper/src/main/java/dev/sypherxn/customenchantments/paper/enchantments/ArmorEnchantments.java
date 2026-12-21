@@ -18,6 +18,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.AegisSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.BloodLustSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.BowBlastContext;
+import dev.sypherxn.customenchantments.paper.api.utils.Cooldowns;
 import dev.sypherxn.customenchantments.paper.api.utils.CreeperArmorSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.CurseSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DebuffCooldown;
@@ -856,7 +857,7 @@ public class ArmorEnchantments implements Listener {
         // withinFootprint check would accept, and it does not read every player in the world.
         final double scanRadius = settings.radius() * Math.sqrt(3.0) + 0.5;
 
-        final long now = System.currentTimeMillis();
+        final long now = Cooldowns.nowMillis();
 
         for (final Player player : victim.getWorld().getNearbyPlayers(victimLocation, scanRadius)) {
             if (victim.getUniqueId().equals(player.getUniqueId())) continue;
@@ -944,7 +945,7 @@ public class ArmorEnchantments implements Listener {
         final double heal = settings.healForStacks(BleedSystem.stacks(victim));
         if (!(heal > 0.0)) return;
 
-        final long now = System.currentTimeMillis();
+        final long now = Cooldowns.nowMillis();
 
         if (!settings.ready(this.bloodLustCooldowns, player.getUniqueId(), now)) return;
         if (!EnchantUtils.isEventActive(enchant, player, chestplate, enchantments, settings.chanceMultiplier())) return;

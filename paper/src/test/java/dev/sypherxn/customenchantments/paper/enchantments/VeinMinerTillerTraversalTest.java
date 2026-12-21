@@ -48,16 +48,17 @@ class VeinMinerTillerTraversalTest {
 
     @Test
     void theSixNeighboursAreAddedInTheOriginalOrderWithoutLocationClones() throws IOException {
-        final String neighbours = between(read(PICKS), "private HashSet<Block> getSurroundingBlocks(", "private HashSet<Block> getBlocks(");
+        final String neighbours = between(read(PICKS), "private HashSet<Block> getSurroundingBlocks(", "private boolean isOre(");
 
-        assertEquals(6, occurrences(neighbours, "getRelative("), "six axial neighbours");
+        assertEquals(6, occurrences(neighbours, "ToolAreaSupport.loadedBlock("), "six axial neighbours");
         assertInOrder(neighbours,
-                "getRelative(BlockFace.UP)",     // +Y
-                "getRelative(BlockFace.DOWN)",   // -Y
-                "getRelative(BlockFace.EAST)",   // +X
-                "getRelative(BlockFace.WEST)",   // -X
-                "getRelative(BlockFace.SOUTH)",  // +Z
-                "getRelative(BlockFace.NORTH)"); // -Z
+                "ToolAreaSupport.loadedBlock(block, x, y + 1, z)",  // +Y
+                "ToolAreaSupport.loadedBlock(block, x, y - 1, z)",  // -Y
+                "ToolAreaSupport.loadedBlock(block, x + 1, y, z)",  // +X
+                "ToolAreaSupport.loadedBlock(block, x - 1, y, z)",  // -X
+                "ToolAreaSupport.loadedBlock(block, x, y, z + 1)",  // +Z
+                "ToolAreaSupport.loadedBlock(block, x, y, z - 1)"); // -Z
+        assertFalse(neighbours.contains("getRelative("), "an unchecked neighbour read could cross a region");
         assertFalse(neighbours.contains("clone("), "no Location clone per neighbour");
         assertFalse(neighbours.contains("getLocation()"), "the helper takes the block it already has");
     }

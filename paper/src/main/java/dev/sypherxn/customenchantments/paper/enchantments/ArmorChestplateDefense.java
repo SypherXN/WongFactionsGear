@@ -2,6 +2,7 @@ package dev.sypherxn.customenchantments.paper.enchantments;
 
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.utils.ChestplateDamageLogic;
+import dev.sypherxn.customenchantments.paper.api.utils.Cooldowns;
 import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
@@ -88,7 +89,7 @@ final class ArmorChestplateDefense {
 
         final var settings = TuningConfig.fork().bulwark();
         final UUID id = wearer.getUniqueId();
-        final long now = System.currentTimeMillis();
+        final long now = Cooldowns.nowMillis();
 
         if (!ChestplateDamageLogic.ready(this.bulwarkCooldowns.get(id), now, settings.cooldownMillis())) return;
 
@@ -139,7 +140,7 @@ final class ArmorChestplateDefense {
         if (!settings.triggers(wearer.getHealth() - HitAccumulator.finalDamage(event), maxHealth.getValue())) return;
 
         final UUID id = wearer.getUniqueId();
-        final long now = System.currentTimeMillis();
+        final long now = Cooldowns.nowMillis();
         final Long last = this.lastStandCooldowns.get(id);
 
         if (last != null && now < last + settings.cooldownMillis()) return;
@@ -177,7 +178,7 @@ final class ArmorChestplateDefense {
         if (this.armorPieces.wornLevel(CEnchantments.UNDYING, chestplate) < 1) return;
 
         final UUID id = wearer.getUniqueId();
-        final long now = System.currentTimeMillis();
+        final long now = Cooldowns.nowMillis();
 
         if (!ChestplateDamageLogic.ready(this.undyingCooldowns.get(id), now, settings.cooldownMillis())) return;
         if (!EnchantUtils.isArmorEventActive(wearer, CEnchantments.UNDYING, chestplate)) return;

@@ -29,24 +29,11 @@ public record ExplosiveSettings(double radius, double baseDamageHp, double damag
 
     /** Whether the shooter's last accepted blast is still cooling down. */
     public boolean onCooldown(final ConcurrentHashMap<UUID, Long> cooldowns, final UUID shooter, final long nowMillis) {
-        final Long last = cooldowns.get(shooter);
-
-        return last != null && nowMillis < last + cooldownMillis();
+        return !Cooldowns.ready(cooldowns, shooter, nowMillis, cooldownMillis());
     }
 
     /** Claims the shooter's window; true only when the cooldown had elapsed. */
     public boolean claim(final ConcurrentHashMap<UUID, Long> cooldowns, final UUID shooter, final long nowMillis) {
-        final long window = cooldownMillis();
-        final boolean[] claimed = {false};
-
-        cooldowns.compute(shooter, (id, last) -> {
-            if (last != null && nowMillis < last + window) return last;
-
-            claimed[0] = true;
-
-            return nowMillis;
-        });
-
-        return claimed[0];
+        return Cooldowns.tryClaim(cooldowns, shooter, nowMillis, cooldownMillis());
     }
 }

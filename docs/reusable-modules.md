@@ -50,10 +50,12 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/syphe
 
 - **DurabilityModifier:** `dev/durabilitymodifier/DurabilityModule`, `ArmorDamageListener` (`NORMAL`), `DurabilityMath` (`scale`, `smallestCap`, `probabilisticRound`), `Rule`, `ItemTags`.
   - *Note:* `ArmorDamageListener` has a commented extension point for a future `ArmorDurabilityCalcEvent`, not yet implemented.
+- **Timed durability vulnerability:** `enchantments/VulnerabilityHit.java` shares the landed-player-hit proc gate for Disintegrate and Demon Forged. Their settings share tier math through `api/utils/VulnerabilityMath.java`; Eagle Eye shares the multiplier formula but keeps its distance-based trigger. Callers still choose their own settings and apply the effect through `DurabilityModule`.
 - **StrengthModifier:** `dev/strengthmodifier/StrengthModule`, `StrengthDamageListener` (`NORMAL`), `StrengthDamage.strengthDamage(damage, level, perLevel)` = `max(0, damage - (3.0 - configured) * level)` (returns damage unchanged for non-positive damage/level; `configured` outside `0.0..3.0` falls back to `1.0`), `Settings` (`strength-damage-per-level`, default `1.0`, clamped range `0.0..3.0`, invalid fallback `1.0`).
   - Owns the post-server-jar Strength trim at `NORMAL` (the jar applies Strength as a `1 + 0.65 * level` multiplier, crit `1.5x`, flat Sharpness after). The module is independent of `dev.sypherxn`; `CustomEnchantments` injects the skip predicate `event -> SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)`.
   - Config `strength.yml` is written to the plugin data folder and reloaded with `/strengthmodifier reload` (permission `strengthmodifier.admin`, default OP).
 - **CE durability utilities:** `ToolEnchantments.preventsWear` (`Reforged`), `ArmorEnchantments.onArmorWear` (`Hardened` at `HIGH`), `Methods.wearArmor` (region-guarded vanilla `damageItemStack`), `Methods.removeDurability`.
+- **Tool areas:** Package-private `enchantments/ToolAreaSupport.java` shares oriented area geometry for Detonate, Excavator, Tiller and Harvester. Detonate, Vein Miner, Excavator and TreeFeller share its cancellable mass-break event dispatch. Traversal, protection, payout and item wear stay with each listener.
 - **Wiring into GearSets:** GearSets pieces can already be tagged with `durabilitymodifier:multiplier` / `durabilitymodifier:max_loss` PDC keys or matched via `durability.yml` rules without code changes.
 
 ---
@@ -83,7 +85,7 @@ All three namespaces coexist safely on the same `ItemStack`.
 ## 7. Cooldowns, Proc RNG & Visuals
 
 - **Proc & permission gate:** `EnchantUtils.isEventActive(...)` (checks active state + `ProcTest` bypass + deny permission + `CEnchantments.chanceSuccessful` + cancellable `EnchantmentUseEvent` + `ProcNotify`). `EnchantUtils.isAuraActive` adds a 3s per-enchant cooldown.
-- **Cooldown convention:** Immutable `*Settings` record holds timing/math (`claim`, `onCooldown`, `ready`), while the listener owns a `ConcurrentHashMap` cleared on reload-epoch change (see `InversionListener`, `DefensiveArmorListener`, `SwordEnchantments`).
+- **Cooldown convention:** `api/utils/Cooldowns.java` provides a monotonic millisecond clock, inclusive readiness and atomic claims. Settings define timing; the listener owns storage and decides what survives reload or reconnect. Keep clock units consistent and leave staged hit reservations and success-only commits in their own paths.
 - **Testing & feedback:** `ProcTest` (atomic forced-proc toggle) and `ProcNotify` (`OFF`/`ACTIONBAR`/`CHAT`, 100ms dedupe).
 - **Visuals:** `Methods.spawnExplodeParticles`, `Methods.fireWork`, `Methods.playItemBreak`, and `GearSetsModule.spawnAura` (feet-level `DUST` or configured particle). *(Note: `dev/gearsets/visual/GlowManager.java` is an empty stub.)*
 

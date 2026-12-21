@@ -55,8 +55,6 @@ public record SpiritsSettings(double radius, double heal, double cadenceSeconds,
      * the proc. Uses the same boundary as the claim.
      */
     public boolean ready(final ConcurrentMap<UUID, Long> cooldowns, final UUID wearer, final long now) {
-        final Long last = cooldowns.get(wearer);
-
-        return last == null || now - last >= Math.round(this.cooldownSeconds * 1_000_000_000.0);
+        return Cooldowns.ready(cooldowns, wearer, now, Math.round(this.cooldownSeconds * 1_000_000_000.0));
     }
 }

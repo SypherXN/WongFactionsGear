@@ -8,7 +8,6 @@ import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
-import dev.sypherxn.customenchantments.paper.api.events.MassBlockBreakEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
 import dev.sypherxn.customenchantments.paper.api.bleed.BleedSystem;
@@ -140,6 +139,8 @@ public class AxeEnchantments implements Listener {
 
         Player player = event.getPlayer();
         final Block origin = event.getBlock();
+        // Folia gives no safe cross-region block read: stop before inspecting an unowned or unloaded origin.
+        if (!Bukkit.isOwnedByCurrentRegion(player) || !ToolAreaSupport.ownedAndLoaded(origin)) return;
         if (!Tag.LOGS.isTagged(origin.getType())) return;
 
         ItemStack currentItem = methods.getItemInHand(player);
@@ -152,10 +153,11 @@ public class AxeEnchantments implements Listener {
                 * enchantments.get(CEnchantments.TREEFELLER.getEnchantment()), settings.horizontalRadius());
         boolean damage = FileKeys.CONFIG.getConfiguration().getBoolean("Settings.EnchantmentOptions.TreeFeller-Full-Durability", true);
 
-        if (!new MassBlockBreakEvent(player, blockList).callEvent()) return;
+        if (ToolAreaSupport.isVetoed(this.plugin.getServer().getPluginManager(), player, blockList)) return;
 
         for (Block block : blockList) {
             if (block == event.getBlock()) continue;
+            if (!ToolAreaSupport.ownedAndLoaded(block)) continue;
             if (this.methods.playerBreakBlock(player, block, currentItem, true)) continue;
             if (damage) this.methods.removeDurability(currentItem, player);
         }
@@ -238,12 +240,7 @@ public class AxeEnchantments implements Listener {
 
     /** A block only when the current region owns it and its chunk is loaded. */
     private Block loadedBlock(final Block origin, final StripperLogic.Pos pos) {
-        final Location location = new Location(origin.getWorld(), pos.x(), pos.y(), pos.z());
-
-        if (!Bukkit.isOwnedByCurrentRegion(location)) return null;
-        if (!origin.getWorld().isChunkLoaded(pos.x() >> 4, pos.z() >> 4)) return null;
-
-        return origin.getWorld().getBlockAt(location);
+        return ToolAreaSupport.loadedBlock(origin, pos.x(), pos.y(), pos.z());
     }
 
     private boolean mayStrip(final Player player, final Block block) {
@@ -305,8 +302,9 @@ public class AxeEnchantments implements Listener {
                         if (tree.size() > maxBlocks) break;
                         if (x == 0 && y == 0 && z == 0) continue; // Skip initial block.
 
-                        Block neighbor = currentBlock.getRelative(x, y, z);
-                        if (neighbor.isEmpty() || checkedBlocks.contains(neighbor)) continue;
+                        Block neighbor = ToolAreaSupport.loadedBlock(currentBlock,
+                                currentBlock.getX() + x, currentBlock.getY() + y, currentBlock.getZ() + z);
+                        if (neighbor == null || neighbor.isEmpty() || checkedBlocks.contains(neighbor)) continue;
                         if (notInRange(startX, neighbor.getX(), radius) || notInRange(startZ, neighbor.getZ(), radius)) continue;
 
                         String neighborType = neighbor.getType().toString();
@@ -522,23 +520,8 @@ public class AxeEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDemonForged(final EntityDamageByEntityEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-        if (!(event.getEntity() instanceof Player victim)) return;
-        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
-        if (hit == null) return;
-        final CEnchantment demonForged = CEnchantments.DEMONFORGED.getEnchantment();
-        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
-        if (demonForged == null || !enchantments.containsKey(demonForged)) return;
-        final Player damager = hit.attacker();
-        if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
-        if (damager.getUniqueId().equals(victim.getUniqueId())) return;
-        final double finalDamage = event.getFinalDamage();
-        if (!(finalDamage > 0.0) || !Double.isFinite(finalDamage)) return;
-        if (victim.isDead()) return;
-        if (this.support.isFriendly(damager, victim)) return;
-
-        final ItemStack item = hit.weapon();
-        if (!EnchantUtils.isEventActive(CEnchantments.DEMONFORGED, damager, item, enchantments)) return;
+        final Player victim = VulnerabilityHit.proc(event, CEnchantments.DEMONFORGED, this.enchantmentBookSettings, this.bowUtils, this.support);
+        if (victim == null) return;
 
         final DemonForgedSettings df = TuningConfig.demonForged();
         final int tier = df.points(event.getDamage());

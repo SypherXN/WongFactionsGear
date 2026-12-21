@@ -161,17 +161,27 @@ public class RageEnchantments implements Listener {
     }
 
     private void rageInformPlayer(Player player, Messages message, Map<String, String> placeholders, float progress) {
+        informPlayer(this.customManager, this.bossBarController, player, message, placeholders, progress);
+    }
+
+    private void rageInformPlayer(Player player, Messages message, float progress) {
+        informPlayer(this.customManager, this.bossBarController, player, message, progress);
+    }
+
+    static void informPlayer(CustomManager customManager, BossBarController bossBarController,
+                             Player player, Messages message, Map<String, String> placeholders, float progress) {
         if (message.getMessageNoPrefix().isBlank()) return;
 
-        if (this.customManager.useRageBossBar()) {
-            this.bossBarController.updateBossBar(player, message.getMessageNoPrefix(placeholders), progress);
+        if (customManager.useRageBossBar()) {
+            bossBarController.updateBossBar(player, message.getMessageNoPrefix(placeholders), progress);
         } else {
             // Action bar instead of chat: rage fires on every hit, so chat would flood.
             player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(message.getMessageNoPrefix(placeholders)));
         }
     }
 
-    private void rageInformPlayer(Player player, Messages message, float progress) {
-        rageInformPlayer(player, message, Map.of(), progress);
+    static void informPlayer(CustomManager customManager, BossBarController bossBarController,
+                             Player player, Messages message, float progress) {
+        informPlayer(customManager, bossBarController, player, message, Map.of(), progress);
     }
 }

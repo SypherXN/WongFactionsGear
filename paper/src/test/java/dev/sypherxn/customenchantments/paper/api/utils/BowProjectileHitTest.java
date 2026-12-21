@@ -169,11 +169,12 @@ class BowProjectileHitTest {
     void swordAndAxeExcludeSelfHitsAndNonFiniteDamageBeforeAnyRoll() throws IOException {
         final String sword = read(JAVA + "enchantments/SwordEnchantments.java");
         final String axe = read(JAVA + "enchantments/AxeEnchantments.java");
+        final String vulnerability = read(JAVA + "enchantments/VulnerabilityHit.java");
         final String self = ".getUniqueId().equals(";
 
         assertTrue(method(sword, "public void onPlayerDamage(").contains("damager" + self + "en.getUniqueId())"));
         for (final String[] m : new String[][] {
-                {sword, "public void onDisintegrate("}, {axe, "public void onDemonForged("},
+                {vulnerability, "static Player proc("},
                 {axe, "public void onPummelCleave("}}) {
             final String body = method(m[0], m[1]);
             final int guard = body.indexOf("damager" + self + "victim.getUniqueId())");

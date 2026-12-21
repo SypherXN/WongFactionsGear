@@ -28,9 +28,7 @@ public record SpiritLinkSettings(double radius, double baseHeal, double healPerL
      * roll accepted the proc.
      */
     public boolean ready(final ConcurrentMap<UUID, Long> cooldowns, final UUID wearer, final long now) {
-        final Long last = cooldowns.get(wearer);
-
-        return last == null || now - last >= cooldownNanos();
+        return Cooldowns.ready(cooldowns, wearer, now, cooldownNanos());
     }
 
     public boolean claim(final ConcurrentMap<UUID, Long> cooldowns, final UUID wearer, final long now) {
@@ -40,14 +38,9 @@ public record SpiritLinkSettings(double radius, double baseHeal, double healPerL
     static boolean claim(final ConcurrentMap<UUID, Long> cooldowns, final UUID wearer,
                          final long now, final double seconds) {
         final long window = Math.round(seconds * 1_000_000_000.0);
-        final boolean[] claimed = {false};
-        cooldowns.compute(wearer, (id, last) -> {
-            if (last != null && now - last < window) return last;
-            claimed[0] = true;
-            return now;
-        });
+        final boolean claimed = Cooldowns.tryClaim(cooldowns, wearer, now, window);
         // ponytail: prune once per proc to keep cooldowns across reconnects without expiry tasks.
-        if (claimed[0]) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() >= window);
-        return claimed[0];
+        if (claimed) cooldowns.entrySet().removeIf(entry -> now - entry.getValue() >= window);
+        return claimed;
     }
 }

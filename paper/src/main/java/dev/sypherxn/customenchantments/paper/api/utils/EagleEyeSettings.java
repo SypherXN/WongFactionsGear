@@ -19,6 +19,6 @@ public record EagleEyeSettings(double bandWidthBlocks, double multiplierPerTier,
     }
 
     public double multiplierFactor(final int tier) {
-        return tier > 0 ? 1.0 + tier * this.multiplierPerTier : 1.0;
+        return VulnerabilityMath.multiplier(tier, this.multiplierPerTier);
     }
 }

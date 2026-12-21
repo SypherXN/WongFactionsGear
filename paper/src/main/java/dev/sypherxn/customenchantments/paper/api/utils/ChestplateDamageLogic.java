@@ -34,7 +34,7 @@ public final class ChestplateDamageLogic {
 
     /** A cooldown is ready when it has never run or the whole window has elapsed. */
     public static boolean ready(final Long last, final long now, final long cooldownMillis) {
-        return last == null || now - last >= Math.max(0L, cooldownMillis);
+        return Cooldowns.ready(last, now, Math.max(0L, cooldownMillis));
     }
 
     /**

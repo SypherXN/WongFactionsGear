@@ -1,7 +1,9 @@
 package dev.sypherxn.customenchantments.paper;
 
 import dev.sypherxn.customenchantments.paper.api.utils.DisintegrateSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.DemonForgedSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.DoubleStrikeSettings;
+import dev.sypherxn.customenchantments.paper.api.utils.EagleEyeSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.GreatswordSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.IceAspectSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.InversionSettings;
@@ -519,19 +521,32 @@ class SwordEnchantLogicTest {
     void disintegrateAppliesVulnerabilityAtMonitorWithoutDirectWear() throws IOException {
         final String sword = read(SWORD_SOURCE);
         final String body = method(sword, "onDisintegrate");
+        final String gate = read("src/main/java/dev/sypherxn/customenchantments/paper/enchantments/VulnerabilityHit.java");
 
         assertTrue(sword.contains("@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)\n    public void onDisintegrate"),
                 "MONITOR so the tier is based on the finalized pre-armor damage");
-        assertTrue(body.contains("!(finalDamage > 0.0) || !Double.isFinite(finalDamage)"), "a hit that did no damage inflicts no debuff");
-        assertTrue(body.contains("event.getEntity() instanceof Player victim")
-                && body.contains("WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils)")
-                && body.contains("final Player damager = hit.attacker();"));
+        assertTrue(body.contains("VulnerabilityHit.proc(event, CEnchantments.DISINTEGRATE"));
+        assertTrue(gate.contains("!(finalDamage > 0.0) || !Double.isFinite(finalDamage)"), "a hit that did no damage inflicts no debuff");
+        assertTrue(gate.contains("event.getEntity() instanceof Player victim")
+                && gate.contains("WeaponHit.fromDamage(event, books, bowUtils)")
+                && gate.contains("final Player damager = hit.attacker();"));
         assertTrue(body.contains("ds.points(event.getDamage())"), "tier scales with pre-armor damage");
         assertFalse(body.contains("ds.points(event.getFinalDamage())"));
-        assertTrue(body.contains("this.support.isFriendly(damager, victim)"));
+        assertTrue(gate.contains("support.isFriendly(damager, victim)"));
         assertTrue(body.contains("this.plugin.getDurabilityModule()"));
         assertTrue(body.contains("durability.applyVulnerability(victim.getUniqueId(), ds.multiplierFactor(tier), tier, ds.durationMillis())"));
         assertFalse(sword.contains("private void wearArmor("), "direct armor wear helper must be removed");
+    }
+
+    @Test
+    void vulnerabilitySettingsShareTierAndMultiplierEdgeCases() {
+        for (final double damage : new double[]{-1, 0, Double.NaN, Double.POSITIVE_INFINITY, 0.1, 8, 1_000}) {
+            assertEquals(DisintegrateSettings.DEFAULTS.points(damage), DemonForgedSettings.DEFAULTS.points(damage));
+        }
+        for (final int tier : new int[]{-1, 0, 1, 4}) {
+            assertEquals(DisintegrateSettings.DEFAULTS.multiplierFactor(tier), DemonForgedSettings.DEFAULTS.multiplierFactor(tier), EPS);
+            assertEquals(tier > 0 ? 1.0 + tier * 0.5 : 1.0, EagleEyeSettings.DEFAULTS.multiplierFactor(tier), EPS);
+        }
     }
 
     @Test

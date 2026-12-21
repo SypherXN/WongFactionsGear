@@ -14,7 +14,6 @@ import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBoo
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import dev.sypherxn.customenchantments.paper.support.api.interfaces.CropSupport;
 import org.bukkit.GameMode;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.block.Block;
@@ -285,43 +284,7 @@ public class HoeEnchantments implements Listener {
     }
 
     private Set<Block> getAreaBlocks(Block block, BlockFace blockFace, int radius) {
-        Location loc = block.getLocation();
-        Location loc2 = block.getLocation();
-
-        switch (blockFace) {
-            case SOUTH -> {
-                loc.add(-radius, radius, -0);
-                loc2.add(radius, -radius, 0);
-            }
-
-            case WEST -> {
-                loc.add(0, radius, -radius);
-                loc2.add(0, -radius, radius);
-            }
-
-            case EAST -> {
-                loc.add(-0, radius, radius);
-                loc2.add(0, -radius, -radius);
-            }
-
-            case NORTH -> {
-                loc.add(radius, radius, 0);
-                loc2.add(-radius, -radius, 0);
-            }
-
-            case UP -> {
-                loc.add(-radius, -0, -radius);
-                loc2.add(radius, 0, radius);
-            }
-
-            case DOWN -> {
-                loc.add(radius, 0, radius);
-                loc2.add(-radius, 0, -radius);
-            }
-
-            default -> {}
-        }
-
-        return this.methods.getEnchantBlocks(loc, loc2);
+        // Flat (depth 0) layer of the shared face geometry; Harvester and Tiller never go deeper.
+        return ToolAreaSupport.blocks(this.methods, block.getLocation(), blockFace, 0, radius);
     }
 }

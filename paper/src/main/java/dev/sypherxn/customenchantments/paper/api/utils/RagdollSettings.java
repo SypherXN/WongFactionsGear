@@ -60,18 +60,7 @@ public record RagdollSettings(List<Double> horizontal, double vertical, double c
      * elapsed (inclusive at the boundary); the claim is atomic per wearer.
      */
     public boolean claim(final Map<UUID, Long> cooldowns, final UUID wearer, final long nowNanos) {
-        final long window = cooldownNanos();
-        final boolean[] claimed = {false};
-
-        cooldowns.compute(wearer, (id, last) -> {
-            if (last != null && nowNanos - last < window) return last;
-
-            claimed[0] = true;
-
-            return nowNanos;
-        });
-
-        return claimed[0];
+        return Cooldowns.tryClaim(cooldowns, wearer, nowNanos, cooldownNanos());
     }
 
     public record Push(double x, double y, double z) {

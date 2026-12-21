@@ -35,13 +35,11 @@ public record DemonForgedSettings(double damagePerPoint, int capPerPiece, double
      * A non-positive or non-finite hit inflicts no debuff.
      */
     public int points(final double preArmorDamage) {
-        if (!(preArmorDamage > 0.0) || !Double.isFinite(preArmorDamage)) return 0;
-
-        return Math.min(this.capPerPiece, Math.max(1, (int) Math.floor(preArmorDamage / this.damagePerPoint)));
+        return VulnerabilityMath.points(preArmorDamage, this.damagePerPoint, this.capPerPiece);
     }
 
     public double multiplierFactor(final int tier) {
-        return tier > 0 ? 1.0 + tier * this.multiplierPerTier : 1.0;
+        return VulnerabilityMath.multiplier(tier, this.multiplierPerTier);
     }
 
     public double durationSeconds() {

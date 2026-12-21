@@ -42,18 +42,7 @@ public record BloodLustSettings(double heal, double cooldownSeconds, int radius,
             @NotNull final UUID wearer,
             final long nowMillis
     ) {
-        final long window = cooldownMillis();
-        final boolean[] claimed = {false};
-
-        cooldowns.compute(wearer, (id, last) -> {
-            if (last != null && nowMillis < last + window) return last;
-
-            claimed[0] = true;
-
-            return nowMillis;
-        });
-
-        return claimed[0];
+        return Cooldowns.tryClaim(cooldowns, wearer, nowMillis, cooldownMillis());
     }
 
     /**
@@ -65,9 +54,7 @@ public record BloodLustSettings(double heal, double cooldownSeconds, int radius,
             @NotNull final UUID wearer,
             final long nowMillis
     ) {
-        final Long last = cooldowns.get(wearer);
-
-        return last == null || nowMillis - last >= cooldownMillis();
+        return Cooldowns.ready(cooldowns, wearer, nowMillis, cooldownMillis());
     }
 
     public static BloodLustSettings validated(

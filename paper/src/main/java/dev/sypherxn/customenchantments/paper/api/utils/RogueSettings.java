@@ -73,9 +73,7 @@ public record RogueSettings(List<Double> rearMultipliers, double rearAngleDegree
      * Whether the attacker's last rear bonus is still cooling down.
      */
     public boolean onCooldown(final ConcurrentHashMap<UUID, Long> cooldowns, final UUID attacker, final long nowMillis) {
-        final Long last = cooldowns.get(attacker);
-
-        return last != null && nowMillis < last + cooldownMillis();
+        return !Cooldowns.ready(cooldowns, attacker, nowMillis, cooldownMillis());
     }
 
     /**
@@ -83,18 +81,7 @@ public record RogueSettings(List<Double> rearMultipliers, double rearAngleDegree
      * cooldown had elapsed; concurrent claims are serialized by the map.
      */
     public boolean claim(final ConcurrentHashMap<UUID, Long> cooldowns, final UUID attacker, final long nowMillis) {
-        final long window = cooldownMillis();
-        final boolean[] claimed = {false};
-
-        cooldowns.compute(attacker, (id, last) -> {
-            if (last != null && nowMillis < last + window) return last;
-
-            claimed[0] = true;
-
-            return nowMillis;
-        });
-
-        return claimed[0];
+        return Cooldowns.tryClaim(cooldowns, attacker, nowMillis, cooldownMillis());
     }
 
     public static RogueSettings validated(

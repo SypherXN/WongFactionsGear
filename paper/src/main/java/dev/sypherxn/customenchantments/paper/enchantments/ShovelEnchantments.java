@@ -5,14 +5,12 @@ import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
 import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
-import dev.sypherxn.customenchantments.paper.api.events.MassBlockBreakEvent;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -105,7 +103,7 @@ public class ShovelEnchantments implements Listener {
                 ? storedLevel : Math.min(storedLevel, excavator.getMaxLevel());
 
         final var excavatorSettings = TuningConfig.classic().excavator();
-        final HashSet<Block> blockList = getBlocks(initialBlock.getLocation(), face,
+        final HashSet<Block> blockList = ToolAreaSupport.blocks(this.methods, initialBlock.getLocation(), face,
                 (level - 1) * excavatorSettings.extraDepthPerLevel(), excavatorSettings.areaRadius());
         this.blocks.remove(player.getUniqueId());
 
@@ -135,50 +133,7 @@ public class ShovelEnchantments implements Listener {
     }
 
     private boolean massBlockBreakCheck(final Player player, final HashSet<Block> blockList) {
-        final MassBlockBreakEvent event = new MassBlockBreakEvent(player, blockList);
-        this.plugin.getServer().getPluginManager().callEvent(event);
-
-        return event.isCancelled();
-    }
-
-    private HashSet<Block> getBlocks(final Location loc, final BlockFace blockFace, final Integer depth, final int radius) {
-        final Location loc2 = loc.clone();
-
-        switch (blockFace) {
-            case SOUTH -> {
-                loc.add(-radius, radius, -depth);
-                loc2.add(radius, -radius, 0);
-            }
-
-            case WEST -> {
-                loc.add(depth, radius, -radius);
-                loc2.add(0, -radius, radius);
-            }
-
-            case EAST -> {
-                loc.add(-depth, radius, radius);
-                loc2.add(0, -radius, -radius);
-            }
-
-            case NORTH -> {
-                loc.add(radius, radius, depth);
-                loc2.add(-radius, -radius, 0);
-            }
-
-            case UP -> {
-                loc.add(-radius, -depth, -radius);
-                loc2.add(radius, 0, radius);
-            }
-
-            case DOWN -> {
-                loc.add(radius, depth, radius);
-                loc2.add(-radius, 0, -radius);
-            }
-
-            default -> {}
-        }
-
-        return this.methods.getEnchantBlocks(loc, loc2);
+        return ToolAreaSupport.isVetoed(this.plugin.getServer().getPluginManager(), player, blockList);
     }
 
     private boolean isShovelBlock(final Material material) {

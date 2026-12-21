@@ -63,7 +63,7 @@ class ActivationMaterialGateTest {
         final String headless = between(sword, "public void onPlayerDeath(", "private void revengeOnAllyDeath(");
         assertTrue(headless.contains("this.enchantmentBookSettings.getEnchantments(item)"));
         assertTrue(headless.contains("EnchantUtils.isEventActive(CEnchantments.HEADLESS"));
-        final String kills = between(sword, "public void onEntityDeath(", "private void rageInformPlayer(");
+        final String kills = between(sword, "public void onEntityDeath(", "private void runOnOwner(");
         for (final String enchant : new String[]{"INQUISITIVE", "BOUNTY", "HEADLESS", "CHARGE"}) {
             assertTrue(kills.contains("CEnchantments." + enchant), "death credit missing: " + enchant);
         }

@@ -145,8 +145,6 @@ public record PlagueCarrierSettings(double triggerPp, double rearmPp, double coo
      * window neither rolls nor fires the use event; the claim follows only on acceptance.
      */
     public boolean ready(final ConcurrentMap<UUID, Long> cooldowns, final UUID wearer, final long now) {
-        final Long last = cooldowns.get(wearer);
-
-        return last == null || now - last >= Math.round(this.cooldownSeconds * 1_000_000_000.0);
+        return Cooldowns.ready(cooldowns, wearer, now, Math.round(this.cooldownSeconds * 1_000_000_000.0));
     }
 }

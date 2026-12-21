@@ -39,7 +39,6 @@ import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import com.ryderbelserion.fusion.core.api.enums.Level;
 import com.ryderbelserion.fusion.paper.FusionPaper;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.attribute.Attribute;
@@ -158,7 +157,7 @@ public class SwordEnchantments implements Listener {
                     cePlayer.setRageLevel(0);
                     cePlayer.setRage(false);
 
-                    rageInformPlayer(player, Messages.RAGE_DAMAGED, 0f);
+                    RageEnchantments.informPlayer(this.customManager, this.bossBarController, player, Messages.RAGE_DAMAGED, 0f);
                 }
             });
         }
@@ -542,24 +541,8 @@ public class SwordEnchantments implements Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDisintegrate(EntityDamageByEntityEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
-
-        if (!(event.getEntity() instanceof Player victim)) return;
-        final WeaponHit hit = WeaponHit.fromDamage(event, this.enchantmentBookSettings, this.bowUtils);
-        if (hit == null) return;
-        final CEnchantment disintegrate = CEnchantments.DISINTEGRATE.getEnchantment();
-        final Map<CEnchantment, Integer> enchantments = hit.enchantments();
-        if (disintegrate == null || !enchantments.containsKey(disintegrate)) return;
-        final Player damager = hit.attacker();
-        if (EventUtils.isIgnoredUUID(damager.getUniqueId()) || EventUtils.isIgnoredUUID(event.getDamager().getUniqueId())) return;
-        if (damager.getUniqueId().equals(victim.getUniqueId())) return;
-        final double finalDamage = event.getFinalDamage();
-        if (!(finalDamage > 0.0) || !Double.isFinite(finalDamage)) return;
-        if (victim.isDead()) return;
-        if (this.support.isFriendly(damager, victim)) return;
-
-        final ItemStack item = hit.weapon();
-        if (!EnchantUtils.isEventActive(CEnchantments.DISINTEGRATE, damager, item, enchantments)) return;
+        final Player victim = VulnerabilityHit.proc(event, CEnchantments.DISINTEGRATE, this.enchantmentBookSettings, this.bowUtils, this.support);
+        if (victim == null) return;
 
         final DisintegrateSettings ds = TuningConfig.disintegrate();
         final int tier = ds.points(event.getDamage());
@@ -785,21 +768,6 @@ public class SwordEnchantments implements Listener {
                 }
             }
         }
-    }
-
-    private void rageInformPlayer(Player player, Messages message, Map<String, String> placeholders, float progress) {
-        if (message.getMessageNoPrefix().isBlank()) return;
-
-        if (this.customManager.useRageBossBar()) {
-            this.bossBarController.updateBossBar(player, message.getMessageNoPrefix(placeholders), progress);
-        } else {
-            // Action bar instead of chat: rage fires on every hit, so chat would flood.
-            player.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(message.getMessageNoPrefix(placeholders)));
-        }
-    }
-
-    private void rageInformPlayer(Player player, Messages message, float progress) {
-        rageInformPlayer(player, message, Map.of(), progress);
     }
 
     /** Applies a mutation on the entity's own Folia region thread; a local one runs at once. */

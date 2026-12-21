@@ -8,6 +8,7 @@ import dev.sypherxn.customenchantments.paper.api.managers.AllyManager;
 import dev.sypherxn.customenchantments.paper.api.objects.AllyMob;
 import dev.sypherxn.customenchantments.paper.api.objects.AllyMob.AllyType;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
+import dev.sypherxn.customenchantments.paper.api.utils.Cooldowns;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
@@ -28,7 +29,6 @@ import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
-import java.util.Calendar;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -57,7 +57,7 @@ public class AllyEnchantments implements Listener {
     // Keyed per player and enchant, so a Tamer proc cannot swallow the
     // Bee Keeper proc that should have answered the same fight.
     // Concurrent: written from the region thread of whichever player was hit.
-    private final Map<String, Calendar> allyCoolDown = new ConcurrentHashMap<>();
+    private final Map<String, Long> allyCoolDown = new ConcurrentHashMap<>();
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onAllySpawn(EntityDamageByEntityEvent event) {
@@ -218,10 +218,7 @@ public class AllyEnchantments implements Listener {
     }
 
     private void markCoolDown(Player player, CEnchantments enchant, int cooldownSeconds) {
-        Calendar coolDown = Calendar.getInstance();
-        coolDown.add(Calendar.SECOND, cooldownSeconds);
-
-        this.allyCoolDown.put(coolDownKey(player, enchant), coolDown);
+        this.allyCoolDown.put(coolDownKey(player, enchant), Cooldowns.nowMillis() + cooldownSeconds * 1000L);
     }
 
     private static String coolDownKey(Player player, CEnchantments enchant) {
@@ -230,13 +227,14 @@ public class AllyEnchantments implements Listener {
 
     private boolean inCoolDown(Player player, CEnchantments enchant) {
         final String key = coolDownKey(player, enchant);
+        final Long deadline = this.allyCoolDown.get(key);
 
-        if (this.allyCoolDown.containsKey(key)) {
+        if (deadline != null) {
             // Right now is before the player's cool-down ends.
-            if (Calendar.getInstance().before(this.allyCoolDown.get(key))) return true;
+            if (deadline - Cooldowns.nowMillis() > 0L) return true;
 
-            // Remove the player because their cool-down is over.
-            this.allyCoolDown.remove(key);
+            // Remove only the observed expired deadline so a concurrent mark is kept.
+            this.allyCoolDown.remove(key, deadline);
         }
 
         return false;

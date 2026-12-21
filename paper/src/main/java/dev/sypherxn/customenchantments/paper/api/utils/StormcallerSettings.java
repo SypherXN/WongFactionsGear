@@ -29,9 +29,7 @@ public record StormcallerSettings(double cooldownSeconds, double radius, double 
 
     /** Whether the wearer's last bolt is still cooling down. */
     public boolean onCooldown(final Map<UUID, Long> cooldowns, final UUID wearer, final long nowNanos) {
-        final Long last = cooldowns.get(wearer);
-
-        return last != null && nowNanos - last < cooldownNanos();
+        return !Cooldowns.ready(cooldowns, wearer, nowNanos, cooldownNanos());
     }
 
     /**
@@ -39,17 +37,6 @@ public record StormcallerSettings(double cooldownSeconds, double radius, double 
      * elapsed (inclusive at the boundary); the claim is atomic per wearer.
      */
     public boolean claim(final Map<UUID, Long> cooldowns, final UUID wearer, final long nowNanos) {
-        final long window = cooldownNanos();
-        final boolean[] claimed = {false};
-
-        cooldowns.compute(wearer, (id, last) -> {
-            if (last != null && nowNanos - last < window) return last;
-
-            claimed[0] = true;
-
-            return nowNanos;
-        });
-
-        return claimed[0];
+        return Cooldowns.tryClaim(cooldowns, wearer, nowNanos, cooldownNanos());
     }
 }

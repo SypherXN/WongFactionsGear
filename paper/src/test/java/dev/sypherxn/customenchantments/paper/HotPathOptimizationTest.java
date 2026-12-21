@@ -141,16 +141,13 @@ class HotPathOptimizationTest {
     @Test
     void cheapEnchantGatesRunBeforeFriendlyAndFinalDamageChecks() throws IOException {
         final String sword = method(read(JAVA + "enchantments/SwordEnchantments.java"), "public void onDisintegrate(");
-        assertTrue(sword.indexOf("disintegrate == null || !enchantments.containsKey(disintegrate)")
-                < sword.indexOf("event.getFinalDamage()"), "Disintegrate checks enchant presence before getFinalDamage");
-        assertTrue(sword.indexOf("disintegrate == null || !enchantments.containsKey(disintegrate)")
-                < sword.indexOf("this.support.isFriendly("), "Disintegrate checks enchant presence before isFriendly");
-
         final String axe = method(read(JAVA + "enchantments/AxeEnchantments.java"), "public void onDemonForged(");
-        assertTrue(axe.indexOf("demonForged == null || !enchantments.containsKey(demonForged)")
-                < axe.indexOf("event.getFinalDamage()"), "DemonForged checks enchant presence before getFinalDamage");
-        assertTrue(axe.indexOf("demonForged == null || !enchantments.containsKey(demonForged)")
-                < axe.indexOf("this.support.isFriendly("), "DemonForged checks enchant presence before isFriendly");
+        assertTrue(sword.contains("VulnerabilityHit.proc(event, CEnchantments.DISINTEGRATE"));
+        assertTrue(axe.contains("VulnerabilityHit.proc(event, CEnchantments.DEMONFORGED"));
+        final String gate = method(read(JAVA + "enchantments/VulnerabilityHit.java"), "static Player proc(");
+        final int presence = gate.indexOf("registered == null || !enchantments.containsKey(registered)");
+        assertTrue(presence >= 0 && presence < gate.indexOf("event.getFinalDamage()"));
+        assertTrue(presence < gate.indexOf("support.isFriendly("));
 
         final String inversion = method(read(JAVA + "listeners/InversionListener.java"), "public void onInversion(");
         assertTrue(inversion.indexOf("event.getDamage() > 0.0")
