@@ -46,6 +46,19 @@ class ItemFactoryBonusTest {
     }
 
     @Test
+    void attributeModifierKeysAreUniquePerSlot() {
+        List<EquipmentSlot> slots = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        for (String stat : List.of("armor", "armor_toughness", "knockback_resistance")) {
+            for (EquipmentSlot slot : slots) {
+                assertTrue(keys.add(ItemFactory.modifierKey(stat, slot)), stat + " key repeats for " + slot);
+            }
+        }
+        assertEquals(12, keys.size());
+        assertEquals("armor_head", ItemFactory.modifierKey("armor", EquipmentSlot.HEAD));
+    }
+
+    @Test
     void headingAndBonusLinesUseTheSetColourAndAreNotItalic() {
         GearSet set = set(new GearSet.Effects(10.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, List.of()));
 

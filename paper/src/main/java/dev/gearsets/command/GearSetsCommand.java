@@ -2,6 +2,7 @@ package dev.gearsets.command;
 
 import dev.gearsets.GearSetsModule;
 import dev.gearsets.config.GearSet;
+import dev.gearsets.config.SetConfig;
 import dev.gearsets.item.ItemFactory;
 import dev.gearsets.logic.SetDetector;
 import dev.gearsets.service.GearSetsService;
@@ -186,8 +187,10 @@ public final class GearSetsCommand implements BasicCommand {
                             + " piece(s) did not fit and were dropped at the player.", NamedTextColor.YELLOW));
                 }
             }, null);
-        } catch (final IllegalPluginAccessException ignored) {
-            // The target left or the plugin is shutting down.
+        } catch (final IllegalPluginAccessException exception) {
+            // The plugin is shutting down; tell the sender nothing was delivered.
+            sender.sendMessage(Component.text("Could not give the set: the plugin is shutting down.",
+                    NamedTextColor.RED));
         }
     }
 
@@ -253,13 +256,7 @@ public final class GearSetsCommand implements BasicCommand {
     }
 
     private static EquipmentSlot slotOf(String arg) {
-        return switch (arg.toLowerCase(Locale.ROOT)) {
-            case "head", "helmet" -> EquipmentSlot.HEAD;
-            case "chest", "chestplate" -> EquipmentSlot.CHEST;
-            case "legs", "leggings" -> EquipmentSlot.LEGS;
-            case "feet", "boots" -> EquipmentSlot.FEET;
-            default -> null;
-        };
+        return SetConfig.lookupSlot(arg);
     }
 
     private static List<String> matching(Collection<String> options, String prefix) {

@@ -66,19 +66,38 @@ public final class ItemFactory {
     private static void applyStats(ItemMeta meta, EquipmentSlot slot) {
         ArmorStats stats = statsFor(slot);
         Multimap<Attribute, AttributeModifier> modifiers = ArrayListMultimap.create();
-        modifiers.put(Attribute.ARMOR, modifier("armor", stats.armor()));
-        modifiers.put(Attribute.ARMOR_TOUGHNESS, modifier("armor_toughness", stats.toughness()));
+        modifiers.put(Attribute.ARMOR, modifier(modifierKey("armor", slot), stats.armor(), slot));
+        modifiers.put(Attribute.ARMOR_TOUGHNESS,
+                modifier(modifierKey("armor_toughness", slot), stats.toughness(), slot));
         modifiers.put(Attribute.KNOCKBACK_RESISTANCE,
-                modifier("knockback_resistance", stats.knockbackResistance()));
+                modifier(modifierKey("knockback_resistance", slot), stats.knockbackResistance(), slot));
         meta.setAttributeModifiers(modifiers);
         if (meta instanceof Damageable damageable) {
             damageable.setMaxDamage(stats.maxDurability());
         }
     }
 
-    private static AttributeModifier modifier(String key, double amount) {
+    /** Per-slot key path, e.g. {@code armor_head}, so a full set never shares a modifier key. */
+    static String modifierKey(String stat, EquipmentSlot slot) {
+        return stat + "_" + switch (slot) {
+            case HEAD -> "head";
+            case CHEST -> "chest";
+            case LEGS -> "legs";
+            case FEET -> "feet";
+            default -> throw new IllegalArgumentException("not an armour slot: " + slot);
+        };
+    }
+
+    private static AttributeModifier modifier(String key, double amount, EquipmentSlot slot) {
+        EquipmentSlotGroup group = switch (slot) {
+            case HEAD -> EquipmentSlotGroup.HEAD;
+            case CHEST -> EquipmentSlotGroup.CHEST;
+            case LEGS -> EquipmentSlotGroup.LEGS;
+            case FEET -> EquipmentSlotGroup.FEET;
+            default -> throw new IllegalArgumentException("not an armour slot: " + slot);
+        };
         return new AttributeModifier(new NamespacedKey("gearsets", key), amount,
-                AttributeModifier.Operation.ADD_NUMBER, EquipmentSlotGroup.ARMOR);
+                AttributeModifier.Operation.ADD_NUMBER, group);
     }
 
     /**

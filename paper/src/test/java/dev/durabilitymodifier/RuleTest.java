@@ -79,6 +79,33 @@ class RuleTest {
         assertTrue(listener.contains("armorSlot("));
     }
 
+    @Test
+    void ruleUsesLocaleRootAndOnlyMatchesCustomName() throws IOException {
+        String rule = read("src/main/java/dev/durabilitymodifier/Rule.java");
+        assertFalse(rule.contains("meta.hasItemName()"));
+        assertTrue(rule.contains("meta.hasCustomName()"));
+        assertTrue(rule.contains("meta.customName()"));
+        assertFalse(rule.contains(".toLowerCase()"));
+        assertTrue(rule.contains(".toLowerCase(Locale.ROOT)"));
+    }
+
+    @Test
+    void armorDamageListenerGuardsPdcReadsAndNonFiniteMultiplier() throws IOException {
+        String listener = read("src/main/java/dev/durabilitymodifier/ArmorDamageListener.java");
+        assertTrue(listener.contains("Double.isFinite(tagged)"));
+        assertTrue(listener.contains("catch (RuntimeException"));
+        assertTrue(listener.contains("ItemTags.MULTIPLIER"));
+        assertTrue(listener.contains("ItemTags.MAX_LOSS"));
+    }
+
+    @Test
+    void durabilityModuleDisableUnregistersListenerAndEnableIsIdempotent() throws IOException {
+        String module = read("src/main/java/dev/durabilitymodifier/DurabilityModule.java");
+        assertTrue(module.contains("if (this.enabled)"));
+        assertTrue(module.contains("HandlerList.unregisterAll(this.listener)"));
+        assertTrue(module.contains("catch (RuntimeException | Error failure)"));
+    }
+
     private static String read(final String relative) throws IOException {
         Path root = Path.of(System.getProperty("user.dir"));
         final Path direct = root.resolve(relative);

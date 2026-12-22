@@ -24,7 +24,7 @@ Each rule requires a finite numeric `multiplier` (numeric strings are rejected) 
 
 - `material` — exact material match
 - `lore-contains` — case-insensitive plain-text substring match on lore
-- `name-contains` — case-insensitive plain-text substring match on custom display name (requires a custom name)
+- `name-contains` — case-insensitive plain-text substring match on the custom display name (requires one to be set; the default item name, such as GearSets piece names, is not matched)
 - `custom-model-data` — exact integer match
 - `max-loss` *(optional)* — integer cap; invalid optional caps are ignored, while invalid required fields skip the rule.
 
@@ -49,7 +49,7 @@ Listens on `PlayerItemDamageEvent` at priority **`NORMAL`** (`ignoreCancelled = 
 **Eligibility:**
 
 - Skips creative/spectator players and non-positive damage (`d <= 0`).
-- Matches armor types using `isSimilar` against the player's worn armor slots (does not verify identity or exact slot ownership).
+- Matches armor types by checking `isSimilar` against the player's expected armor slot for that material (`armorSlot(type)` in `ArmorDamageListener`); does not verify item identity.
 - Elytra is eligible only when `skip-elytra: false`; shields are always excluded.
 - Each damaged armor piece is calculated independently (not a shared per-hit budget).
 

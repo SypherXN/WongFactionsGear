@@ -2,6 +2,7 @@ package dev.durabilitymodifier;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
@@ -25,8 +26,8 @@ public final class Rule {
     public Rule(Material material, String loreContains, String nameContains,
                 Integer customModelData, double multiplier, Integer maxLoss) {
         this.material = material;
-        this.loreContains = loreContains == null ? null : loreContains.toLowerCase();
-        this.nameContains = nameContains == null ? null : nameContains.toLowerCase();
+        this.loreContains = loreContains == null ? null : loreContains.toLowerCase(Locale.ROOT);
+        this.nameContains = nameContains == null ? null : nameContains.toLowerCase(Locale.ROOT);
         this.customModelData = customModelData;
         this.multiplier = multiplier;
         this.maxLoss = maxLoss;
@@ -53,11 +54,14 @@ public final class Rule {
     }
 
     public static String extractPlainNameLower(ItemMeta meta) {
-        if (meta == null || !meta.hasCustomName()) {
+        if (meta == null) {
             return null;
         }
-        Component name = meta.customName();
-        return name == null ? null : PLAIN.serialize(name).toLowerCase();
+        Component name = null;
+        if (meta.hasCustomName()) {
+            name = meta.customName();
+        }
+        return name == null ? null : PLAIN.serialize(name).toLowerCase(Locale.ROOT);
     }
 
     public static List<String> extractPlainLoreLower(ItemMeta meta) {
@@ -70,7 +74,7 @@ public final class Rule {
         }
         List<String> lines = new ArrayList<>(lore.size());
         for (Component line : lore) {
-            lines.add(PLAIN.serialize(line).toLowerCase());
+            lines.add(PLAIN.serialize(line).toLowerCase(Locale.ROOT));
         }
         return lines;
     }

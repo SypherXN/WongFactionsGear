@@ -11,7 +11,7 @@
 # effects.damage-taken: -Y% damage taken from entity hits (percent, 0-100).
 # effects.knockback: -Z% knockback taken (percent, 0-100; 0 disables).
 # effects.mob-damage-dealt: +X% damage to mobs (percent; melee and player-fired projectiles,
-#   never PvP). Spawner-spawned mobs still take it; only their XP/drops are excluded.
+#   never PvP). There is no spawner-origin check: XP/drop bonuses apply to any credited kill.
 # effects.mob-xp-multiplier: XP multiplier for mobs the wearer kills (1.0 = unchanged, max 10).
 # effects.mob-drops-multiplier: multiplier for eligible common vanilla mob drops (1.0 = unchanged,
 #   max 10). Extra copies are added; originals, rare loot and custom rewards are untouched.

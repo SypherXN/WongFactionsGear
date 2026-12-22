@@ -39,8 +39,8 @@ import java.util.List;
  * HIGHEST, so live ordering between the two modules cannot be guaranteed by unit tests.
  *
  * <p>Combat effects read worn armour through {@link GearSetsService#setFor(Player)} at event time,
- * so there is no cached-state window where a removed piece still counts. Spawner-spawned mobs are
- * excluded from XP and drop bonuses only; the mob damage bonus still applies.</p>
+ * so there is no cached-state window where a removed piece still counts. XP and drop bonuses apply
+ * to any credited mob kill; there is no spawner-origin check.</p>
  */
 public final class GearSetsListeners implements Listener {
 
@@ -158,6 +158,9 @@ public final class GearSetsListeners implements Listener {
         if (killer == null || !creditedKill(event.getDamageSource(), killer)) {
             return;
         }
+        if (!Bukkit.isOwnedByCurrentRegion(killer)) {
+            return;
+        }
         GearSet set = service.setFor(killer);
         if (set == null) {
             return;
@@ -227,7 +230,7 @@ public final class GearSetsListeners implements Listener {
                 continue;
             }
             int remaining = MobRewards.extraDropCount(drop.getAmount(), multiplier);
-            int stackSize = Math.max(1, new ItemStack(drop.getType()).getMaxStackSize());
+            int stackSize = Math.max(1, drop.getType().getMaxStackSize());
             while (remaining > 0) {
                 int size = Math.min(remaining, stackSize);
                 extras.add(new ItemStack(drop.getType(), size));

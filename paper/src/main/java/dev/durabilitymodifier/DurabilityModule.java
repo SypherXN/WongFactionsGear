@@ -13,6 +13,7 @@ import java.util.logging.Logger;
 import org.bukkit.Material;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Armor durability scaling, wired into the host plugin as a module. */
@@ -25,39 +26,57 @@ public final class DurabilityModule {
     private final Set<UUID> debugPlayers = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<UUID, Vulnerability> vulnerabilities = new ConcurrentHashMap<>();
     private volatile Settings settings = Settings.defaults();
+    private volatile boolean enabled;
+    private ArmorDamageListener listener;
 
     public DurabilityModule(JavaPlugin plugin) {
         this.plugin = plugin;
     }
 
     public void enable() {
-        File dataFolder = this.plugin.getDataFolder();
-        if (!dataFolder.exists() && !dataFolder.mkdirs()) {
-            getLogger().warning("Could not create data folder " + dataFolder);
+        if (this.enabled) {
+            return;
         }
-        File durabilityFile = durabilityFile();
-        if (!durabilityFile.exists()) {
-            this.plugin.saveResource("durability.yml", false);
-        }
+        try {
+            File dataFolder = this.plugin.getDataFolder();
+            if (!dataFolder.exists() && !dataFolder.mkdirs()) {
+                getLogger().warning("Could not create data folder " + dataFolder);
+            }
+            File durabilityFile = durabilityFile();
+            if (!durabilityFile.exists()) {
+                this.plugin.saveResource("durability.yml", false);
+            }
 
-        ReloadResult result = reloadSettings();
-        if (!result.success()) {
-            getLogger().warning("Falling back to default settings because durability.yml failed to load.");
-            this.settings = Settings.defaults();
-        }
+            ReloadResult result = reloadSettings();
+            if (!result.success()) {
+                getLogger().warning("Falling back to default settings because durability.yml failed to load.");
+                this.settings = Settings.defaults();
+            }
 
-        this.plugin.getServer().getPluginManager().registerEvents(new ArmorDamageListener(this), this.plugin);
-        DurabilityCommand command = new DurabilityCommand(this);
-        var pluginCommand = this.plugin.getCommand("durabilitymodifier");
-        if (pluginCommand != null) {
-            pluginCommand.setExecutor(command);
-            pluginCommand.setTabCompleter(command);
-        } else {
-            getLogger().warning("Command 'durabilitymodifier' is not registered in plugin.yml; skipping command wiring.");
+            ArmorDamageListener newListener = new ArmorDamageListener(this);
+            this.listener = newListener;
+            this.enabled = true;
+            this.plugin.getServer().getPluginManager().registerEvents(newListener, this.plugin);
+            DurabilityCommand command = new DurabilityCommand(this);
+            var pluginCommand = this.plugin.getCommand("durabilitymodifier");
+            if (pluginCommand != null) {
+                pluginCommand.setExecutor(command);
+                pluginCommand.setTabCompleter(command);
+            } else {
+                getLogger().warning("Command 'durabilitymodifier' is not registered in plugin.yml; skipping command wiring.");
+            }
+        } catch (RuntimeException | Error failure) {
+            disable();
+            throw failure;
         }
     }
 
     public void disable() {
+        this.enabled = false;
+        if (this.listener != null) {
+            HandlerList.unregisterAll(this.listener);
+            this.listener = null;
+        }
         this.debugPlayers.clear();
         this.vulnerabilities.clear();
     }

@@ -388,12 +388,21 @@ public final class SetConfig {
     }
 
     private static EquipmentSlot slotOf(String configured) {
-        return switch (configured.trim().toLowerCase(Locale.ROOT)) {
+        EquipmentSlot slot = lookupSlot(configured);
+        if (slot == null) {
+            throw new IllegalArgumentException("unknown piece slot '" + configured + "'");
+        }
+        return slot;
+    }
+
+    /** Resolves a slot name or alias (head/helmet/hat, ...); null when unknown. */
+    public static EquipmentSlot lookupSlot(String name) {
+        return switch (name.trim().toLowerCase(Locale.ROOT)) {
             case "head", "helmet", "hat" -> EquipmentSlot.HEAD;
             case "chest", "chestplate", "body" -> EquipmentSlot.CHEST;
             case "legs", "leggings", "pants" -> EquipmentSlot.LEGS;
             case "feet", "boots", "boot" -> EquipmentSlot.FEET;
-            default -> throw new IllegalArgumentException("unknown piece slot '" + configured + "'");
+            default -> null;
         };
     }
 

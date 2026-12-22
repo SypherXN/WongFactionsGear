@@ -125,6 +125,18 @@ class GearSetsFoliaSafetyTest {
     }
 
     @Test
+    void onMobDeathChecksRegionOwnershipBeforeReadingGear() throws IOException {
+        final String source = read(LISTENERS);
+        final int start = source.indexOf("public void onMobDeath(EntityDeathEvent event)");
+        assertTrue(start >= 0);
+        final String body = source.substring(start, source.indexOf("\n    }\n", start));
+
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(killer)"), "checks region ownership for killer");
+        assertTrue(body.indexOf("Bukkit.isOwnedByCurrentRegion(killer)") < body.indexOf("service.setFor(killer)"),
+                "the ownership guard precedes the gear read");
+    }
+
+    @Test
     void foliaSupportIsDeclaredAndModuleFailureCleansUp() throws IOException {
         final String yaml = read("src/main/resources/plugin.yml");
         final String command = read(COMMAND);

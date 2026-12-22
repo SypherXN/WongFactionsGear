@@ -7,6 +7,7 @@ import java.util.function.Predicate;
 import java.util.logging.Logger;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -19,6 +20,8 @@ public final class StrengthModule {
     private final JavaPlugin plugin;
     private final Predicate<EntityDamageByEntityEvent> skipPredicate;
     private volatile Settings settings = Settings.defaults();
+    private volatile boolean enabled;
+    private StrengthDamageListener listener;
 
     public StrengthModule(JavaPlugin plugin, Predicate<EntityDamageByEntityEvent> skipPredicate) {
         this.plugin = plugin;
@@ -26,35 +29,51 @@ public final class StrengthModule {
     }
 
     public void enable() {
-        File dataFolder = this.plugin.getDataFolder();
-        if (!dataFolder.exists() && !dataFolder.mkdirs()) {
-            getLogger().warning("Could not create data folder " + dataFolder);
+        if (this.enabled) {
+            return;
         }
-        File strengthFile = strengthFile();
-        StrengthMigration.run(strengthFile.toPath(), new File(dataFolder, "config.yml").toPath(),
-                getLogger()::info, getLogger()::warning);
-        if (!strengthFile.exists()) {
-            this.plugin.saveResource("strength.yml", false);
-        }
+        try {
+            File dataFolder = this.plugin.getDataFolder();
+            if (!dataFolder.exists() && !dataFolder.mkdirs()) {
+                getLogger().warning("Could not create data folder " + dataFolder);
+            }
+            File strengthFile = strengthFile();
+            StrengthMigration.run(strengthFile.toPath(), new File(dataFolder, "config.yml").toPath(),
+                    getLogger()::info, getLogger()::warning);
+            if (!strengthFile.exists()) {
+                this.plugin.saveResource("strength.yml", false);
+            }
 
-        ReloadResult result = reloadSettings();
-        if (!result.success()) {
-            getLogger().warning("Falling back to default settings because strength.yml failed to load.");
-            this.settings = Settings.defaults();
-        }
+            ReloadResult result = reloadSettings();
+            if (!result.success()) {
+                getLogger().warning("Falling back to default settings because strength.yml failed to load.");
+                this.settings = Settings.defaults();
+            }
 
-        this.plugin.getServer().getPluginManager().registerEvents(new StrengthDamageListener(this), this.plugin);
-        StrengthCommand command = new StrengthCommand(this);
-        var pluginCommand = this.plugin.getCommand("strengthmodifier");
-        if (pluginCommand != null) {
-            pluginCommand.setExecutor(command);
-            pluginCommand.setTabCompleter(command);
-        } else {
-            getLogger().warning("Command 'strengthmodifier' is not registered in plugin.yml; skipping command wiring.");
+            StrengthDamageListener newListener = new StrengthDamageListener(this);
+            this.listener = newListener;
+            this.enabled = true;
+            this.plugin.getServer().getPluginManager().registerEvents(newListener, this.plugin);
+            StrengthCommand command = new StrengthCommand(this);
+            var pluginCommand = this.plugin.getCommand("strengthmodifier");
+            if (pluginCommand != null) {
+                pluginCommand.setExecutor(command);
+                pluginCommand.setTabCompleter(command);
+            } else {
+                getLogger().warning("Command 'strengthmodifier' is not registered in plugin.yml; skipping command wiring.");
+            }
+        } catch (RuntimeException | Error failure) {
+            disable();
+            throw failure;
         }
     }
 
     public void disable() {
+        this.enabled = false;
+        if (this.listener != null) {
+            HandlerList.unregisterAll(this.listener);
+            this.listener = null;
+        }
         this.settings = Settings.defaults();
     }
 

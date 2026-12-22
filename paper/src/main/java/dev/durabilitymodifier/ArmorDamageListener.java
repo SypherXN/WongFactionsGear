@@ -71,11 +71,19 @@ public final class ArmorDamageListener implements Listener {
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             var pdc = meta.getPersistentDataContainer();
-            Double tagged = pdc.get(ItemTags.MULTIPLIER, PersistentDataType.DOUBLE);
-            if (tagged != null) {
-                itemMultiplier *= Math.max(0, tagged);
+            try {
+                Double tagged = pdc.get(ItemTags.MULTIPLIER, PersistentDataType.DOUBLE);
+                if (tagged != null && Double.isFinite(tagged)) {
+                    itemMultiplier *= Math.max(0, tagged);
+                }
+            } catch (RuntimeException ignored) {
+                // Wrong PDC type under ItemTags.MULTIPLIER; treat as untagged.
             }
-            cap = DurabilityMath.smallestCap(cap, pdc.get(ItemTags.MAX_LOSS, PersistentDataType.INTEGER));
+            try {
+                cap = DurabilityMath.smallestCap(cap, pdc.get(ItemTags.MAX_LOSS, PersistentDataType.INTEGER));
+            } catch (RuntimeException ignored) {
+                // Wrong PDC type under ItemTags.MAX_LOSS; treat as untagged.
+            }
 
             List<Rule> rules = settings.rules();
             if (!rules.isEmpty()) {

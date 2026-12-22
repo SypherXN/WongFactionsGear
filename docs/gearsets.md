@@ -58,6 +58,7 @@ Issued pieces receive fixed attributes and max durability regardless of configur
 
 - **PDC tags:** `gearsets:set` (String set ID) and `gearsets:piece` (String lowercase slot name).
 - Lore reflects configured bonuses at issuance; `/gearsets reload` does **not** rewrite lore or stats on existing items.
+- Each piece uses per-slot attribute modifier keys. Pieces issued before this change keep the old shared keys, which can collide when several legacy pieces are worn together; reissue them to get the corrected modifiers. Set activation does not depend on modifier keys, so legacy pieces still activate the set.
 
 ## Activation, Potion Pulses & Aura (`GearSetsService`)
 
@@ -89,7 +90,8 @@ Runs at **`HIGHEST`** (`ignoreCancelled = true`), registered after all CustomEnc
 
 - **Knockback:** Scales velocity by `max(0, 1 - knockback / 100)`.
 - **Mob Rewards (`MobRewards`):** On credited player kills, multiplies dropped XP (rounded) and adds rounded extra plain drops from an allowlist of common mob drops (capped at **64** extras per original drop entry; original drops kept).
-- **Known discrepancy:** Comments in `sets.yml` and `GearSetsListeners` state that spawner mobs are excluded from reward bonuses, but the death listener currently contains **no spawn-origin check**.
+- **Folia:** Rewards are skipped when the death is processed on a thread that does not own the killer's region.
+- **Spawner mobs:** There is no spawn-origin check; XP and drop bonuses apply to any credited kill, including spawner mobs.
 
 ## Commands, Permissions & Reload
 
@@ -101,7 +103,7 @@ Command: `/gearsets` (alias `/gs`). Admin permission: `gearsets.admin` (default:
 | `/gs give <player> <set> [piece\|all]` | `gearsets.admin` | Gives pieces to an online player (drops overflow at their feet). |
 | `/gs list` | `gearsets.admin` | Lists loaded sets. |
 | `/gs reload` | `gearsets.admin` | Reloads `sets.yml`, skipping invalid individual sets. Keeps previous config on file failure or if non-empty input yields no valid sets (explicitly empty `sets` is allowed). Rebuilds online activation state and preserves potion tracking for unchanged set IDs. |
-| `/gs debug` | `gearsets.admin` (player) | Inspects active set state. |
+| `/gs debug` | `gearsets.admin` (player) | Shows the tags on each worn piece and the active set read from live gear (`service.setFor`), not the cached active map. |
 
 ## Code Extension Points
 
