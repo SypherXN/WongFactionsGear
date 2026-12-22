@@ -105,9 +105,9 @@ Command: `/gearsets` (alias `/gs`). Admin permission: `gearsets.admin` (default:
 
 ## Code Extension Points
 
-There is no external hook API; adding new set effects requires updating five internal touchpoints:
+There is no external hook API; adding new set effects requires updating four internal touchpoints:
 
-1. `dev/gearsets/model/GearSet.java` — add effect fields to the set record/model.
+1. `dev/gearsets/config/GearSet.java` — add effect fields to the set record/model.
 2. `dev/gearsets/config/SetConfig.java` — parse and validate the new YAML keys.
 3. `dev/gearsets/listener/GearSetsListeners.java` and/or `service/GearSetsService.java` — apply the effect on events or the periodic tick.
 4. `dev/gearsets/item/ItemFactory.java` — render the new bonus in generated piece lore.

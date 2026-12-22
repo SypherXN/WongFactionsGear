@@ -6,14 +6,14 @@ Model version string: `combat-sim-v1 (melee, bow)`.
 
 ## 1. Build integration
 
-- Sources live in a separate Gradle source set, `paper/src/sim/java` (package `dev.sypherxn.customenchantments.sim`). It reads the plugin's `main` output one way: `sim` sees `main`, `main` never sees `sim` (`paper/build.gradle.kts`).
-- The jar and `shadowJar` are built from `main` only. Tests see the sim through `testImplementation(sim.output)`; the sim tests are in `paper/src/test/java/dev/sypherxn/customenchantments/sim`.
+- Sources live in separate Gradle source sets: `sim` in `paper/src/sim/java` (package `dev.sypherxn.customenchantments.sim`) and `probes` in `paper/src/probes/java` for long-running analysis probes. `sim` reads the plugin's `main` output one way: `sim` sees `main`, `main` never sees `sim` (`paper/build.gradle.kts`).
+- The jar and `shadowJar` are built from `main` only. Tests see the sim through `testImplementation(sim.output)`; the sim tests are in `paper/src/test/java/dev/sypherxn/customenchantments/sim`. Probes see `main` and `sim` through the `probes` source set and run with `:paper:probe`, outside `:paper:test`.
 - `:paper:simulate` is a `JavaExec` task with `workingDir` = repository root, so example paths are written `paper/sim-examples/...`.
 - Tuning is read from the real plugin resources (`Enchantments.yml`, `config.yml`, `strength.yml`, `sets.yml` in `paper/src/main/resources`), so the sim follows config changes.
-- Jar exclusion is verified by hand, not by a test. After a build:
+- Jar exclusion is verified by hand, not by a test. After a build, inspect the versioned artifact (for example `paper-2.8.1.jar`; the local `paper.jar` may be stale):
 
 ```powershell
-jar tf paper/build/libs/paper.jar | Select-String "customenchantments/sim/|sim-examples"
+jar tf (Get-ChildItem paper/build/libs/paper-*.jar | Sort-Object LastWriteTime | Select-Object -Last 1).FullName | Select-String "customenchantments/sim/|sim-examples"
 # prints nothing
 ```
 
@@ -120,7 +120,7 @@ The command writes `report.md` and full TSV tables. Set `--examples` to override
 - `timeouts.tsv` reports trials, draws, actual timeouts and double KOs for each matrix matchup (each mirror or pair counted once) and search holdout matchup. The summary reports the observed range and the highest pairs. Only a duel still running at the tick cap is a timeout; both kinds of draw still receive half credit for balance scores.
 - `report.md` renders every table in full (no row truncation), so every shipped enchant appears in the roster audit and in the split `enchant-impact-weapon.tsv` / `enchant-impact-armor.tsv` tables, grouped as modeled, naturally inert or out-of-model.
 - Controlled comparisons: gear-set matrices (`gearset-matrix-sword.tsv`, `gearset-matrix-axe.tsv`, `gearset-matrix-bow.tsv`) hold the weapon constant on both sides and vary only the set; `weapon-matrix.tsv` is the matched same-set-none (netherite Protection IV) sword-vs-axe comparison, and `weapon-matrix-by-set.tsv` repeats sword vs axe for every gear set including none with both fighters wearing the same set and only the weapon differing. Bows stay a separate category.
-- Defensive enchants are evaluated on a controlled same-weapon/same-set threat field (`defensive-threats.tsv`, `defensive-impact.tsv`): attacker and defender use the same weapon and set (none = netherite Protection IV, Sharpness/Power V), the attacker adds only a specific threat (Fire Aspect/Flame, Piercing, Infernal/Explosive blasts, Boom, Poison Poison Shot, sword Poison/Wither, Assassin pressure, axe pressure, Lifesteal healing), and the defender gains one defensive/counter enchant at max level. The plain-field impact tables remain plain-facing and can show n.s. for enchants whose trigger is absent, such as Obsidianshield against fire, Creeper Armor against blasts, Arrow Deflect/Heavy against arrows, and Ender Walker against poison/wither.
+- Defensive enchants are evaluated on a controlled same-weapon/same-set threat field (`defensive-threats.tsv`, `defensive-impact.tsv`): attacker and defender use the same weapon and set (none = netherite Protection IV, Sharpness/Power V), the attacker adds only a specific threat (Fire Aspect/Flame, Piercing, Infernal/Explosive blasts, Boom, Poison Shot, sword Poison/Wither, Assassin pressure, axe pressure, Lifesteal healing), and the defender gains one defensive/counter enchant at max level. The plain-field impact tables remain plain-facing and can show n.s. for enchants whose trigger is absent, such as Obsidianshield against fire, Creeper Armor against blasts, Arrow Deflect/Heavy against arrows, and Ender Walker against poison/wither.
 
 ### `compare`
 
@@ -130,7 +130,7 @@ The command writes `report.md` and full TSV tables. Set `--examples` to override
 
 `compare --spec <compare.yml>` pits any named candidate builds against any named opponent builds (or `matrix: all` for every build against every build) using the normal duel engine. Optional flags: `--id <id>` (default: timestamp + spec-name slug), `--root <dir>` (default `reports/comparisons`), `--threads <n>` (speed only), `--ce-slot-cap <n>` (overrides the spec's cap; default configured base limit 9), and `--force`. Mixed melee-vs-bow pairs are supported, and every setup goes through `SetupSpace` validation (slot cap, item type, `MaxPower`, enabled flag, gear-set completeness).
 
-- Study defaults: 720 s (`14400` ticks), crouching, durability on, max combo 4, default bow policy, `ce-slot-cap: 9`, seed `20261217`, and per-pair seeds `SetupSearch.matchupSeed(seed, candidate, opponent)`. These match the 720 s probes, so a spec using the same builds and pitch reproduces their cells.
+- Study defaults: 720 s (`14400` ticks), crouching, durability on, max combo 4, default bow policy, `ce-slot-cap: 9`, seed `20261217`, and per-pair seeds `SetupSearch.matchupSeed(seed, candidate, opponent)`. These match the 720 s probes, so a spec using the same builds and policy reproduces their cells.
 - Trial conventions (same as `EnchantAnalysisProbe`): `trials` ordinary cells (default 64), `baseline-trials` for cells where either side is the `baseline` build (default `4 x trials`, 256), and `mirror-trials` for baseline vs baseline (default `16 x trials`, 1024). Without a `baseline` build every cell uses `trials`.
 - Output lands in `reports/comparisons/<id>/`: `cells.tsv`, `summary.tsv`, and a short `README.md` with policy, defaults, build list, summary and provenance. Numbers are deterministic for a seed; `--threads` never changes them.
 - `cells.tsv` keeps its original columns (candidate, opponent, trials, wins, losses, draws, pWin, pDraw, score), then adds `timeouts`, `double_kos`, and `_mean`, `_min`, `_max` for each `candidate_` and `opponent_` metric: `min_opponent_hp`, `damage_dealt`, `timeout_hp`, `kill_ticks`. These use the same definitions as `matchup`; missing outcome samples are empty fields. To find close fights, sort by `candidate_min_opponent_hp_mean` for consistency or `candidate_min_opponent_hp_min` for the closest single attempt.
@@ -437,5 +437,5 @@ Validation (full suite and build):
 
 ```powershell
 .\gradlew.bat :paper:cleanTest :paper:test :paper:build --no-daemon --console=plain
-jar tf paper/build/libs/paper.jar | Select-String "customenchantments/sim/|sim-examples"   # must print nothing
+jar tf (Get-ChildItem paper/build/libs/paper-*.jar | Sort-Object LastWriteTime | Select-Object -Last 1).FullName | Select-String "customenchantments/sim/|sim-examples"   # must print nothing
 ```

@@ -14,10 +14,11 @@ The plugin data folder is `plugins/WongFactionsGear/`. On first start the plugin
 
 ## Documentation
 
-- [Enchantment Reference](docs/enchantments.md) — all 174 enchantments (including fork additions such as `Bait`, `Auto Reel`, `Hook`, `Trophy`, `Curse`, `Virus`, `Wade`, `Bulwark`, `Blight`, `Cauterize`, `Feign Death`, and `Plague Carrier`).
+- [Enchantment Reference](docs/enchantments.md) — all 178 enchantments (including fork additions such as `Bait`, `Auto Reel`, `Hook`, `Trophy`, `Curse`, `Virus`, `Wade`, `Bulwark`, `Blight`, `Cauterize`, `Feign Death`, and `Plague Carrier`).
 - [Damage Calculations](docs/damage-calculations.md) & [Calculation Flow](docs/calculation-flow.md) — ordered hit pipeline and shared caps.
 - [GearSets](docs/gearsets.md) & [DurabilityModifier](docs/durability-modifier.md) — armor set bonuses and durability scaling.
 - [Combat Simulator](docs/combat-sim.md) — headless duel simulator (`./gradlew :paper:simulate`) and balance probes (`./gradlew :paper:probe`).
+- [Reusable Modules](docs/reusable-modules.md) — shared mechanics and building blocks for new enchantments and features.
 - [Changelog](changelog.md) — recent fork changes.
 
 ## Build

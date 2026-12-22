@@ -54,6 +54,8 @@ Listens on `PlayerItemDamageEvent` at priority **`NORMAL`** (`ignoreCancelled = 
 - Elytra is eligible only when `skip-elytra: false`; shields are always excluded.
 - Each damaged armor piece is calculated independently (not a shared per-hit budget).
 
+**Timed vulnerability:** When `activeVulnerability(player)` is present, the global multiplier is multiplied by `vuln.multiplierFactor()` and the cap is adjusted with `DurabilityMath.applyCapBonus(cap, vuln.capBonus())` before the formula below runs.
+
 **Formula (`DurabilityMath`):**
 
 1. Roll `skip-chance` independently. If triggered, durability loss becomes `0`.

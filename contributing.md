@@ -18,9 +18,9 @@ A list of things necessary to make sure you can build WongFactionsGear properly.
 2. Open the repository using Intellij IDEA & wait until it finishes downloading/indexing.
 3. Run the build task.
    ```gradle
-   ./gradlew assemble
+   ./gradlew :paper:shadowJar
    ```
-4. Look in `jars` folder
+4. Look in `paper/build/libs/` for the versioned `paper-<version>.jar` file
 
 ### You should always create the fork as a personal repository not in an organization.
 Any pull request made by a fork in an organization prevents modifications. Everyone has their own way of doing things and rather asking you to change that. A personal fork lets us change the things

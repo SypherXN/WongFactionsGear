@@ -55,7 +55,7 @@ Unless prefixed with `dev/`, all paths live under `paper/src/main/java/dev/syphe
   - Owns the post-server-jar Strength trim at `NORMAL` (the jar applies Strength as a `1 + 0.65 * level` multiplier, crit `1.5x`, flat Sharpness after). The module is independent of `dev.sypherxn`; `CustomEnchantments` injects the skip predicate `event -> SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)`.
   - Config `strength.yml` is written to the plugin data folder and reloaded with `/strengthmodifier reload` (permission `strengthmodifier.admin`, default OP).
 - **CE durability utilities:** `ToolEnchantments.preventsWear` (`Reforged`), `ArmorEnchantments.onArmorWear` (`Hardened` at `HIGH`), `Methods.wearArmor` (region-guarded vanilla `damageItemStack`), `Methods.removeDurability`.
-- **Tool areas:** Package-private `enchantments/ToolAreaSupport.java` shares oriented area geometry for Detonate, Excavator, Tiller and Harvester. Detonate, Vein Miner, Excavator and TreeFeller share its cancellable mass-break event dispatch. Traversal, protection, payout and item wear stay with each listener.
+- **Tool areas:** Package-private `enchantments/ToolAreaSupport.java` shares oriented area geometry for Detonate, Excavator, Tiller and Harvester. Detonate, Vein Miner, Excavator and TreeFeller share its cancellable mass-break event dispatch. Its `loadedBlock` and `ownedAndLoaded` guards check region ownership and chunk load before reading blocks (used by TreeFeller, Vein Miner and Stripper traversal). Traversal, protection, payout and item wear stay with each listener.
 - **Wiring into GearSets:** GearSets pieces can already be tagged with `durabilitymodifier:multiplier` / `durabilitymodifier:max_loss` PDC keys or matched via `durability.yml` rules without code changes.
 
 ---
@@ -78,7 +78,7 @@ All three namespaces coexist safely on the same `ItemStack`.
   - Key methods: `isFriendly`, `isTerritory`, `isOwner`, `isMember`, `isCombatEnabled`.
   - Adding a new territory/faction provider only requires registering a `TerritorySupport` / `FactionsSupport` implementation — no edits to `SupportUtils`.
 - **Recursion guards:** Prefer `SyntheticHit` for all new damage-dealing mechanics. Legacy `api/utils/EventUtils` (`ignoredEvents`/`ignoredUUIDs`) exists for older `Methods.entityEvent` paths.
-- **Folia thread safety:** `Bukkit.isOwnedByCurrentRegion(...)` guards live entity/item reads across listeners, with cross-region mutations hopped via entity schedulers (e.g., `ArmorEnchantments.runOnOwner`).
+- **Folia thread safety:** `Bukkit.isOwnedByCurrentRegion(...)` guards live entity/item reads across listeners, with cross-region mutations hopped via entity schedulers through public `EntityUtils.scheduleTerminal(...)` (e.g., `ArmorEnchantments.runOnOwner` delegates to it).
 
 ---
 
@@ -87,7 +87,7 @@ All three namespaces coexist safely on the same `ItemStack`.
 - **Proc & permission gate:** `EnchantUtils.isEventActive(...)` (checks active state + `ProcTest` bypass + deny permission + `CEnchantments.chanceSuccessful` + cancellable `EnchantmentUseEvent` + `ProcNotify`). `EnchantUtils.isAuraActive` adds a 3s per-enchant cooldown.
 - **Cooldown convention:** `api/utils/Cooldowns.java` provides a monotonic millisecond clock, inclusive readiness and atomic claims. Settings define timing; the listener owns storage and decides what survives reload or reconnect. Keep clock units consistent and leave staged hit reservations and success-only commits in their own paths.
 - **Testing & feedback:** `ProcTest` (atomic forced-proc toggle) and `ProcNotify` (`OFF`/`ACTIONBAR`/`CHAT`, 100ms dedupe).
-- **Visuals:** `Methods.spawnExplodeParticles`, `Methods.fireWork`, `Methods.playItemBreak`, and `GearSetsModule.spawnAura` (feet-level `DUST` or configured particle). *(Note: `dev/gearsets/visual/GlowManager.java` is an empty stub.)*
+- **Visuals:** `Methods.spawnExplodeParticles`, `Methods.fireWork`, `Methods.playItemBreak`, and `GearSetsModule.spawnAura` (feet-level `DUST` or configured particle). *(Note: `dev/gearsets/visual/GlowManager.java` is a comment-only placeholder; scoreboard glow is intentionally omitted to avoid name-tag team conflicts.)*
 
 ---
 
@@ -95,7 +95,7 @@ All three namespaces coexist safely on the same `ItemStack`.
 
 `GearSet.Effects` is a closed Java `record`. Adding a new configurable set effect requires updating four internal places:
 
-1. `dev/gearsets/model/GearSet.java` — add field(s) to `GearSet.Effects`.
+1. `dev/gearsets/config/GearSet.java` — add field(s) to `GearSet.Effects`.
 2. `dev/gearsets/config/SetConfig.java` — parse and validate the new YAML key(s) in `parseEffects`.
 3. `dev/gearsets/item/ItemFactory.java` — display the bonus in generated piece lore.
 4. `dev/gearsets/listener/GearSetsListeners.java` and/or `dev/gearsets/service/GearSetsService.java` — consume the field on combat/tick events (using `HitAccumulator` for damage lanes, `BleedSystem` / `ExplosionHelper` / `SupportUtils` / `BlightState` as needed).

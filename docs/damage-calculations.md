@@ -1,14 +1,14 @@
 # Damage & Defense Calculations
 
-Reference for every damage- and defense-affecting enchantment, vanilla enchantment (+2 over vanilla max), and GearSet modifier in WongFactionsGear. All numbers are verified against code and configuration in this repository.
+Reference for every damage- and defense-affecting enchantment, vanilla enchantment (+2 over vanilla max), and GearSet modifier in WongFactionsGear. Values shown are shipped defaults verified against code and configuration in this repository; per-enchant tuning can override them.
+
+> **Shipped defaults vs configuration:** Per-enchant tunables live under `Enchantments.<Enchant>.Tuning.*` in `Enchantments.yml` (`ClassicEnchantSettings`, `ForkEnchantSettings`, and extended `*Settings` loaded by `TuningConfig`). Missing keys keep the default silently; invalid values warn and fall back. Legacy `CosmicEnchants.<Section>.*` keys in `config.yml` are still accepted with a deprecation warning when the new Tuning key is absent. The global damage-modifier caps (`CosmicEnchants.DamageModifiers.Incoming-Reduction-Cap-PP` and `Bonus-Damage-Cap-HP`) remain in `config.yml`. Proc-chance columns likewise come from `Enchantments.yml` `Chance-System: Base/Increase`. `Deathbringer`'s 1.5x multiplier, `Devour`'s formula, vanilla armor/weapon math, and GearSet base stats are fixed.
 
 ## 1. Calculation Pipeline Overview
 
-Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulator.java`, `DamageModifierListener.java`, `StrengthDamageListener.java`, `CustomEnchantments.java`, `GearSetsListeners.java`, `DamageFinalizerListener.java`, `config.yml`, `strength.yml`
-
 1. **Vanilla Base Damage**: Weapon base damage, Sharpness/Smite/Bane/Power, critical hit (1.5x), and vanilla Strength (+3 HP/level in vanilla) enter the Bukkit `EntityDamageByEntityEvent`.
 2. **Pre-`HIGHEST` Stages**:
-   - **`LOWEST`**: `BowEnchantments.onVenomHit` resolves a melee or projectile hit via `WeaponHit.fromDamage` and adds Venom's flat burst (`1.25 * L` HP) to `event.getDamage()` via `DamageModifiers.applyOutgoingBonus` (becomes part of the `raw` baseline for `HitAccumulator` and consumes the shared `Bonus-Damage-Cap-HP` budget if enabled); its poison is staged for `MONITOR` and deferred `Virus` runs after it. `ArmorEnchantments.onPlayerFallDamage` checks Rocket Escape fall immunity.
+   - **`LOWEST`**: `BowEnchantments.onVenomHit` resolves a melee or projectile hit via `WeaponHit.fromDamage` and adds Venom's flat burst (`1.25 * L` HP) to `event.getDamage()` via `DamageModifiers.applyOutgoingBonus` (becomes part of the `raw` baseline for `HitAccumulator` and consumes the shared `Bonus-Damage-Cap-HP` budget if enabled); its poison is staged for `MONITOR` and deferred `Virus` runs after it. `ArmorEnchantments.onPlayerFallDamage` cancels fall damage while Anti Gravity is worn and checks Rocket Escape fall immunity.
    - **`LOW`**: `ArmorEnchantments.onTenacity` reduces **final** damage (`targetFinalDamage`) by a flat amount when wearer HP `< 50%`.
    - **`NORMAL`**: `StrengthDamageListener.onStrengthDamage` (`StrengthModifier` module) trims the server jar's post-Strength excess down to `strength-damage-per-level: 1.0` HP/level (`max(0, damage - (3.0 - configured) * L)`). `ArmorEnchantments.onBulwark` absorbs **final** damage on first hit after cooldown.
    - **`HIGH`**: `ArmorEnchantments.onAegisHit` halves base damage (`0.5x`) from excess melee attackers; `ArmorEnchantments.onExplosionDamage` reduces **final** explosion damage for Creeper Armor.
@@ -20,7 +20,7 @@ Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulat
    - **Shared `Rage` (`RageEnchantments`)**: `Rage` (`multiply`; application is `Sword` only). The runtime listener remains weapon-agnostic for existing or force-applied items. Registered right after `DamageModifierListener` and before the weapon lanes. Stacks live on `CEPlayer` (shared per player).
     - **Weapon stages** (kept separate to preserve the lane order; melee stages and the cross-delivery bow stages use the shared `WeaponHit.fromDamage` resolver):
      - `SwordEnchantments`: `Fast Turn` (`multiply`), then `Assassin * Enrage * Greatsword` (`addBonus`, or `multiply` if Assassin far penalty `0.9x`), `Execute` (`addBonus`), `Thundering Blow` (`addBonus` flat HP). (`Double Strike` queues a separate second hit at `MONITOR`).
-     - `ArmorEnchantments`: `Diminish` (`multiply` 0.5x per proc), `Crouch` (`multiply` per proc), `Leadership` (`addFlat` +0.5 HP/ally).
+     - `ArmorEnchantments`: `Crouch` (`multiply` per proc), `Diminish` (`multiply` 0.5x per proc), `Leadership` (`addFlat` +0.5 HP/ally).
      - `AxeEnchantments`: `Rekt` (`multiply` 2.0x), `Anti Gank` (`multiply`) * `Rogue` (`multiply`) (`Blacksmith` only rolls here; it never changes damage), then `Barbarian` / `Insanity` (`addBonus`), then `Devour` (`addBonus`, `(level + 1) * Bleed stacks%`).
      - `BowEnchantments`: projectile-only `Overdraw` (`multiply`), cross-delivery generic lanes `Piercing` (`multiply` 2.0x) / potion lanes, projectile-only `Sniper` (`addBonus`, needs arrow shot force + impact), projectile-only `Unfocus` (`multiply` for the unfocused shooter's arrows only), cross-delivery `Longbow` (`addBonus`, target holds `BOW`/`CROSSBOW`). Cross-delivery `Pull` moves the victim; `Virus`/`Tether` stage or apply on both hit kinds.
    - **GearSets (`GearSetsListeners`)**: `dealt` (+ `bowDamageDealt` for plain `BOW`) applied via `HitAccumulator.multiply`, then `taken` applied via `HitAccumulator.multiply`, then `HitAccumulator.clampNonNegative`.
@@ -28,7 +28,7 @@ Sources: `WeaponHit.java`, `BowUtils.java`, `EnchantedArrow.java`, `HitAccumulat
 4. **Vanilla Armor, Toughness, Resistance & EPF Mitigation**: Paper's `setDamage` recomputes vanilla armor/toughness, Resistance, blocking, and Protection EPF against the finalized base damage.
 5. **`MONITOR` / Final-Damage Handlers**:
     - `SwordEnchantments.onDoubleStrikeResolved` claims the `1.0s` cooldown only when the first hit is uncancelled and `finalDamage > 0`, then schedules a separate real second hit next tick for `50%` of the captured post-shared-layer, pre-Rage and pre-sword-bonus `baseDamage`. The task verifies both entities and Folia regions, clears the victim's hurt window (`setNoDamageTicks(0)`) and calls `victim.damage(...)`; the second hit runs the full pipeline again (on-hit enchants, armor, protection, defenses) and a scoped thread-local flag prevents it from chaining Double Strike. The simulator mirrors this as a separate same-tick `MeleeResolver.resolve` pass seeded with the half base.
-    - `Disintegrate` and `Demon Forged` use the landed hit's pre-armor damage for timed armor durability vulnerability. Bleed/Pummel/Cleave require a landed hit with a player damager. Blacksmith's wear and repair commit last at `MONITOR`, after Feign Death and Undying, and need a non-cancelled hit with positive finite final damage between two local players.
+    - `Disintegrate` and `Demon Forged` use the landed hit's pre-armor damage for timed armor durability vulnerability. Bleed/Pummel/Cleave require a landed hit with a player damager. Blacksmith's wear and repair commit at `MONITOR` after Feign Death and Undying, before Tether/Venom/Lifesteal/Sticky Shot, and need a non-cancelled hit with positive finite final damage between two local players.
    - `BowEnchantments.onLandedBowDamage` runs for melee and projectile hits: it folds `Infernal` / `Explosive` blast HP (`BowBlastContext.fold`, impact at the arrow for projectiles or the target for melee), applies Hellfire's direct-target ignite and `Cauterize` healing reduction (no blast or bystanders), applies `Unfocus`/`Pacify`, stages `Arrow Lifesteal`, and runs `Eagle Eye` only for a projectile with a real shot origin; `DefensiveArmorListener.onFoldedBlastDamage` subtracts Creeper Armor's share of that folded blast. `BowEnchantments.onBowBlockImpact` folds block-impact blasts for projectiles (`Infernal`, plus `Explosive` when off cooldown, which spends its cooldown on a block impact too; Hellfire never blasts), and fires `Boom`'s separate synthetic blast at the impact point (`applyBoomAtBlock`, no direct victim, same radius, damage, knockback and drop clearing). Every victim of a Boom blast (landed hit: bystanders only) also gets the status-only bow enchants through `BowEnchantments.applyBlastStatuses` (`Poison Shot`, Venom's poison, `Snare`, `Virus`, `Tether`, `Hellfire`, `Unfocus`, `Pacify`), rolled per victim and applied directly, never as damage; damage-scaling, healing, blast, movement and arrow-bound enchants are excluded.
    - `ArmorEnchantments.onUndying` retargets **final** damage to leave `1.0` HP on lethal hits (`30s` cooldown).
 
@@ -67,12 +67,10 @@ On first enable without `strength.yml`, the legacy `CosmicEnchants.DamageModifie
 
 ## 2. Assumptions & Enchant Limits
 
-Sources: `config.yml`, `Enchantment-Types.yml`, `CustomManager.java`, `EnchantmentBookSettings.java`
-
 - **CE Slot & Level Limits**: `Settings.EnchantmentOptions.Limit.Default-Limit: 12` and `Default-Base-Limit: 9` (an item starts at 9 CE enchant slots; Slot Crystals raise it by 1 each up to the max of 12; `Check-Perms: false` uses permission nodes if granted; `IncludeVanillaEnchantments: false` means vanilla enchants do **not** consume CE's slot cap, though `TransmogScroll.Count-Vanilla-Enchantments: true` counts them for lore). `UnSafe-Enchantments: true` allows CE books/enchants above `MaxPower`.
 - **Vanilla +2 Over Max Assumption**: CustomEnchantments has no anvil/enchant-table override raising vanilla caps. Vanilla enchants listed at `+2` over vanilla max (e.g., Sharpness VII, Power VII, Protection VI) assume server-provided kits/anvils/items.
 - **Proc Chance Formula** (`CEnchantment.chanceSuccessful`): `chance% = Base + Increase * (level - 1)`. Standard enchants pass when `roll(0..99) <= scaledChance`; `Deathbringer` and `Rekt` use exact `roll < scaledChance`.
-- **Melee activation vs. application**: In the Rage, Sword, Axe and cross-delivery Bow combat stages, `WeaponHit.fromDamage` resolves the attacker's main-hand enchant map; the Sword, Axe and Bow headings below are not runtime material restrictions. For example, command-applied Execute on an axe, Rekt on a sword, or a melee swing with a bow carrying `Pull`/`Piercing`/`Longbow` can proc (with `Sniper`/`Eagle Eye`/`Overdraw` remaining projectile-data only). This does not supply projectile data such as draw force or shot origin, or remove an effect's requirements for its victim, damage cause or landed damage.
+- **Weapon activation vs. application**: In the Rage, Sword, Axe and cross-delivery Bow combat stages, `WeaponHit.fromDamage` resolves the melee attacker's main-hand enchant map or a projectile's shooter and recorded firing weapon. Sword and Axe stages do not inspect `WeaponHit.Delivery`, so a projectile fired from an item carrying command-applied Execute/Assassin/Enrage/Greatsword/Rekt/Anti Gank/Rogue/Bleed/Cleave/Blacksmith and similar enchants still enters those stages; the Sword/Axe headings below describe normal book application, not a runtime material or delivery gate. This does not supply projectile data such as draw force or shot origin, or remove an effect's requirements for its victim, damage cause or landed damage. `Sniper`/`Eagle Eye`/`Overdraw` remain projectile-data only.
 - **Projectile activation vs. application**: For projectile hits, `WeaponHit.fromDamage` resolves the projectile's player shooter and recorded firing weapon (`AbstractArrow#getWeapon`, `Trident#getItemStack`, else the defensive `BowUtils` shot snapshot) and reads stored enchants with `EnchantmentBookSettings`; there is no carrier-material gate. Generic cross-delivery bow effects (`Longbow`, `Pull`, `Piercing`, `Snare`, `Poison Shot`, `Venom`, `Virus`, `Tether`, `Unfocus` application, `Pacify`, `Arrow Lifesteal`, entity-hit `Infernal`/`Explosive` blasts, direct-target `Hellfire` and `Boom`'s post-hit explosion) work on melee and projectile hits whenever the held/fired weapon carries them, including a crossbow, trident, or command-enchanted item. `Unfocus`'s damage reduction still scales only the unfocused entity's projectile/arrow hits, never their melee hit, and preserves mob-shooter arrows; `Longbow`'s victim condition (target holding `BOW` or `CROSSBOW`) still applies. Mechanic-locked bow enchants keep their own events and never activate from the wrong delivery: draw/shot (`Quickdraw`, `Overdraw`, `Multi Arrow`, `Straight Shot`), projectile shot-data (`Sniper` needs captured shot force plus impact; `Eagle Eye` needs a real arrow shot origin in the impact world), projectile-impact (`Sticky Shot`, `Lightning`, `Healing`, `Teleportation`) and defensive (`Farcast`, `Arrow Break`, `Arrow Deflect`). `onLand`/`onBowBlockImpact` remain projectile-impact handlers on `WeaponHit.arrow`. The two `HIGHEST` bow damage lanes are explicitly ordered (`onArrowDamage` then `onBowDamageModifiers`, with a cancellation guard between them).
 - **Tool / utility activation vs. application**: `Reforged`, `Telepathy`, `Haste`, `Oxygenate`, `Magnet`, `Obsidian Destroyer`, `Auto Sell`, `Skilling`, `Training`, and `Hell Forged` read stored enchants from the item actually used or held; there is no `Enchantment-Type`/`canEnchantItem`/carrier-material activation gate. Remaining guards are mechanics or missing data, not carrier type: the block/drop/wear event must exist, `Hell Forged` needs positive item damage to repair (`getDurability(item) > 0`), `Skilling`/`Training` route by mcMMO skill family (gathering vs combat), and `Overdraw` draw tracking still requires a real `BOW` draw. Death-credit enchants (`Headless`, `Revenge`, `Inquisitive`, `Bounty`, `Charge`, `Decapitation`, `Self Destruct`, `Recover`) read the killer's or wearer's stored enchants directly without material filters. `Enchantment-Types.yml`, `EnchantmentBookSettings`, and book-application checks still restrict how an enchant is applied.
 - **Other weapon types**: `Enchantment-Types.yml` still has **no** book-application types for `CROSSBOW` or `TRIDENT` for CE `Bow` enchants, but that only restricts application. Trident hits use delivery kind `TRIDENT`; `DamageModifierListener` still treats only non-trident arrows as `Heavy`/`Marksman` arrow hits (outside this projectile-lane migration). Crossbow rockets are `Firework` projectiles rather than `AbstractArrow`, so they do not enter `WeaponHit.arrow`; they need a separate staging check.
@@ -83,20 +81,18 @@ Sources: `config.yml`, `Enchantment-Types.yml`, `CustomManager.java`, `Enchantme
 
 ### 3.1 Sword
 
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Sword`, `Sword-with-Copper`, `Weapons`, `Sword-Axe-and-Bow`, `Weapons-and-Tools`, `Damaged-Items`), `SwordEnchantments.java`, `BlockListener.java`, `InversionListener.java`
-
 #### Custom Enchants (Sword)
 
 | Enchant | Max | Kind | Exact Modifier (per level / at max) | Lane / Conditions | Proc Chance (`Base + Inc*(L-1)`) |
 | --- | --- | --- | --- | --- | --- |
 | Rage | VI | Multiplier (stacking) | Hit 1: `1.0x`; follow-ups add `+0.1 * L` per hit, hard-capped at `MaxRageLevel: 4` (max `4.0x`) | `RageEnchantments` (`HIGHEST`, `multiply`, after shared layer and before weapon lanes; `Sword` application type). Resets after 2s without hit; `Break-Rage-On-Damage: false`. | Always-on |
 | Fast Turn | II | Multiplier | `1.5x` (`+1/2`, `1 + 1/2.0`) | `SwordEnchantments` (`HIGHEST`, `multiply`) | `10%` / `20%` (`10 + 10*(L-1)`) |
-| Assassin | V | Budgeted bonus / Penalty | `<= 2.0` blocks: `1 + 0.05*L` (`1.05x`..`1.25x`); `> 2.0` blocks: `0.90x` | Direct melee. Close bonus via `addBonus` (multiplies with Enrage & Greatsword); far penalty via `multiply`. | Always-on |
-| Enrage | III | Budgeted bonus | `1 + 0.10 * L * (1 - HP/MaxHP)` (up to `+30%` at III at 0 HP; `+15%` at 50% HP) | Direct melee. Combined with Assassin & Greatsword via `addBonus`. | Always-on |
-| Greatsword | V | Budgeted bonus | `1 + 0.04*L` (`1.04x`..`1.20x`) | Direct melee vs target holding `BOW` or `CROSSBOW`. Combined via `addBonus`. | Always-on |
-| Execute | VII | Budgeted bonus | `+3% * L` of current running damage (`+3%`..`+21%`) | Direct melee vs target at `<= 30%` max HP (`addBonus`). | Always-on |
-| Thundering Blow | III | Budgeted flat HP | `+1.0 * L` HP (`+1`..`+3` HP) | Direct melee, added after multipliers via `addBonus` (scaled by GearSets). | `5% + 3%*(L-1)` (`5%`/`8%`/`11%`) |
-| Double Strike | III | Separate half-base hit | Schedules a separate real second hit next tick for `50%` of the captured post-shared-layer, pre-Rage and pre-sword-bonus `baseDamage`; the full pipeline runs again (on-hit procs, armor, protection, defenses) and the second hit cannot proc Double Strike. | Direct melee, `1.0s` attacker cooldown. `MONITOR` claims the cooldown only if the first hit is uncancelled and `finalDamage > 0`; the task clears the victim's hurt window before the scheduled `victim.damage(...)`. | `5% + 3%*(L-1)` (`5%`/`8%`/`11%`) |
+| Assassin | V | Budgeted bonus / Penalty | `<= 2.0` blocks: `1 + 0.05*L` (`1.05x`..`1.25x`); `> 2.0` blocks: `0.90x` | Any resolved weapon hit. Close bonus via `addBonus` (multiplies with Enrage & Greatsword); far penalty via `multiply`. | Always-on |
+| Enrage | III | Budgeted bonus | `1 + 0.10 * L * (1 - HP/MaxHP)` (up to `+30%` at III at 0 HP; `+15%` at 50% HP) | Any resolved weapon hit. Combined with Assassin & Greatsword via `addBonus`. | Always-on |
+| Greatsword | V | Budgeted bonus | `1 + 0.04*L` (`1.04x`..`1.20x`) | Any resolved weapon hit vs target holding `BOW` or `CROSSBOW`. Combined via `addBonus`. | Always-on |
+| Execute | VII | Budgeted bonus | `+3% * L` of current running damage (`+3%`..`+21%`) | Any resolved weapon hit vs target at `<= 30%` max HP (`addBonus`). | Always-on |
+| Thundering Blow | III | Budgeted flat HP | `+1.0 * L` HP (`+1`..`+3` HP) | Any resolved weapon hit, added after multipliers via `addBonus` (scaled by GearSets). | `5% + 3%*(L-1)` (`5%`/`8%`/`11%`) |
+| Double Strike | III | Separate half-base hit | Schedules a separate real second hit next tick for `50%` of the captured post-shared-layer, pre-Rage and pre-sword-bonus `baseDamage`; the full pipeline runs again (on-hit procs, armor, protection, defenses) and the second hit cannot proc Double Strike. | Any resolved weapon hit, `1.0s` attacker cooldown. `MONITOR` claims the cooldown only if the first hit is uncancelled and `finalDamage > 0`; the task clears the victim's hurt window before the scheduled `victim.damage(...)`. | `5% + 3%*(L-1)` (`5%`/`8%`/`11%`) |
 | Paralyze | III | AoE magic HP | `5.0` HP `INDIRECT_MAGIC` to living entities within `2.0` blocks + visual lightning + Mining Fatigue III (3s) on target (no Slowness) | `SwordEnchantments` (`HIGHEST`). | `15% + 5%*(L-1)` (`15%`..`25%`) |
 | Poison (`VIPER`) | III | DoT potion | Poison `II`–`IV` (`amplifier = L`) for `5s` | Indirect potion DoT. | `10% + 5%*(L-1)` (`10%`..`20%`) |
 | Block | III | Defensive reflect | Cancels incoming direct melee hit; reflects `25%` / `35%` / `45%` of pre-mitigation `event.getDamage()` | `BlockListener` (`HIGHEST`, before `DamageModifierListener`) via `SyntheticHit`. | `6% + 3%*(L-1)` (`6%`/`9%`/`12%`) |
@@ -117,22 +113,20 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Sword`, `Sword-with-Coppe
 
 ### 3.2 Axe
 
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Axe`, `Weapons`, `Tool`, `Sword-Axe-and-Bow`, `Weapons-and-Tools`, `Damaged-Items`), `AxeEnchantments.java`, `BleedSystem`
-
 #### Custom Enchants (Axe)
 
 | Enchant | Max | Kind | Exact Modifier (per level / at max) | Lane / Conditions | Proc Chance (`Base + Inc*(L-1)`) |
 | --- | --- | --- | --- | --- | --- |
 | Rekt | III | Multiplier | `2.0x` | `AxeEnchantments` (`HIGHEST`, `multiply`) | `10% + 5%*(L-1)` (`10%`/`15%`/`20%`) |
 | Berserk | III | Potion buff | Grants Strength `I`–`III` (`+1`/`+2`/`+3` melee HP on subsequent hits) + Mining Fatigue `I`–`III` for `5 + L` seconds | `AxeEnchantments` (`HIGHEST`). Strength trimmed by `StrengthDamageListener` (`StrengthModifier`). | `10% + 1%*(L-1)` (`10%`..`12%`) |
-| Blacksmith | V | Armor wear + Repair | No damage change; asks `1/1/1/2/2` extra wear on each worn enemy armor piece and repairs the wearer's damaged armor with the wear that actually landed (at most that many per piece) | Direct melee vs player. Rolled at `HIGHEST`; wear and repair at the final `MONITOR` commit. | `6% + 3%*(L-1)` (`6%`..`18%`) |
-| Anti Gank | IV | Multiplier | `+10%` per distinct attacker over `6 - L` in last `5.0s`, capped at `1.5x` (`+50%`) | Direct melee (`HIGHEST`, `multiply`). At IV (`>2` attackers): 3 attackers = `1.1x`, 7+ = `1.5x`. | Always-on |
-| Barbarian | IV | Budgeted bonus | `1 + 0.10*L` (`1.10x`..`1.40x`) | Direct melee vs target holding an axe (`addBonus`). | Always-on |
-| Insanity | VIII | Budgeted bonus | `1 + 0.05*L` (`1.05x`..`1.40x`) | Direct melee vs target holding a sword (`addBonus`). | Always-on |
-| Rogue | III | Multiplier | `1.10x` / `1.15x` / `1.20x` | Direct melee from behind (`>= 135` deg horizontal angle), `2.0s` cooldown (`multiply`). | Always-on |
-| Devour | IV | Budgeted bonus | `+((level + 1) × current Bleed stacks)%` of current running damage (I = `2%` per stack, IV = `5%` per stack; IV vs 5 stacks = `+25%`; 0 stacks = no bonus) | Direct melee vs bleeding target (`addBonus`). | Always-on |
-| Bleed | VI | DoT stack | Applies 1 Bleed stack (`0.5` HP/stack/sec through armor, base cap 5 stacks, `5.0s` duration, `-5%`/stack speed up to `-60%`) | Direct melee (`MONITOR`). Chance multiplied by `Deep Wounds` (`1.25x`/`1.50x`/`1.75x`), and `Deep Wounds` raises the stack cap by its level (`+1`/`+2`/`+3`, up to 8 at III). | `8% + 2%*(L-1)` (`8%`..`18%`) |
-| Cleave | VII | AoE splash | Splashes `35%` of `event.getFinalDamage()` to up to `4` nearest enemies within `1.0 + 0.5*L` blocks (`1.5`..`4.5`) | Direct melee (`MONITOR`) via `SyntheticHit.damage` (never chains). | `12% + 2%*(L-1)` (`12%`..`24%`) |
+| Blacksmith | V | Armor wear + Repair | No damage change; asks `1/1/1/2/2` extra wear on each worn enemy armor piece and repairs the wearer's damaged armor with the wear that actually landed (at most that many per piece) | Any resolved weapon hit vs player. Rolled at `HIGHEST`; wear and repair at the final `MONITOR` commit. | `6% + 3%*(L-1)` (`6%`..`18%`) |
+| Anti Gank | IV | Multiplier | `+10%` per distinct attacker over `6 - L` in last `5.0s`, capped at `1.5x` (`+50%`) | Any resolved weapon hit (`HIGHEST`, `multiply`). At IV (`>2` attackers): 3 attackers = `1.1x`, 7+ = `1.5x`. | Always-on |
+| Barbarian | IV | Budgeted bonus | `1 + 0.10*L` (`1.10x`..`1.40x`) | Any resolved weapon hit vs target holding an axe (`addBonus`). | Always-on |
+| Insanity | VIII | Budgeted bonus | `1 + 0.05*L` (`1.05x`..`1.40x`) | Any resolved weapon hit vs target holding a sword (`addBonus`). | Always-on |
+| Rogue | III | Multiplier | `1.10x` / `1.15x` / `1.20x` | Any resolved weapon hit from behind (`>= 135` deg horizontal angle), `2.0s` cooldown (`multiply`). | Always-on |
+| Devour | IV | Budgeted bonus | `+((level + 1) × current Bleed stacks)%` of current running damage (I = `2%` per stack, IV = `5%` per stack; IV vs 5 stacks = `+25%`; 0 stacks = no bonus) | Any resolved weapon hit vs bleeding target (`addBonus`). | Always-on |
+| Bleed | VI | DoT stack | Applies 1 Bleed stack (`0.5` HP/stack/sec before armor — ticks use the normal damage path so armor/protection apply; base cap 5 stacks, `5.0s` duration, `-5%`/stack speed up to `-60%`) | Any resolved weapon hit (`MONITOR`). Chance multiplied by `Deep Wounds` (`1.25x`/`1.50x`/`1.75x`), and `Deep Wounds` raises the stack cap by its level (`+1`/`+2`/`+3`, up to 8 at III). | `8% + 2%*(L-1)` (`8%`..`18%`) |
+| Cleave | VII | AoE splash | Splashes `35%` of `event.getFinalDamage()` to up to `4` nearest enemies within `1.0 + 0.5*L` blocks (`1.5`..`4.5`) | Any resolved weapon hit (`MONITOR`) via `SyntheticHit.damage` (never chains). | `12% + 2%*(L-1)` (`12%`..`24%`) |
 | Arrow Break | VI | Defensive negate | Cancels incoming `Arrow`/`SpectralArrow` hit and removes arrow | While held in main hand (`HIGHEST`, before `Arrow Deflect`). | `10% + 5%*(L-1)` (`10%`..`35%`) |
 
 #### Vanilla Enchants (Axe)
@@ -142,8 +136,6 @@ Axes share Sharpness, Smite, and Bane of Arthropods with Swords (same modifiers:
 ---
 
 ### 3.3 Bow (and Other Weapon Notes)
-
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Bow`, `Weapons`, `Sword-Axe-and-Bow`, `Weapons-and-Tools`, `Damaged-Items`), `BowEnchantments.java`, `BowEnchantmentManager.java`, `BowUtils.java`, `WeaponHit.java`, `RageEnchantments.java` (`Rage` runs before `Overdraw` when a bow/crossbow carries it)
 
 #### Custom Enchants (Bow)
 
@@ -177,8 +169,6 @@ Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Bow`, `Weapons`, `Sword-A
 
 ## 4. Defense Chart (Per Armor Piece)
 
-Sources: `Enchantments.yml`, `Enchantment-Types.yml` (`Armor`, `Helmet`, `Chestplate`, `Leggings`, `Boots`, `Helmet-and-Boots`), `DamageModifierListener.java`, `ArmorEnchantments.java`, `DefensiveArmorListener.java`, `CustomManager.java`
-
 ### 4.1 Shared `Armor` Enchants (Helmet, Chestplate, Leggings, Boots)
 
 All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-Type: Armor`).
@@ -202,7 +192,7 @@ All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-
 | Leadership | V | Outgoing flat HP | `+0.5` HP per friendly player within `4 + L` blocks (`5`..`9` blocks) | `ArmorEnchantments` (`HIGHEST`, `addFlat`), per proccing piece. | `10% + 5%*(L-1)` (`10%`..`30%`) |
 | Cyborg | I | Passive Strength II | Grants Strength `II` (`+2` melee HP) + Speed `I` + Jump Boost `I` | Worn potion effect (`CustomManager`: Strength offset `0` -> amplifier `1`). | Always-on |
 | Cactus / Stormcaller | III / V | Retaliation HP | Cactus: `1.0 * L` HP (`1`..`3` HP), Protection/Resistance apply and armor points/toughness do not; Stormcaller: `5.0` HP + lightning | `ArmorEnchantments` (`HIGHEST`), per proccing piece vs `LivingEntity`; Stormcaller also has a `5.0s` per-wearer cooldown (shared by all pieces, checked before the roll, spent only when the bolt strikes). | Cactus `6% / 13% / 20%` (legacy thresholds `5/12/19`, inclusive); Stormcaller `10%+5%*(L-1)` |
-| Molten / Poisoned / Wither / Voodoo / Self Destruct / Radiant / Intimidate / Acid Rain | V/IV/V/III/V/III/II/III | Retaliation / Aura | Molten: `2*L`s fire; Poisoned: Poison `I`–`IV` (3s); Wither: Wither `III` (2s); Voodoo: Weakness `I`–`III` (5s); Self Destruct: death blast; Radiant: 5s fire aura; Intimidate: Weakness `I`–`II` (3s) aura; Acid Rain: Poison `II` (4s) aura | `ArmorEnchantments` / `AuraListener`. | Molten `10+1*(L-1)`; Poisoned/Intimidate/etc. (see `Enchantments.yml`) |
+| Molten / Poisoned / Wither / Voodoo / Self Destruct / Radiant / Intimidate / Acid Rain | V/IV/V/III/V/III/II/III | Retaliation / Aura | Molten: `2*L`s fire; Poisoned: Poison `II`–`V` (3s, amplifier = level + 0); Wither: Wither `III` (2s); Voodoo: Weakness `II`–`IV` (5s, amplifier = level + 0); Self Destruct: death blast; Radiant: 5s fire aura; Intimidate: Weakness `I`–`II` (3s) aura; Acid Rain: Poison `II` (4s) aura | `ArmorEnchantments` / `AuraListener`. | Molten `10+1*(L-1)`; Poisoned/Intimidate/etc. (see `Enchantments.yml`) |
 
 ### 4.2 Slot-Specific Armor Enchants
 
@@ -213,11 +203,11 @@ All enchants below can be applied to **any** of the 4 armor slots (`Enchantment-
 | Chestplate | Hulk | II | Passive Resistance | Grants Resistance `I`–`II` (`-20%`/`-40%` damage) + Strength `I`–`II` + Slowness `I`–`II` | Worn potion effect; highest copy counts. | Always-on |
 | Chestplate | Tenacity | III | Final damage cut | Flat `min(35%, 10% * L)` when HP `< 50%`, zero otherwise | `LOW` (`targetFinalDamage`). | Always-on |
 | Chestplate | Bulwark | III | Final damage cut | `30% + 10%*(L-1)` (`30%`/`40%`/`50%`, cap `75%`) on first hit after `9s` CD | `NORMAL` (`targetFinalDamage`); CD spent at `MONITOR`. | Always-on |
-| Chestplate | Last Stand | I | Low-HP buff | At `<= 20%` post-hit HP: flushes `HitAccumulator`, grants Absorption II (5s, +4 HP) & Resistance I (4s, -20%) | `HIGHEST` (`75s` CD). | Always-on |
+| Chestplate | Last Stand | I | Low-HP buff | At `<= 20%` post-hit HP: flushes `HitAccumulator`, grants Absorption II (5s, +8 HP) & Resistance I (4s, -20%) | Separate `HIGHEST` handler `onLastStand` (`ArmorChestplateDefense`; `75s` CD). | Always-on |
 | Chestplate | Undying | I | Lethal save | On lethal hit: retargets **final** damage to leave `1.0` HP (`30s` CD) | `MONITOR` (`targetFinalDamage`), after Feign Death & Creeper Armor; saves Totem. | Always-on |
 | Chestplate | Curse | V | Attacker debuff | Gives the attacker Mining Fatigue (`3/4/5/6/7s`, amplifier `0/0/0/1/1`); deals no damage | `ArmorEnchantments` on-damaged, direct living attackers; never downgrades a stronger Mining Fatigue; `6.0s` per-wearer cooldown shared like Frozen's. | `10% + 5%*(L-1)` (`10%`..`30%`) |
 | Leggings | Plague Carrier | VIII | Low-HP poison + creepers | At `<= 30%` HP (`60s` CD): Poison I (4s) in `4.0` blocks + passive creepers (`4.0` HP in `3.0` blocks) | Task-based. | Always-on |
-| Boots | Ender Walker | V | DoT immunity | Cancels `POISON` and `WITHER` damage ticks; IV–V heal `0.5` HP (`1s` CD) | `DefensiveArmorListener` (`HIGHEST`). | Always-on |
+| Boots | Ender Walker | V | DoT immunity | Cancels `POISON` and `WITHER` damage ticks; levels at/above `Min-Heal-Level` (default IV–V) heal `0.5` HP (`1s` CD) | `DefensiveArmorListener` (`HIGHEST`). | Always-on |
 | Boots | Rocket Escape | III | Escape + heal + fall immunity | Direct hit at `<= 30%` HP launches up (`4.5/5.0/5.5` vel, `30/25/20s` CD), heals 10 HP (`0.2 HP/tick` for 50 ticks, capped at max) & grants fall immunity (`LOWEST`) | `ArmorEnchantments`. | Always-on |
 
 ### 4.3 Vanilla Defense Enchants & Armor/Toughness Notes
