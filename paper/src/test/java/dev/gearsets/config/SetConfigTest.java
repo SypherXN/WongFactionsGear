@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -20,6 +21,8 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -175,6 +178,36 @@ class SetConfigTest {
         assertEquals(List.of("SPEED:4"), yaml.getStringList("sets.phantom.effects.potion-effects"));
     }
 
+    /**
+     * Regression guard for the shipped resource: it must parse as YAML and keep every bundled set
+     * with its four pieces and effects block. Raw keys only, for the same registry reason as above.
+     */
+    @Test
+    void bundledSetsYamlParsesAndKeepsEveryShippedSet() throws Exception {
+        Path target = dataFolder.resolve("bundled-sets.yml");
+        try (var stream = SetConfigTest.class.getResourceAsStream("/sets.yml")) {
+            assertNotNull(stream, "sets.yml is bundled on the classpath");
+            Files.copy(stream, target);
+        }
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.load(target.toFile());
+
+        var sets = yaml.getConfigurationSection("sets");
+        assertNotNull(sets, "sets section is present");
+        assertEquals(Set.of("yeti", "phantom", "yijki", "traveller", "grinder", "ranger"), sets.getKeys(false));
+
+        for (String id : sets.getKeys(false)) {
+            String path = "sets." + id;
+            assertNotNull(yaml.getString(path + ".name"), id + " has a name");
+            assertNotNull(yaml.getConfigurationSection(path + ".effects"), id + " has an effects block");
+            List<String> slots = yaml.getMapList(path + ".pieces").stream()
+                    .map(piece -> String.valueOf(piece.get("slot")))
+                    .toList();
+            assertEquals(4, slots.size(), id + " declares exactly four pieces");
+            assertEquals(Set.of("head", "chest", "legs", "feet"), Set.copyOf(slots), id + " covers every slot");
+        }
+    }
+
     @Test
     void mobAndBowEffectsDefaultToNeutral() throws IOException {
         write(yaml(setBlock("yeti", "#9BE7FF", "10.0")));
@@ -227,6 +260,159 @@ class SetConfigTest {
         assertTrue(logged("mob-drops-multiplier must be between"));
         assertTrue(logged("mob-damage-dealt must be 0 or higher"));
         assertTrue(logged("bow-damage-dealt must be 0 or higher"));
+    }
+
+    @Test
+    void setsWithoutWeaponsHaveEmptyWeaponMapAndFiveArgConstructorWorks() throws IOException {
+        write(yaml(setBlock("yeti", "#9BE7FF", "10.0")));
+        SetConfig config = config();
+
+        assertTrue(config.reload());
+        GearSet yeti = config.sets().get("yeti");
+        assertTrue(yeti.weapons().isEmpty());
+        GearSet legacy = new GearSet(yeti.id(), yeti.name(), yeti.pieces(), yeti.effects(), yeti.display());
+        assertTrue(legacy.weapons().isEmpty());
+    }
+
+    @Test
+    void weaponsParseAllEffectFieldsInDeclarationOrder() throws IOException {
+        String weapons = """
+                  weapons:
+                    zeta:
+                      material: DIAMOND_SWORD
+                      name: Zeta Blade
+                      effects:
+                        damage-dealt: 12.5
+                        mob-damage-dealt: 7.5
+                        damage-taken: 10.0
+                        ignore-reduction: 25.0
+                        enchantments:
+                          - "Life Steal:3"
+                          - "wither_touch:1"
+                        suppress-victim-enchants:
+                          - "Shield Wall"
+                          - "guard_up"
+                    Alpha:
+                      material: NETHERITE_AXE
+                """;
+        write(yaml(
+                setBlock("yeti", "#9BE7FF", "10.0"),
+                withWeapons(setBlock("armed", "#FF4E6A", "10.0"), weapons + "  display:")));
+        SetConfig config = config();
+
+        assertTrue(config.reload());
+        assertEquals(List.of("yeti", "armed"), List.copyOf(config.sets().keySet()));
+        GearSet armed = config.sets().get("armed");
+        assertEquals(List.of("zeta", "alpha"), List.copyOf(armed.weapons().keySet()));
+
+        GearSet.Weapon zeta = armed.weapons().get("zeta");
+        assertEquals("zeta", zeta.id());
+        assertEquals(Material.DIAMOND_SWORD, zeta.material());
+        assertEquals("Zeta Blade", zeta.name());
+        GearSet.WeaponEffects effects = zeta.effects();
+        assertEquals(12.5, effects.damageDealt(), 0.0);
+        assertEquals(7.5, effects.mobDamageDealt(), 0.0);
+        assertEquals(10.0, effects.damageTaken(), 0.0);
+        assertEquals(25.0, effects.ignoreReduction(), 0.0);
+        assertTrue(effects.potions().isEmpty());
+        assertEquals(List.of("life_steal", "wither_touch"), List.copyOf(effects.enchantments().keySet()));
+        assertEquals(3, effects.enchantments().get("life_steal").intValue());
+        assertEquals(1, effects.enchantments().get("wither_touch").intValue());
+        assertEquals(List.of("shield_wall", "guard_up"), List.copyOf(effects.suppressVictimEnchants()));
+
+        GearSet.WeaponEffects defaults = armed.weapons().get("alpha").effects();
+        assertEquals(0.0, defaults.damageDealt(), 0.0);
+        assertEquals(0.0, defaults.ignoreReduction(), 0.0);
+        assertTrue(defaults.enchantments().isEmpty());
+        assertTrue(defaults.suppressVictimEnchants().isEmpty());
+        assertThrows(UnsupportedOperationException.class, () -> armed.weapons().clear());
+        assertThrows(UnsupportedOperationException.class, () -> effects.enchantments().clear());
+        assertThrows(UnsupportedOperationException.class, () -> effects.suppressVictimEnchants().clear());
+    }
+
+    @Test
+    void invalidWeaponsRejectOnlyThatSet() throws IOException {
+        write(yaml(
+                setBlock("yeti", "#9BE7FF", "10.0"),
+                weaponSet("reservedhead", "head:\n      material: DIAMOND_SWORD"),
+                weaponSet("reservedall", "all:\n      material: DIAMOND_SWORD"),
+                weaponSet("casedup", "Blade:\n      material: DIAMOND_SWORD\n    blade:\n      material: DIAMOND_AXE"),
+                weaponSet("badid", "\"bad id!\":\n      material: DIAMOND_SWORD"),
+                weaponSet("airweapon", "blade:\n      material: AIR"),
+                weaponSet("nomaterial", "blade:\n      name: Nothing"),
+                weaponSet("negdamage", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        damage-dealt: -1.0"),
+                weaponSet("nanmob", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        mob-damage-dealt: .nan"),
+                weaponSet("hightaken", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        damage-taken: 100.5"),
+                weaponSet("badignore", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        ignore-reduction: 101.0"),
+                weaponSet("neglevel", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        enchantments:\n          - \"Life Steal:0\""),
+                weaponSet("blankench", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        enchantments:\n          - \" :2\""),
+                weaponSet("nolevelench", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        enchantments:\n          - \"Life Steal\""),
+                weaponSet("nonlistsuppress", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        suppress-victim-enchants: \"Shield Wall\""),
+                weaponSet("blanksuppress", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        suppress-victim-enchants:\n          - \" \""),
+                weaponSet("nonlistpotion", "blade:\n      material: DIAMOND_SWORD\n      effects:\n        potion-effects: \"SPEED:1\""),
+                setBlock("survivor", "#8A6BFF", "5.0")));
+        SetConfig config = config();
+
+        assertTrue(config.reload());
+        assertEquals(List.of("yeti", "survivor"), List.copyOf(config.sets().keySet()));
+        assertTrue(logged("'head' is a reserved word"));
+        assertTrue(logged("'all' is a reserved word"));
+        assertTrue(logged("duplicate weapon id"));
+        assertTrue(logged("weapon id must match"));
+        assertTrue(logged("non-item weapon material 'AIR'"));
+        assertTrue(logged("is missing material"));
+        assertTrue(logged("damage-dealt must be 0 or higher"));
+        assertTrue(logged("mob-damage-dealt must be a finite number"));
+        assertTrue(logged("damage-taken must be between 0 and 100"));
+        assertTrue(logged("ignore-reduction must be between 0 and 100"));
+        assertTrue(logged("level must be 1 or higher"));
+        assertTrue(logged("blank enchantment name"));
+        assertTrue(logged("must be NAME:level"));
+        assertTrue(logged("suppress-victim-enchants must be a list"));
+        assertTrue(logged("suppress-victim-enchants entries must be non-blank"));
+        assertTrue(logged("potion-effects must be a list"));
+    }
+
+    @Test
+    void invalidWeaponOnReloadKeepsPreviousConfigurationWhenNothingElseIsValid() throws IOException {
+        write(yaml(withWeapons(setBlock("armed", "#FF4E6A", "10.0"),
+                "  weapons:\n    blade:\n      material: DIAMOND_SWORD\n  display:")));
+        SetConfig config = config();
+        assertTrue(config.reload());
+        assertEquals(1, config.sets().get("armed").weapons().size());
+
+        write(yaml(weaponSet("armed", "full:\n      material: DIAMOND_SWORD")));
+        assertFalse(config.reload());
+        assertEquals(1, config.sets().get("armed").weapons().size());
+    }
+
+    @Test
+    void hasWeaponsTracksLoadAndReload() throws IOException {
+        SetConfig config = config();
+        assertFalse(config.hasWeapons());
+
+        write(yaml(setBlock("yeti", "#9BE7FF", "10.0")));
+        assertTrue(config.reload());
+        assertFalse(config.hasWeapons());
+
+        write(yaml(setBlock("yeti", "#9BE7FF", "10.0"),
+                weaponSet("armed", "blade:\n      material: DIAMOND_SWORD")));
+        assertTrue(config.reload());
+        assertTrue(config.hasWeapons());
+
+        write(yaml(setBlock("yeti", "#9BE7FF", "10.0")));
+        assertTrue(config.reload());
+        assertFalse(config.hasWeapons());
+    }
+
+    private static String withWeapons(String setBlock, String weaponsBlock) {
+        return setBlock.replace("  display:", weaponsBlock);
+    }
+
+    /** A valid set carrying the given weapons mapping body (entries indented 4 spaces). */
+    private static String weaponSet(String id, String weaponsBody) {
+        return withWeapons(setBlock(id, "#FF4E6A", "10.0"),
+                "  weapons:\n    " + weaponsBody + "\n  display:");
     }
 
     private SetConfig config() {

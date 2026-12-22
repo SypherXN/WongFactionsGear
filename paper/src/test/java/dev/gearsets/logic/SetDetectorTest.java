@@ -43,6 +43,37 @@ class SetDetectorTest {
     }
 
     @Test
+    void weaponMatchesActiveSet() {
+        assertEquals("blade", SetDetector.resolveWeapon("yeti", "yeti", "blade"));
+        assertEquals("blade", SetDetector.resolveWeapon("yeti", "yeti", "Blade"));
+    }
+
+    @Test
+    void weaponRequiresActiveSetAndSameSetTag() {
+        assertNull(SetDetector.resolveWeapon(null, "yeti", "blade"));
+        assertNull(SetDetector.resolveWeapon(" ", "yeti", "blade"));
+        assertNull(SetDetector.resolveWeapon("yeti", "phantom", "blade"));
+        assertNull(SetDetector.resolveWeapon("yeti", null, "blade"));
+    }
+
+    @Test
+    void weaponRequiresNonBlankWeaponId() {
+        assertNull(SetDetector.resolveWeapon("yeti", "yeti", null));
+        assertNull(SetDetector.resolveWeapon("yeti", "yeti", "  "));
+    }
+
+    @Test
+    void highestPotionAmplifierWins() {
+        java.util.Map<String, Integer> armour = java.util.Map.of("speed", 1, "haste", 0);
+        java.util.Map<String, Integer> weapon = java.util.Map.of("speed", 2, "strength", 0);
+        java.util.Map<String, Integer> merged = PotionPulse.highestAmplifiers(armour, weapon);
+        assertEquals(2, merged.get("speed"));
+        assertEquals(0, merged.get("haste"));
+        assertEquals(0, merged.get("strength"));
+        assertEquals(1, PotionPulse.highestAmplifiers(armour, java.util.Map.of("speed", 0)).get("speed"));
+    }
+
+    @Test
     void blankTagsAreTreatedAsMissing() {
         assertNull(SetDetector.resolve(
                 new SetDetector.Tag("yeti", "head"),

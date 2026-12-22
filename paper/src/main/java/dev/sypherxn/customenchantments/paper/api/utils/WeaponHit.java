@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -29,7 +30,7 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
     /** A resolved hit guarantees local ownership of victim, direct damager and attacker. */
     public static @Nullable WeaponHit fromDamage(final EntityDamageByEntityEvent event,
                                                  final EnchantmentBookSettings books, final BowUtils bowUtils) {
-        return fromDamage(event.getCause(), event.getEntity(), event.getDamager(), Bukkit::isOwnedByCurrentRegion,
+        return fromDamageFor(event.getCause(), event.getEntity(), event.getDamager(), Bukkit::isOwnedByCurrentRegion,
                 bowUtils::getEnchantedArrow, books::getImmutableEnchantments);
     }
 
@@ -37,12 +38,20 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
                                           final Predicate<Entity> owned,
                                           final Function<AbstractArrow, EnchantedArrow> snapshots,
                                           final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
+        return fromDamageFor(cause, victim, damager, owned, snapshots, (holder, weapon) -> readEnchants.apply(weapon));
+    }
+
+    /** The holder-aware core: the reader receives the resolved attacker alongside the weapon. */
+    private static @Nullable WeaponHit fromDamageFor(final DamageCause cause, final Entity victim, final Entity damager,
+                                                     final Predicate<Entity> owned,
+                                                     final Function<AbstractArrow, EnchantedArrow> snapshots,
+                                                     final BiFunction<Player, ItemStack, Map<CEnchantment, Integer>> readEnchants) {
         if (!owned.test(victim) || !owned.test(damager)) return null;
 
         return switch (cause) {
-            case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK -> melee(damager, readEnchants);
+            case ENTITY_ATTACK, ENTITY_SWEEP_ATTACK -> meleeFor(damager, readEnchants);
             case PROJECTILE -> damager instanceof AbstractArrow arrow
-                    ? arrow(arrow, owned, snapshots, readEnchants) : null;
+                    ? arrowFor(arrow, owned, snapshots, readEnchants) : null;
             default -> null;
         };
     }
@@ -54,17 +63,22 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
 
     /** Call only on the attacker's owning region. Stage-specific eligibility stays with the caller. */
     public static @Nullable WeaponHit melee(final @Nullable Entity damager, final EnchantmentBookSettings books) {
-        return melee(damager, books::getImmutableEnchantments);
+        return meleeFor(damager, books::getImmutableEnchantments);
     }
 
     static @Nullable WeaponHit melee(final @Nullable Entity damager, final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
+        return meleeFor(damager, (holder, weapon) -> readEnchants.apply(weapon));
+    }
+
+    private static @Nullable WeaponHit meleeFor(final @Nullable Entity damager,
+                                                final BiFunction<Player, ItemStack, Map<CEnchantment, Integer>> readEnchants) {
         final Player attacker = meleeAttacker(damager);
         if (attacker == null) return null;
 
         final ItemStack weapon = attacker.getInventory().getItemInMainHand();
         if (weapon == null || weapon.isEmpty()) return null;
 
-        return new WeaponHit(attacker, weapon, Delivery.MELEE, readEnchants.apply(weapon));
+        return new WeaponHit(attacker, weapon, Delivery.MELEE, readEnchants.apply(attacker, weapon));
     }
 
     /**
@@ -75,25 +89,25 @@ public record WeaponHit(Player attacker, ItemStack weapon, Delivery delivery, Ma
      */
     public static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow, final EnchantmentBookSettings books,
                                             final BowUtils bowUtils) {
-        return arrow(arrow, bowUtils::getEnchantedArrow, books::getImmutableEnchantments);
+        return arrowFor(arrow, ignored -> true, bowUtils::getEnchantedArrow, books::getImmutableEnchantments);
     }
 
     static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow,
                                      final Function<AbstractArrow, EnchantedArrow> snapshots,
                                      final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
-        return arrow(arrow, ignored -> true, snapshots, readEnchants);
+        return arrowFor(arrow, ignored -> true, snapshots, (holder, weapon) -> readEnchants.apply(weapon));
     }
 
-    private static @Nullable WeaponHit arrow(final @Nullable AbstractArrow arrow, final Predicate<Entity> owned,
-                                             final Function<AbstractArrow, EnchantedArrow> snapshots,
-                                             final Function<ItemStack, Map<CEnchantment, Integer>> readEnchants) {
+    private static @Nullable WeaponHit arrowFor(final @Nullable AbstractArrow arrow, final Predicate<Entity> owned,
+                                                final Function<AbstractArrow, EnchantedArrow> snapshots,
+                                                final BiFunction<Player, ItemStack, Map<CEnchantment, Integer>> readEnchants) {
         if (arrow == null || !(arrow.getShooter() instanceof Player attacker) || !owned.test(attacker)) return null;
 
         final ItemStack weapon = arrowWeapon(arrow, snapshots);
         if (weapon == null) return null;
 
         final Delivery delivery = arrow instanceof Trident ? Delivery.TRIDENT : Delivery.ARROW;
-        return new WeaponHit(attacker, weapon, delivery, readEnchants.apply(weapon));
+        return new WeaponHit(attacker, weapon, delivery, readEnchants.apply(attacker, weapon));
     }
 
     private static @Nullable ItemStack arrowWeapon(final AbstractArrow arrow,

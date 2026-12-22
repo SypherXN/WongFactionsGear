@@ -5,8 +5,11 @@ import dev.gearsets.config.GearSet;
 import dev.gearsets.config.SetConfig;
 import dev.gearsets.listener.GearSetsListeners;
 import dev.gearsets.service.GearSetsService;
+import dev.sypherxn.customenchantments.paper.CustomEnchantments;
+import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
+import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -16,6 +19,7 @@ import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,6 +66,19 @@ public final class GearSetsModule {
 
             plugin.getServer().getPluginManager().registerEvents(newListeners, plugin);
 
+            final EnchantmentBookSettings books = bookSettings();
+            if (books != null) {
+                books.setWeaponEnchantProvider((holder, item) -> {
+                    if (!this.enabled) return Map.of();
+                    final GearSetsService current = this.service;
+                    if (current == null || holder == null || !Bukkit.isOwnedByCurrentRegion(holder)) {
+                        return Map.of();
+                    }
+                    final GearSet.Weapon weapon = current.weaponFor(holder, item);
+                    return weapon == null ? Map.of() : weapon.effects().enchantments();
+                });
+            }
+
             // Registered last so a failure here rolls back the listener, tickers and service.
             plugin.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
                     event.registrar().register("gearsets", "Manage GearSets", List.of("gs"),
@@ -74,6 +91,11 @@ public final class GearSetsModule {
 
     public void disable() {
         this.enabled = false;
+
+        final EnchantmentBookSettings books = bookSettings();
+        if (books != null) {
+            books.setWeaponEnchantProvider(null);
+        }
 
         if (this.listeners != null) {
             HandlerList.unregisterAll(this.listeners);
@@ -182,6 +204,13 @@ public final class GearSetsModule {
 
     public GearSetsService getService() {
         return service;
+    }
+
+    private EnchantmentBookSettings bookSettings() {
+        if (this.plugin instanceof CustomEnchantments ce && ce.getStarter() != null) {
+            return ce.getStarter().getEnchantmentBookSettings();
+        }
+        return null;
     }
 
     private void spawnAura(Player player, GearSet set) {

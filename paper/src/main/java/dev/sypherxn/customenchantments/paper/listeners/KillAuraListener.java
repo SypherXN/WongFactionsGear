@@ -62,7 +62,7 @@ public class KillAuraListener implements Listener {
         if (hit != null) this.bountyIncreases.put(event, new BountyIncrease(hit, 0, 0));
 
         final ItemStack item = this.methods.getItemInHand(player);
-        final Map<CEnchantment, Integer> enchantments = this.books.getEnchantments(item);
+        final Map<CEnchantment, Integer> enchantments = this.books.getEnchantments(player, item);
         final CEnchantment key = CEnchantments.KILL_AURA.getEnchantment();
         if (key == null) return;
 

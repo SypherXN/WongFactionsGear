@@ -7,6 +7,7 @@ import dev.gearsets.logic.MobRewards;
 import dev.gearsets.service.GearSetsService;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
+import dev.sypherxn.customenchantments.paper.api.utils.HitOverrides;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
@@ -19,13 +20,17 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.ItemStack;
@@ -64,6 +69,19 @@ public final class GearSetsListeners implements Listener {
         }
     }
 
+    /** Fires before the slot changes, so evaluate against the item in the new slot. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onItemHeld(PlayerItemHeldEvent event) {
+        Player player = event.getPlayer();
+        service.update(player, player.getInventory().getItem(event.getNewSlot()));
+    }
+
+    /** Fires before the swap; the item that will be in the main hand is the event's main-hand item. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        service.update(event.getPlayer(), event.getMainHandItem());
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
         module.trackPlayer(event.getPlayer());
@@ -84,12 +102,53 @@ public final class GearSetsListeners implements Listener {
         module.untrackPlayer(event.getPlayer());
     }
 
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onDamagePrepare(EntityDamageByEntityEvent event) {
+        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Player victim)) {
+            return;
+        }
+        if (!service.hasWeapons()) {
+            return;
+        }
+        if (!Bukkit.isOwnedByCurrentRegion(event.getDamager())) {
+            return;
+        }
+        Player attacker = resolveAttacker(event.getDamager());
+        if (attacker == null || attacker == victim) {
+            return;
+        }
+        if (!Bukkit.isOwnedByCurrentRegion(victim) || !Bukkit.isOwnedByCurrentRegion(attacker)) {
+            return;
+        }
+        if (EventUtils.isIgnoredUUID(attacker.getUniqueId())) {
+            return;
+        }
+        GearSet attackerSet = service.setFor(attacker);
+        if (attackerSet == null || attackerSet.weapons().isEmpty()) {
+            return;
+        }
+        GearSet.Weapon weapon = service.weaponFor(attackerSet, attackingWeapon(event, attacker));
+        if (weapon == null) {
+            return;
+        }
+        GearSet.WeaponEffects effects = weapon.effects();
+        if (!effects.suppressVictimEnchants().isEmpty() || effects.ignoreReduction() > 0.0) {
+            HitOverrides.begin(event, victim.getUniqueId(),
+                    effects.suppressVictimEnchants(), effects.ignoreReduction());
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
         if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) {
             return;
         }
-        Player attacker = resolveAttacker(event.getDamager());
+        // Projectile state (shooter, weapon) may only be read on the damager's owning region.
+        boolean damagerOwned = Bukkit.isOwnedByCurrentRegion(event.getDamager());
+        Player attacker = damagerOwned ? resolveAttacker(event.getDamager()) : null;
         boolean attackerOwned = attacker != null && Bukkit.isOwnedByCurrentRegion(attacker);
         if (attackerOwned && EventUtils.isIgnoredUUID(attacker.getUniqueId())) {
             return;
@@ -98,7 +157,7 @@ public final class GearSetsListeners implements Listener {
         if (event.getEntity() instanceof Player victim) {
             boolean victimOwned = Bukkit.isOwnedByCurrentRegion(victim);
             GearSet victimSet = victimOwned ? service.setFor(victim) : null;
-            double taken = victimSet == null ? 0.0 : victimSet.effects().damageTaken();
+            double taken = victimTakenPercent(victim, victimSet);
             if (attacker == null || attacker == victim) {
                 // Mob hits and self-hits still get the victim's reduction, but no attacker bonus.
                 if (taken > 0.0) {
@@ -111,10 +170,21 @@ public final class GearSetsListeners implements Listener {
             if (attackerSet == null && victimSet == null) {
                 return;
             }
-            double dealt = attackerSet == null ? 0.0 : attackerSet.effects().damageDealt();
-            if (attackerSet != null
-                    && DamageMath.bowBonusApplies(firedWeapon(event.getDamager()))) {
-                dealt += attackerSet.effects().bowDamageDealt();
+            double dealt = 0.0;
+            if (attackerSet != null) {
+                dealt = attackerSet.effects().damageDealt();
+                if (damagerOwned && DamageMath.bowBonusApplies(firedWeapon(event.getDamager()))) {
+                    dealt += attackerSet.effects().bowDamageDealt();
+                }
+                if (damagerOwned && !attackerSet.weapons().isEmpty()) {
+                    GearSet.Weapon weapon = service.weaponFor(attackerSet, attackingWeapon(event, attacker));
+                    if (weapon != null) {
+                        dealt += weapon.effects().damageDealt();
+                    }
+                }
+            }
+            if (taken > 0.0) {
+                taken = DamageMath.effectiveTaken(taken, HitOverrides.ignoreReduction(event));
             }
             // Last lane, and taken stays its own multiplicative factor so it can never
             // merge into the CustomEnchantments additive bonus cap.
@@ -136,6 +206,12 @@ public final class GearSetsListeners implements Listener {
             double dealt = attackerSet.effects().mobDamageDealt();
             if (DamageMath.bowBonusApplies(firedWeapon(event.getDamager()))) {
                 dealt += attackerSet.effects().bowDamageDealt();
+            }
+            if (service.hasWeapons() && !attackerSet.weapons().isEmpty()) {
+                GearSet.Weapon weapon = service.weaponFor(attackerSet, attackingWeapon(event, attacker));
+                if (weapon != null) {
+                    dealt += weapon.effects().mobDamageDealt();
+                }
             }
             if (dealt > 0.0) {
                 HitAccumulator.multiply(event, DamageMath.dealtMultiplier(dealt));
@@ -184,6 +260,52 @@ public final class GearSetsListeners implements Listener {
             event.setKnockback(event.getKnockback()
                     .multiply(DamageMath.knockbackMultiplier(set.effects().knockback())));
         }
+    }
+
+    private double victimTakenPercent(Player victim, GearSet victimSet) {
+        if (victimSet == null) {
+            return 0.0;
+        }
+        double taken = victimSet.effects().damageTaken();
+        if (!victimSet.weapons().isEmpty()) {
+            GearSet.Weapon held = service.weaponFor(victimSet, victim.getInventory().getItemInMainHand());
+            if (held != null) {
+                taken += held.effects().damageTaken();
+            }
+        }
+        return Math.clamp(taken, 0.0, 100.0);
+    }
+
+    /**
+     * Resolves the attacking weapon item for a hit whose attacker is owned by the current region:
+     * the firing weapon recorded on an arrow (when shot by a player), or the attacker's main hand
+     * on direct melee ({@code ENTITY_ATTACK} / {@code ENTITY_SWEEP_ATTACK}).
+     */
+    private static ItemStack attackingWeapon(EntityDamageByEntityEvent event, Player attacker) {
+        Entity damager = event.getDamager();
+        if (damager instanceof AbstractArrow arrow) {
+            if (!(arrow.getShooter() instanceof Player)) {
+                return null;
+            }
+            ItemStack recorded = arrow.getWeapon();
+            if (recorded != null && !recorded.isEmpty()) {
+                return recorded;
+            }
+            if (arrow instanceof Trident trident) {
+                ItemStack thrown = trident.getItemStack();
+                if (thrown != null && !thrown.isEmpty()) {
+                    return thrown;
+                }
+            }
+            return recorded;
+        }
+        if (damager == attacker) {
+            DamageCause cause = event.getCause();
+            if (cause == DamageCause.ENTITY_ATTACK || cause == DamageCause.ENTITY_SWEEP_ATTACK) {
+                return attacker.getInventory().getItemInMainHand();
+            }
+        }
+        return null;
     }
 
     private static Player resolveAttacker(Entity damager) {

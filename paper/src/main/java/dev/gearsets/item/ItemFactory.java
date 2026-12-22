@@ -21,6 +21,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Builds set pieces: display name, set-coloured bonus lore, membership/slot persistent-data tags,
@@ -165,10 +166,88 @@ public final class ItemFactory {
         return lore;
     }
 
+    /**
+     * Builds a set weapon: coloured bold name, membership/weapon persistent-data tags and bonus
+     * lore. Vanilla weapon attributes and durability are left untouched.
+     */
+    public static ItemStack createWeapon(
+            GearSet set, GearSet.Weapon weapon, NamespacedKey setKey, NamespacedKey weaponKey) {
+        ItemStack item = new ItemStack(weapon.material());
+        item.editMeta(meta -> {
+            TextColor nameColor = set.display().itemNameColor()
+                    ? set.display().color()
+                    : NamedTextColor.WHITE;
+            meta.itemName(Component.text(weapon.name(), nameColor).decorate(TextDecoration.BOLD));
+            List<Component> lore = weaponLore(set, weapon);
+            if (!lore.isEmpty()) {
+                meta.lore(lore);
+            }
+            meta.getPersistentDataContainer().set(setKey, PersistentDataType.STRING, set.id());
+            meta.getPersistentDataContainer().set(weaponKey, PersistentDataType.STRING, weapon.id());
+        });
+        return item;
+    }
+
+    /**
+     * Builds a set weapon's hover text from its configured effects at issue time. Neutral
+     * effects are omitted; an effect-free weapon gets no lore.
+     */
+    public static List<Component> weaponLore(GearSet set, GearSet.Weapon weapon) {
+        GearSet.WeaponEffects effects = weapon.effects();
+        List<String> lines = new ArrayList<>();
+        if (effects.damageDealt() > 0.0) {
+            lines.add("+" + number(effects.damageDealt()) + "% damage to players");
+        }
+        if (effects.mobDamageDealt() > 0.0) {
+            lines.add("+" + number(effects.mobDamageDealt()) + "% damage to mobs");
+        }
+        if (effects.damageTaken() > 0.0) {
+            lines.add("-" + number(effects.damageTaken()) + "% damage from entity hits");
+        }
+        for (GearSet.SetPotion potion : effects.potions()) {
+            lines.add(potionText(potion.type().getKey().getKey(), potion.amplifier()));
+        }
+        for (Map.Entry<String, Integer> enchant : effects.enchantments().entrySet()) {
+            Integer level = enchant.getValue();
+            if (level != null && level > 0) {
+                lines.add(enchantText(enchant.getKey(), level));
+            }
+        }
+        for (String suppressed : effects.suppressVictimEnchants()) {
+            if (suppressed != null && !suppressed.isBlank()) {
+                lines.add("Suppresses " + nameWords(suppressed));
+            }
+        }
+        if (effects.ignoreReduction() > 0.0) {
+            lines.add("Ignores " + number(effects.ignoreReduction()) + "% damage reduction");
+        }
+        if (lines.isEmpty()) {
+            return List.of();
+        }
+
+        TextColor color = set.display().color();
+        List<Component> lore = new ArrayList<>(lines.size() + 2);
+        lore.add(plain(set.name() + " Weapon Bonus", color).decorate(TextDecoration.BOLD));
+        lore.add(plain("Requires full " + set.name() + " armor set:", NamedTextColor.GRAY));
+        for (String line : lines) {
+            lore.add(plain(line, color));
+        }
+        return lore;
+    }
+
     /** "jump_boost" with amplifier 3 reads as "Jump Boost IV"; the config level is amplifier + 1. */
     static String potionText(String typeKey, int amplifier) {
+        return nameWords(typeKey) + " " + roman(amplifier + 1);
+    }
+
+    /** "life_steal" at level 3 reads as "Life Steal III"; weapon levels are already 1-based. */
+    static String enchantText(String key, int level) {
+        return nameWords(key) + " " + roman(level);
+    }
+
+    private static String nameWords(String key) {
         StringBuilder name = new StringBuilder();
-        for (String word : typeKey.split("_")) {
+        for (String word : key.split("_")) {
             if (word.isEmpty()) {
                 continue;
             }
@@ -177,7 +256,7 @@ public final class ItemFactory {
             }
             name.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
-        return name + " " + roman(amplifier + 1);
+        return name.toString();
     }
 
     private static Component plain(String text, TextColor color) {

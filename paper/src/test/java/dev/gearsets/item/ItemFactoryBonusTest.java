@@ -6,10 +6,13 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.Particle;
 import org.bukkit.inventory.EquipmentSlot;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -131,10 +134,75 @@ class ItemFactoryBonusTest {
         assertEquals(durability, stats.maxDurability(), slot + " durability");
     }
 
+    @Test
+    void weaponLoreShowsEveryConfiguredEffectInSetColour() {
+        Map<String, Integer> enchantments = new LinkedHashMap<>();
+        enchantments.put("life_steal", 3);
+        enchantments.put("wither_touch", 1);
+        LinkedHashSet<String> suppressed = new LinkedHashSet<>();
+        suppressed.add("shield_wall");
+        suppressed.add("guard_up");
+        GearSet.WeaponEffects effects = new GearSet.WeaponEffects(
+                12.5, 7.5, 10.0, List.of(), enchantments, suppressed, 25.0);
+        GearSet set = set(new GearSet.Effects(0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, List.of()));
+
+        List<Component> lore = ItemFactory.weaponLore(set, weapon(effects));
+
+        assertEquals(List.of(
+                "Yeti Weapon Bonus",
+                "Requires full Yeti armor set:",
+                "+12.5% damage to players",
+                "+7.5% damage to mobs",
+                "-10% damage from entity hits",
+                "Life Steal III",
+                "Wither Touch I",
+                "Suppresses Shield Wall",
+                "Suppresses Guard Up",
+                "Ignores 25% damage reduction"), plain(lore));
+        assertEquals(SET_COLOR, lore.get(0).color());
+        assertEquals(NamedTextColor.GRAY, lore.get(1).color());
+        assertEquals(SET_COLOR, lore.get(2).color());
+        for (Component line : lore) {
+            assertEquals(TextDecoration.State.FALSE,
+                    line.decoration(TextDecoration.ITALIC), plain(line));
+        }
+    }
+
+    @Test
+    void weaponLoreIsEmptyWhenNoEffectsAreActive() {
+        GearSet set = set(new GearSet.Effects(0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, List.of()));
+        GearSet.WeaponEffects empty = new GearSet.WeaponEffects(
+                0.0, 0.0, 0.0, List.of(), Map.of(), java.util.Set.of(), 0.0);
+
+        assertTrue(ItemFactory.weaponLore(set, weapon(empty)).isEmpty());
+    }
+
+    @Test
+    void armorLoreIsUnchangedByWeaponSupport() {
+        GearSet.Weapon weapon = weapon(new GearSet.WeaponEffects(
+                12.5, 7.5, 10.0, List.of(), Map.of("life_steal", 3),
+                java.util.Set.of("shield_wall"), 25.0));
+        GearSet set = set(new GearSet.Effects(10.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, List.of()),
+                Map.of("frostbrand", weapon));
+
+        assertEquals(List.of(
+                "Yeti Set Bonus",
+                "Wear all 4 pieces to activate:",
+                "+10% damage to players"), plain(ItemFactory.lore(set)));
+    }
+
     private static GearSet set(GearSet.Effects effects) {
+        return set(effects, Map.of());
+    }
+
+    private static GearSet set(GearSet.Effects effects, Map<String, GearSet.Weapon> weapons) {
         GearSet.Display display = new GearSet.Display(
                 SET_COLOR, false, Particle.DUST, 0, 10, false, true);
-        return new GearSet("yeti", "Yeti", Map.of(), effects, display);
+        return new GearSet("yeti", "Yeti", Map.of(), effects, display, weapons);
+    }
+
+    private static GearSet.Weapon weapon(GearSet.WeaponEffects effects) {
+        return new GearSet.Weapon("frostbrand", Material.DIAMOND_SWORD, "Frostbrand", effects);
     }
 
     private static List<String> plain(List<Component> lore) {

@@ -61,7 +61,7 @@ class ActivationMaterialGateTest {
 
         final String sword = read("enchantments/SwordEnchantments.java");
         final String headless = between(sword, "public void onPlayerDeath(", "private void revengeOnAllyDeath(");
-        assertTrue(headless.contains("this.enchantmentBookSettings.getEnchantments(item)"));
+        assertTrue(headless.contains("this.enchantmentBookSettings.getEnchantments(damager, item)"));
         assertTrue(headless.contains("EnchantUtils.isEventActive(CEnchantments.HEADLESS"));
         final String kills = between(sword, "public void onEntityDeath(", "private void runOnOwner(");
         for (final String enchant : new String[]{"INQUISITIVE", "BOUNTY", "HEADLESS", "CHARGE"}) {
@@ -70,7 +70,7 @@ class ActivationMaterialGateTest {
 
         final String axe = read("enchantments/AxeEnchantments.java");
         final String decapitation = between(axe, "public void onPlayerDeath(", "private void removeBadPotions(");
-        assertTrue(decapitation.contains("this.enchantmentBookSettings.getEnchantments(item)"));
+        assertTrue(decapitation.contains("this.enchantmentBookSettings.getEnchantments(damager, item)"));
         assertTrue(decapitation.contains("CEnchantments.DECAPITATION"));
 
         final String armor = read("enchantments/ArmorEnchantments.java");

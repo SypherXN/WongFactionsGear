@@ -83,7 +83,7 @@ public class InversionListener implements Listener {
         if (key == null) return;
 
         final ItemStack item = this.methods.getItemInHand(victim);
-        final Map<CEnchantment, Integer> enchantments = this.books.getImmutableEnchantments(item);
+        final Map<CEnchantment, Integer> enchantments = this.books.getImmutableEnchantments(victim, item);
         final int level = enchantments.getOrDefault(key, 0);
 
         if (level < 1) return;

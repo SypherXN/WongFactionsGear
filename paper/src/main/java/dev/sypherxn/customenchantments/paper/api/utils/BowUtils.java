@@ -17,6 +17,7 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Arrow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.IllegalPluginAccessException;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -269,7 +270,9 @@ public class BowUtils {
 
         spawnedArrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
 
-        addArrow(spawnedArrow, bow, this.enchantmentBookSettings.getEnchantments(bow));
+        addArrow(spawnedArrow, bow, shooter instanceof Player holder
+                ? this.enchantmentBookSettings.getEnchantments(holder, bow)
+                : this.enchantmentBookSettings.getEnchantments(bow));
 
         return spawnedArrow;
     }

@@ -41,6 +41,7 @@ public final class GearSetsService {
     private final SetConfig config;
     private final NamespacedKey setKey;
     private final NamespacedKey pieceKey;
+    private final NamespacedKey weaponKey;
     private final ConcurrentHashMap<UUID, ActiveState> active = new ConcurrentHashMap<>();
 
     public GearSetsService(Plugin plugin, SetConfig config) {
@@ -48,6 +49,7 @@ public final class GearSetsService {
         this.config = config;
         this.setKey = new NamespacedKey("gearsets", "set");
         this.pieceKey = new NamespacedKey("gearsets", "piece");
+        this.weaponKey = new NamespacedKey("gearsets", "weapon");
     }
 
     public NamespacedKey setKey() {
@@ -56,6 +58,10 @@ public final class GearSetsService {
 
     public NamespacedKey pieceKey() {
         return pieceKey;
+    }
+
+    public NamespacedKey weaponKey() {
+        return weaponKey;
     }
 
     public Map<String, GearSet> sets() {
@@ -72,6 +78,29 @@ public final class GearSetsService {
             final String set = data.get(setKey, PersistentDataType.STRING);
             final String piece = data.get(pieceKey, PersistentDataType.STRING);
             return set == null && piece == null ? null : new SetDetector.Tag(set, piece);
+        } catch (RuntimeException ex) {
+            // A tag under either key holding a different PDC type is not a GearSets tag.
+            return null;
+        }
+    }
+
+    /** The two persistent-data values carried by a set weapon. */
+    public record WeaponTag(String set, String weapon) {
+    }
+
+    /**
+     * Reads the set and weapon tags from one item; a missing or wrongly typed tag leaves that
+     * value null. Reads the PDC view directly so no ItemMeta copy is made.
+     */
+    public WeaponTag weaponTagsOf(ItemStack item) {
+        if (item == null || item.getType().isAir()) {
+            return null;
+        }
+        try {
+            final PersistentDataContainerView data = item.getPersistentDataContainer();
+            final String set = data.get(setKey, PersistentDataType.STRING);
+            final String weapon = data.get(weaponKey, PersistentDataType.STRING);
+            return set == null && weapon == null ? null : new WeaponTag(set, weapon);
         } catch (RuntimeException ex) {
             // A tag under either key holding a different PDC type is not a GearSets tag.
             return null;
@@ -120,26 +149,81 @@ public final class GearSetsService {
                 && tag.piece() != null && !tag.piece().isBlank();
     }
 
-    /** Re-evaluates the four armour slots; state changes are idempotent. */
+    /**
+     * The set weapon {@code item} is, but only while {@code activeSet} (the fully worn armour set)
+     * is non-null and owns it. Null for unknown ids, other sets' weapons or a wrong material.
+     */
+    public GearSet.Weapon weaponFor(GearSet activeSet, ItemStack item) {
+        if (activeSet == null || activeSet.weapons().isEmpty()) {
+            return null;
+        }
+        WeaponTag tag = weaponTagsOf(item);
+        if (tag == null) {
+            return null;
+        }
+        String id = SetDetector.resolveWeapon(activeSet.id(), tag.set(), tag.weapon());
+        GearSet.Weapon weapon = id == null ? null : activeSet.weapons().get(id);
+        if (weapon == null || item.getType() != weapon.material()) {
+            return null;
+        }
+        return weapon;
+    }
+
+    /** Armour-gated weapon read for an arbitrary item; reads worn armour directly. */
+    public GearSet.Weapon weaponFor(Player player, ItemStack item) {
+        if (!config.hasWeapons() || weaponTagsOf(item) == null) {
+            return null;
+        }
+        return weaponFor(setFor(player), item);
+    }
+
+    /** True while any configured set defines weapons; combat paths skip weapon work otherwise. */
+    public boolean hasWeapons() {
+        return config.hasWeapons();
+    }
+
+    /** The matching set weapon in the player's main hand, or null. */
+    public GearSet.Weapon heldWeaponFor(Player player) {
+        return weaponFor(setFor(player), player.getInventory().getItemInMainHand());
+    }
+
+    /** Re-evaluates the four armour slots and the held weapon; state changes are idempotent. */
     public void update(Player player) {
+        update(player, player.getInventory().getItemInMainHand());
+    }
+
+    /**
+     * As {@link #update(Player)} but with an explicit main-hand item, for events that fire before
+     * the inventory changes (held-slot change, hand swap).
+     */
+    public void update(Player player, ItemStack mainHand) {
         if (!isEligible(player)) {
             return;
         }
         GearSet next = setFor(player);
         ActiveState previous = active.get(player.getUniqueId());
-        if (previous != null && next != null && previous.set.id().equals(next.id())) {
-            return;
-        }
         if (previous == null && next == null) {
             return;
         }
         if (next == null) {
             active.remove(player.getUniqueId());
-        } else {
-            ActiveState state = new ActiveState(next);
-            active.put(player.getUniqueId(), state);
-            pulsePotions(player, state);
+            return;
         }
+        GearSet.Weapon weapon = weaponFor(next, mainHand);
+        if (previous != null && previous.set.id().equals(next.id())) {
+            String had = previous.weapon == null ? null : previous.weapon.id();
+            String has = weapon == null ? null : weapon.id();
+            if (java.util.Objects.equals(had, has)) {
+                return;
+            }
+            previous.weapon = weapon;
+            pulsePotions(player, previous);
+            return;
+        }
+        ActiveState state = new ActiveState(next);
+        state.weapon = weapon;
+        active.put(player.getUniqueId(), state);
+        pulsePotions(player, state);
     }
 
     /** Drops cached state only. Pulse effects expire on their own, so external effects are untouched. */
@@ -182,6 +266,7 @@ public final class GearSetsService {
             return;
         }
         ActiveState state = new ActiveState(next);
+        state.weapon = weaponFor(next, player.getInventory().getItemInMainHand());
         if (old != null && old.set.id().equals(next.id())) {
             state.ownedPotions.addAll(old.ownedPotions);
         }
@@ -219,8 +304,22 @@ public final class GearSetsService {
     }
 
     private void pulsePotions(Player player, ActiveState state) {
+        Map<PotionEffectType, Integer> armour = new java.util.LinkedHashMap<>();
         for (GearSet.SetPotion potion : state.set.effects().potions()) {
-            PotionEffectType type = potion.type();
+            armour.merge(potion.type(), potion.amplifier(), Math::max);
+        }
+        Map<PotionEffectType, Integer> held = new java.util.LinkedHashMap<>();
+        if (state.weapon != null) {
+            for (GearSet.SetPotion potion : state.weapon.effects().potions()) {
+                held.merge(potion.type(), potion.amplifier(), Math::max);
+            }
+        }
+        Map<PotionEffectType, Integer> wanted = PotionPulse.highestAmplifiers(armour, held);
+        // Release ownership of anything no longer granted (swapped away weapon) so it just expires.
+        state.ownedPotions.retainAll(wanted.keySet());
+        for (Map.Entry<PotionEffectType, Integer> entry : wanted.entrySet()) {
+            PotionEffectType type = entry.getKey();
+            GearSet.SetPotion potion = new GearSet.SetPotion(type, entry.getValue());
             PotionEffect current = player.getPotionEffect(type);
             boolean owned = state.ownedPotions.contains(type);
             Integer amplitude = current == null ? null : current.getAmplifier();
@@ -250,6 +349,7 @@ public final class GearSetsService {
     private static final class ActiveState {
         private final GearSet set;
         private final Set<PotionEffectType> ownedPotions = new HashSet<>();
+        private GearSet.Weapon weapon;
         private int potionTicks;
         private int auraTicks;
 

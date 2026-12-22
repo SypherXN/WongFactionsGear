@@ -645,7 +645,7 @@ public class SwordEnchantments implements Listener {
 
         Player damager = event.getEntity().getKiller();
         ItemStack item = this.methods.getItemInHand(damager);
-        Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
+        Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(damager, item);
 
         if (EnchantUtils.isEventActive(CEnchantments.HEADLESS, damager, item, enchantments)) {
             ItemStack head = new ItemBuilder().setMaterial("PLAYER_HEAD").setPlayerName(player.getName()).build();
@@ -692,7 +692,7 @@ public class SwordEnchantments implements Listener {
 
                 if (item == null || item.isEmpty()) return;
 
-                final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
+                final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(holder, item);
 
                 if (!enchantments.containsKey(CEnchantments.REVENGE.getEnchantment())) return;
                 if (!EnchantUtils.isEventActive(CEnchantments.REVENGE, holder, item, enchantments)) return;
@@ -712,7 +712,7 @@ public class SwordEnchantments implements Listener {
         if (event.getEntity().getKiller() != null) {
             Player damager = event.getEntity().getKiller();
             ItemStack item = this.methods.getItemInHand(damager);
-            Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
+            Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(damager, item);
 
             if (EnchantUtils.isEventActive(CEnchantments.INQUISITIVE, damager, item, enchantments)) {
                 final var inquisitive = TuningConfig.classic().inquisitive();

@@ -9,6 +9,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.DamageModifiers;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
+import dev.sypherxn.customenchantments.paper.api.utils.HitOverrides;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.api.utils.ValorSettings;
@@ -118,6 +119,8 @@ public class DamageModifierListener implements Listener {
                     : 0.0;
 
             reductionPp = DamageModifiers.sumPP(settings.incomingReductionCapPp(), classPp, valorPp);
+            final double ignore = HitOverrides.ignoreReduction(event);
+            if (ignore > 0.0) reductionPp *= Math.max(0.0, 1.0 - Math.min(ignore, 100.0) / 100.0);
         }
 
         // Incoming reduction is the first lane: it lowers the raw hit before any outgoing bonus.

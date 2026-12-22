@@ -20,6 +20,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.NumberUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.RegistrySnapshot;
 import dev.sypherxn.customenchantments.paper.api.utils.ResolvedEnchantCache;
 import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
+import dev.sypherxn.customenchantments.paper.api.utils.WeaponEnchantProvider;
 import com.ryderbelserion.fusion.core.api.enums.Level;
 import com.ryderbelserion.fusion.paper.FusionPaper;
 import io.papermc.paper.datacomponent.DataComponentTypes;
@@ -29,6 +30,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Color;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -63,6 +65,9 @@ public class EnchantmentBookSettings {
     private record Registry(RegistrySnapshot<CEnchantment> enchantments, List<Category> categories) {}
 
     private volatile Registry registry = new Registry(new RegistrySnapshot<>(CEnchantment::getName), List.of());
+
+    // Optional virtual weapon enchants; null means the holder-aware overloads equal the item-only ones.
+    private volatile WeaponEnchantProvider weaponEnchantProvider;
 
     // ponytail: bounded map clear at 2048 entries; swap to LRU/Caffeine only if unique item-enchant strings churn heavily.
     private static final int MAX_PARSED_ENCHANT_CACHE = 2048;
@@ -284,6 +289,47 @@ public class EnchantmentBookSettings {
         if (data == null) return Collections.emptyMap();
 
         return this.resolvedEnchantCache.get(data, this.registry.enchantments());
+    }
+
+    /**
+     * Registers (or with null clears) the source of virtual weapon enchants read by the
+     * holder-aware overloads. With none registered those overloads behave exactly like the
+     * item-only ones.
+     */
+    public void setWeaponEnchantProvider(@Nullable final WeaponEnchantProvider provider) {
+        this.weaponEnchantProvider = provider;
+    }
+
+    /**
+     * Holder-aware {@link #getEnchantments(ItemStack)}: the item's stored enchants plus any virtual
+     * ones the registered provider grants this holder for this item. Always a map the caller owns,
+     * except the empty singleton an enchant-free item always returned.
+     */
+    @NotNull
+    public Map<CEnchantment, Integer> getEnchantments(@Nullable final Player holder, @Nullable final ItemStack item) {
+        final Map<CEnchantment, Integer> resolved = getImmutableEnchantments(holder, item);
+
+        return resolved == Collections.<CEnchantment, Integer>emptyMap() ? resolved : new HashMap<>(resolved);
+    }
+
+    /**
+     * Holder-aware {@link #getImmutableEnchantments(ItemStack)}. Virtual enchants are merged into a
+     * fresh per-call map (higher level wins) and never written to the item-keyed caches; when the
+     * holder, provider or provider answer is absent this is the item-only shared map, untouched.
+     */
+    @NotNull
+    public Map<CEnchantment, Integer> getImmutableEnchantments(@Nullable final Player holder, @Nullable final ItemStack item) {
+        final Map<CEnchantment, Integer> real = getImmutableEnchantments(item);
+
+        final WeaponEnchantProvider provider = this.weaponEnchantProvider;
+
+        if (holder == null || provider == null || item == null || item.isEmpty()) return real;
+
+        final Map<String, Integer> bonus = provider.bonusEnchants(holder, item);
+
+        if (bonus == null || bonus.isEmpty()) return real;
+
+        return WeaponEnchantProvider.merge(real, bonus, this.registry.enchantments().generation(), CEnchantment::isActivated);
     }
 
     public List<CEnchantment> getEnchantmentsOnItem(final ItemStack item) {

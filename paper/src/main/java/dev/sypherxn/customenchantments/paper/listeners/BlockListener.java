@@ -83,7 +83,7 @@ public class BlockListener implements Listener {
         if (!(damage > 0.0)) return;
 
         final ItemStack item = this.methods.getItemInHand(wielder);
-        final Map<CEnchantment, Integer> enchantments = this.books.getEnchantments(item);
+        final Map<CEnchantment, Integer> enchantments = this.books.getEnchantments(wielder, item);
         final CEnchantment key = CEnchantments.BLOCK.getEnchantment();
         final int level = key == null ? 0 : enchantments.getOrDefault(key, 0);
 

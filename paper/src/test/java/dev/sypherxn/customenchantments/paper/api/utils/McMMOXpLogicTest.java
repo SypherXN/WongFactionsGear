@@ -138,10 +138,10 @@ class McMMOXpLogicTest {
     @Test
     void emptyItemsCannotContributeButAnyCarrierTypeCan() throws IOException {
         final String listener = Files.readString(LISTENER);
-        assertTrue(listener.contains("heldLevel(levelInHand(key, mainHand), levelInHand(key, offHand), key.getMaxLevel())"));
-        assertTrue(Pattern.compile("private int levelInHand\\(final CEnchantment key, final ItemStack item\\) \\{\\s*"
+        assertTrue(listener.contains("heldLevel(levelInHand(player, key, mainHand), levelInHand(player, key, offHand), key.getMaxLevel())"));
+        assertTrue(Pattern.compile("private int levelInHand\\(final Player player, final CEnchantment key, final ItemStack item\\) \\{\\s*"
                 + "if \\(item == null \\|\\| item\\.isEmpty\\(\\)\\) return 0;\\s*(?://[^\\r\\n]*\\s*)?"
-                + "return this\\.books\\.getEnchantments\\(item\\)\\.getOrDefault\\(key, 0\\);").matcher(listener).find());
+                + "return this\\.books\\.getEnchantments\\(player, item\\)\\.getOrDefault\\(key, 0\\);").matcher(listener).find());
         assertFalse(listener.contains("canEnchantItem"));
         assertFalse(listener.contains("EnchantMaterialRules"));
         assertFalse(listener.contains("isTool("));

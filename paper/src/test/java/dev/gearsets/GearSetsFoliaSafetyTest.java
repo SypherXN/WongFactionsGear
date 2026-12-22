@@ -57,6 +57,23 @@ class GearSetsFoliaSafetyTest {
         assertTrue(respawnBody.indexOf("this.tickers.remove(player.getUniqueId())") < respawnBody.indexOf("ensureTicker(player)"),
                 "the old player-bound ticker is replaced before ensureTicker");
         assertTrue(respawnBody.contains("previous.cancel()"), "the old respawned-player ticker is cancelled");
+
+        final int enableStart = source.indexOf("public void enable()");
+        final int disableStart = source.indexOf("public void disable()");
+        final int disableEnd = source.indexOf("public void trackPlayer(", disableStart);
+        assertTrue(enableStart > 0 && disableStart > enableStart && disableEnd > disableStart);
+
+        final String enableBody = source.substring(enableStart, disableStart);
+        assertTrue(enableBody.contains("setWeaponEnchantProvider("),
+                "enable registers the virtual weapon enchant provider");
+        assertTrue(enableBody.contains("Bukkit.isOwnedByCurrentRegion(holder)"),
+                "the weapon enchant provider checks region ownership for the holder");
+        assertTrue(enableBody.indexOf("Bukkit.isOwnedByCurrentRegion(holder)") < enableBody.indexOf("weaponFor(holder, item)"),
+                "the holder ownership guard precedes the gear read");
+
+        final String disableBody = source.substring(disableStart, disableEnd);
+        assertTrue(disableBody.contains("setWeaponEnchantProvider(null)"),
+                "disable (and enable-failure rollback) clears the weapon enchant provider");
     }
 
     @Test
@@ -110,6 +127,38 @@ class GearSetsFoliaSafetyTest {
     }
 
     @Test
+    void onDamagePrepareChecksGuardsAndRegionOwnershipBeforeReadingGear() throws IOException {
+        final String source = read(LISTENERS);
+        final int start = source.indexOf("public void onDamagePrepare(EntityDamageByEntityEvent event)");
+        assertTrue(start >= 0);
+        final String header = source.substring(Math.max(0, start - 96), start);
+        assertTrue(header.contains("@EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)"),
+                "onDamagePrepare runs at LOWEST with ignoreCancelled=true");
+
+        final String body = source.substring(start, source.indexOf("\n    }\n", start));
+        assertTrue(body.contains("SyntheticHit.isBleedTick()"), "skips bleed tick synthetic hits");
+        assertTrue(body.contains("EventUtils.isIgnoredEvent(event)"), "skips ignored events");
+        assertTrue(body.contains("EventUtils.isIgnoredUUID(attacker.getUniqueId())"), "skips ignored attackers");
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(victim)"),
+                "checks region ownership for victim");
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(attacker)"),
+                "checks region ownership for attacker");
+        assertTrue(body.indexOf("Bukkit.isOwnedByCurrentRegion(victim)") < body.indexOf("service.setFor(attacker)"),
+                "victim region ownership guard precedes the gear read");
+        assertTrue(body.indexOf("Bukkit.isOwnedByCurrentRegion(attacker)") < body.indexOf("service.setFor(attacker)"),
+                "attacker region ownership guard precedes the gear read");
+        assertTrue(body.contains("!service.hasWeapons()"), "returns early when no set defines weapons");
+        assertTrue(body.indexOf("!service.hasWeapons()") < body.indexOf("resolveAttacker("),
+                "inert check precedes any attacker resolution");
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(event.getDamager())"),
+                "checks region ownership for the direct damager");
+        assertTrue(body.indexOf("Bukkit.isOwnedByCurrentRegion(event.getDamager())") < body.indexOf("resolveAttacker("),
+                "damager ownership precedes projectile shooter resolution");
+        assertTrue(body.contains("HitOverrides.begin("), "installs hit overrides on matching weapon");
+        assertFalse(body.contains("HitOverrides.finish("), "never clears hit overrides early");
+    }
+
+    @Test
     void onDamageChecksSyntheticBleedIgnoredAndRegionOwnership() throws IOException {
         final String source = read(LISTENERS);
         final int start = source.indexOf("public void onDamage(EntityDamageByEntityEvent event)");
@@ -149,6 +198,41 @@ class GearSetsFoliaSafetyTest {
         assertTrue(plugin.contains("if (gearsets != null) gearsets.disable();"),
                 "the parent catch disables the local module before dropping it");
         assertTrue(plugin.contains("this.gearSetsModule = null;"));
+    }
+
+    @Test
+    void itemHeldAndSwapHandsHandlersUseServiceWithoutBukkitScheduler() throws IOException {
+        final String source = read(LISTENERS);
+        assertFalse(source.contains("Bukkit.getScheduler"), "no Bukkit global scheduler in listeners");
+
+        for (final String signature : new String[]{
+                "public void onItemHeld(PlayerItemHeldEvent event)",
+                "public void onSwapHands(PlayerSwapHandItemsEvent event)"}) {
+            final int start = source.indexOf(signature);
+            assertTrue(start >= 0, signature + " exists");
+            final int next = source.indexOf("@EventHandler", start + signature.length());
+            final String body = source.substring(start, next < 0 ? source.length() : next);
+
+            assertFalse(body.contains("Bukkit.getScheduler"), signature + " never uses the global scheduler");
+            assertTrue(body.contains("service.update("), signature + " re-evaluates through the service");
+        }
+    }
+
+    @Test
+    void hitOverridesFinishRunsAtMonitorWithoutIgnoringCancelledHits() throws IOException {
+        final String source = read(PLUGIN);
+        final int finish = source.indexOf("HitOverrides.finish(hit)");
+        assertTrue(finish >= 0, "HitOverrides.finish is registered in CustomEnchantments");
+
+        final int registration = source.lastIndexOf("registerEvent(EntityDamageEvent.class, hitOverrides", finish);
+        final int end = source.indexOf(";", source.indexOf("}, this", finish)) + 1;
+        assertTrue(registration >= 0 && end > registration, "finish registration is located");
+
+        // Whitespace-insensitive so formatting changes do not break the guard.
+        final String call = source.substring(registration, end).replaceAll("\\s+", "");
+        assertTrue(call.contains("EventPriority.MONITOR,"), "finish runs at MONITOR");
+        assertTrue(call.endsWith("},this,false);"),
+                "finish is registered with ignoreCancelled = false so cancelled hits are cleared too");
     }
 
     private static String read(final String relative) throws IOException {

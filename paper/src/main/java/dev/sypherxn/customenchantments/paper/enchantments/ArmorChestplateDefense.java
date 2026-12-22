@@ -56,7 +56,7 @@ final class ArmorChestplateDefense {
 
         if (chestplate == null || chestplate.isEmpty()) return;
 
-        final int level = this.armorPieces.wornLevel(CEnchantments.TENACITY, chestplate);
+        final int level = this.armorPieces.wornLevel(wearer, CEnchantments.TENACITY, chestplate);
 
         if (level < 1) return;
 

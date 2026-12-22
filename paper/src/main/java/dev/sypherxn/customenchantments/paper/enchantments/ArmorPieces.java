@@ -5,6 +5,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
 import dev.sypherxn.customenchantments.paper.api.utils.AngelicSettings;
 import dev.sypherxn.customenchantments.paper.api.utils.EnchantUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.HitOverrides;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import org.bukkit.entity.Player;
@@ -36,11 +37,18 @@ final class ArmorPieces {
         return this.enchantmentBookSettings.getImmutableEnchantments(item).getOrDefault(key, 0);
     }
 
+    /** A worn-level read for a hit effect that does not fire an enchant use event. */
+    int wornLevel(final Player wearer, final CEnchantments enchant, final ItemStack item) {
+        return HitOverrides.isSuppressed(wearer.getUniqueId(), enchant.getName()) ? 0 : wornLevel(enchant, item);
+    }
+
     /** Highest active worn level without rolling or firing the use event. */
     int wornHighest(final Player wearer, final CEnchantments enchant, final ItemStack... gear) {
+        if (HitOverrides.isSuppressed(wearer.getUniqueId(), enchant.getName())) return 0;
+
         int highest = 0;
 
-        for (final ItemStack item : gear) highest = Math.max(highest, wornLevel(enchant, item));
+        for (final ItemStack item : gear) highest = Math.max(highest, wornLevel(wearer, enchant, item));
 
         return highest;
     }

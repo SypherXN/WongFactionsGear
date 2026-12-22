@@ -145,7 +145,7 @@ public class AxeEnchantments implements Listener {
 
         ItemStack currentItem = methods.getItemInHand(player);
 
-        Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(currentItem);
+        Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(player, currentItem);
         if (!EnchantUtils.isEventActive(CEnchantments.TREEFELLER, player, currentItem, enchantments)) return;
 
         final var settings = TuningConfig.fork().treeFeller();
@@ -188,7 +188,7 @@ public class AxeEnchantments implements Listener {
         if (!Tag.LOGS.isTagged(clicked.getType())) return;
 
         final ItemStack item = this.methods.getItemInHand(player);
-        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
+        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(player, item);
 
         if (!EnchantUtils.isMassBlockBreakActive(player, CEnchantments.STRIPPER, enchantments)) return;
 
@@ -789,7 +789,7 @@ public class AxeEnchantments implements Listener {
         if (arrow.isDead() || !arrow.isValid()) return;
 
         final ItemStack item = this.methods.getItemInHand(victim);
-        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
+        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(victim, item);
 
         if (levelOf(enchantments, CEnchantments.ARROW_BREAK) < 1) return;
         if (!EnchantUtils.isEventActive(CEnchantments.ARROW_BREAK, victim, item, enchantments)) return;
@@ -818,8 +818,8 @@ public class AxeEnchantments implements Listener {
         final ItemStack item = this.methods.getItemInHand(wielder);
         final CEnchantment antiGank = CEnchantments.ANTI_GANK.getEnchantment();
         if (item.isEmpty() || antiGank == null) return;
-        if (this.enchantmentBookSettings.getEnchantments(item).getOrDefault(antiGank, 0) < 1
-                || (!wielder.isOp() && wielder.hasPermission(CEnchantments.ANTI_GANK.getDenyPermission()))
+        if (this.enchantmentBookSettings.getImmutableEnchantments(wielder, item).getOrDefault(antiGank, 0) < 1
+                || EnchantUtils.denied(wielder, CEnchantments.ANTI_GANK)
                 || this.support.isFriendly(attacker, wielder)) return;
 
         final Map<UUID, Long> hits = state.recentAttackers.computeIfAbsent(wielder.getUniqueId(), id -> new HashMap<>());
@@ -878,7 +878,7 @@ public class AxeEnchantments implements Listener {
         Player damager = player.getKiller();
         ItemStack item = this.methods.getItemInHand(damager);
 
-        if (EnchantUtils.isEventActive(CEnchantments.DECAPITATION, damager, item, this.enchantmentBookSettings.getEnchantments(item))) {
+        if (EnchantUtils.isEventActive(CEnchantments.DECAPITATION, damager, item, this.enchantmentBookSettings.getEnchantments(damager, item))) {
             event.getDrops().add(new ItemBuilder().setMaterial(Material.PLAYER_HEAD).setPlayerName(player.getName()).build());
         }
     }
@@ -890,7 +890,7 @@ public class AxeEnchantments implements Listener {
         if (killer == null) return;
 
         ItemStack item = this.methods.getItemInHand(killer);
-        Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(item);
+        Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(killer, item);
         Material headMat = EntityUtils.getHeadMaterial(event.getEntity());
 
         if (headMat != null && !EventUtils.containsDrop(event, headMat)) {

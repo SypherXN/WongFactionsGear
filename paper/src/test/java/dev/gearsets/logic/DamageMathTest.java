@@ -63,4 +63,27 @@ class DamageMathTest {
         assertEquals(0.0, DamageMath.knockbackMultiplier(100.0), EPSILON);
         assertEquals(0.0, DamageMath.knockbackMultiplier(150.0), EPSILON);
     }
+
+    @Test
+    void effectiveTakenLeavesReductionUnchangedWhenIgnoreIsNonPositiveOrNaN() {
+        assertEquals(20.0, DamageMath.effectiveTaken(20.0, 0.0), EPSILON);
+        assertEquals(20.0, DamageMath.effectiveTaken(20.0, -25.0), EPSILON);
+        assertEquals(20.0, DamageMath.effectiveTaken(20.0, Double.NaN), EPSILON);
+    }
+
+    @Test
+    void effectiveTakenScalesReductionAndClampsIgnoreAtHundred() {
+        assertEquals(15.0, DamageMath.effectiveTaken(20.0, 25.0), EPSILON);
+        assertEquals(10.0, DamageMath.effectiveTaken(20.0, 50.0), EPSILON);
+        assertEquals(0.0, DamageMath.effectiveTaken(20.0, 100.0), EPSILON);
+        assertEquals(0.0, DamageMath.effectiveTaken(20.0, 150.0), EPSILON);
+        assertEquals(0.0, DamageMath.effectiveTaken(0.0, 50.0), EPSILON);
+    }
+
+    @Test
+    void effectiveTakenComposesWithTakenMultiplier() {
+        double effective = DamageMath.effectiveTaken(20.0, 50.0);
+        assertEquals(0.9, DamageMath.takenMultiplier(effective), EPSILON);
+        assertEquals(90.0, DamageMath.adjust(100.0, 0.0, effective), EPSILON);
+    }
 }

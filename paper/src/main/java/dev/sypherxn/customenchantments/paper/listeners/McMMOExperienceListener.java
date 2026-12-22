@@ -70,13 +70,13 @@ public final class McMMOExperienceListener implements Listener {
         // Mirror EnchantUtils: operators bypass the deny permission.
         if (!player.isOp() && player.hasPermission(enchant.getDenyPermission())) return 0;
 
-        return McMMOXpLogic.heldLevel(levelInHand(key, mainHand), levelInHand(key, offHand), key.getMaxLevel());
+        return McMMOXpLogic.heldLevel(levelInHand(player, key, mainHand), levelInHand(player, key, offHand), key.getMaxLevel());
     }
 
-    private int levelInHand(final CEnchantment key, final ItemStack item) {
+    private int levelInHand(final Player player, final CEnchantment key, final ItemStack item) {
         if (item == null || item.isEmpty()) return 0;
 
         // getLevel unboxes null if the item has only unrelated CE enchants.
-        return this.books.getEnchantments(item).getOrDefault(key, 0);
+        return this.books.getEnchantments(player, item).getOrDefault(key, 0);
     }
 }

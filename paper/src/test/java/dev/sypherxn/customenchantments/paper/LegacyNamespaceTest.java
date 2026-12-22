@@ -31,6 +31,7 @@ class LegacyNamespaceTest {
         GearSetsService gearSetsService = new GearSetsService(null, null);
         assertEquals("gearsets", gearSetsService.setKey().getNamespace());
         assertEquals("gearsets", gearSetsService.pieceKey().getNamespace());
+        assertEquals("gearsets", gearSetsService.weaponKey().getNamespace());
     }
 
     @Test

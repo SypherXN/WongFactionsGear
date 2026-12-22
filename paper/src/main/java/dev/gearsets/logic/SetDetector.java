@@ -28,6 +28,21 @@ public final class SetDetector {
         return set;
     }
 
+    /**
+     * Weapon matching is gated on a full armour set being active.
+     *
+     * @return the lowercase weapon id only when {@code activeSetId} is non-blank, the item's set
+     * tag equals it and the weapon tag is non-blank; otherwise null
+     */
+    public static String resolveWeapon(String activeSetId, String tagSet, String tagWeapon) {
+        if (activeSetId == null || activeSetId.isBlank()
+                || tagSet == null || !activeSetId.equals(tagSet)
+                || tagWeapon == null || tagWeapon.isBlank()) {
+            return null;
+        }
+        return tagWeapon.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
     private static boolean ownSlot(Tag tag, String expected) {
         return tag != null
                 && tag.set() != null && !tag.set().isBlank()

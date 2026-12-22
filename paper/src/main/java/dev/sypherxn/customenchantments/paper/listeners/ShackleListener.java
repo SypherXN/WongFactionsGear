@@ -45,14 +45,14 @@ public class ShackleListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFireworkShot(EntityShootBowEvent event) {
-        if (!(event.getEntity() instanceof Player) || !(event.getProjectile() instanceof Firework firework)
+        if (!(event.getEntity() instanceof Player player) || !(event.getProjectile() instanceof Firework firework)
                 || !Bukkit.isOwnedByCurrentRegion(firework)) return;
 
         // Crossbow rockets don't expose their firing weapon through the projectile API.
         final ItemStack weapon = event.getBow();
         final var shackle = CEnchantments.SHACKLE.getEnchantment();
         if (shackle != null && weapon != null && !weapon.isEmpty()
-                && this.books.getEnchantments(weapon).containsKey(shackle)) {
+                && this.books.getImmutableEnchantments(player, weapon).containsKey(shackle)) {
             firework.getPersistentDataContainer().set(this.fireworkWeapon, PersistentDataType.BYTE_ARRAY, weapon.serializeAsBytes());
         }
     }
@@ -90,6 +90,6 @@ public class ShackleListener implements Listener {
         final ItemStack weapon = ItemStack.deserializeBytes(bytes);
         if (weapon.isEmpty()) return null;
 
-        return new WeaponHit(wielder, weapon, WeaponHit.Delivery.ARROW, this.books.getImmutableEnchantments(weapon));
+        return new WeaponHit(wielder, weapon, WeaponHit.Delivery.ARROW, this.books.getImmutableEnchantments(wielder, weapon));
     }
 }

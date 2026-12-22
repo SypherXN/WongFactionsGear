@@ -622,6 +622,17 @@ class ArmorDefensiveLogicTest {
     }
 
     @Test
+    void wornHighestHonoursSuppressionForTheWearer() throws IOException {
+        final String pieces = read(ARMOR_SOURCE.replace("ArmorEnchantments.java", "ArmorPieces.java"));
+        final String body = method(pieces, "wornHighest");
+
+        assertTrue(body.contains("HitOverrides.isSuppressed(wearer.getUniqueId(), enchant.getName())"),
+                "a suppressed enchant reads as level 0");
+        assertTrue(body.contains("wornLevel(wearer, enchant, item)"),
+                "per-piece reads use the wearer-aware overload");
+    }
+
+    @Test
     void metaphysicalSelfInflictedMarkerNestsAndAlwaysClears() {
         assertFalse(MetaphysicalSettings.isSelfInflicted());
 

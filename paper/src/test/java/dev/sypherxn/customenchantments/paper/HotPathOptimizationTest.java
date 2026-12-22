@@ -31,7 +31,7 @@ class HotPathOptimizationTest {
             assertFalse(file.contains("\"customenchantments.%s.deny\".formatted("), "no per-proc permission formatting");
         }
         assertTrue(utils.contains("enchant.getDenyPermission()"));
-        assertTrue(axe.contains("CEnchantments.ANTI_GANK.getDenyPermission()"));
+        assertTrue(axe.contains("EnchantUtils.denied(wielder, CEnchantments.ANTI_GANK)"));
         assertTrue(mcmmo.contains("enchant.getDenyPermission()"));
     }
 

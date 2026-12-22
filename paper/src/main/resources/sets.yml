@@ -3,6 +3,7 @@
 # A piece belongs to a set through two PersistentDataContainer tags:
 #   gearsets:set    the set id
 #   gearsets:piece  head / chest / legs / feet
+# Set weapons carry gearsets:set plus gearsets:weapon (the weapon id) instead of gearsets:piece.
 # A set is active only while all four armour slots hold pieces with the same set id, the piece tag
 # for their own slot, and the configured material.
 #
@@ -20,6 +21,30 @@
 # effects.potion-effects: optional list of TYPE:level (level 1 = amplifier 0). Applied as short
 #   refreshed pulses while the set is complete, never over a stronger or equal external effect.
 #   Example (Phantom): "SPEED:4".
+# weapons: optional mapping of weapon id -> definition, per set. Ids are case-insensitive, match
+#   [a-z0-9_-] (1-32 chars), must be unique within the set and cannot be a reserved word (all, full,
+#   head, chest, legs, feet, helmet, chestplate, leggings, boots). Declaration order is kept. A
+#   malformed weapon rejects only the set that declares it. Ships empty; see the commented example
+#   at the bottom of this file. A weapon is active only while the full armor set is worn, the item
+#   carries that set's tag + the weapon id tag, and its material matches; armor bonuses never need
+#   a weapon. Vanilla weapon attributes are untouched.
+# weapons.<id>.material: item material of the weapon (required; AIR and non-items are rejected).
+# weapons.<id>.name: display name (optional; defaults to "<set name> <id>").
+# weapons.<id>.effects: optional mapping, all keys optional:
+#   damage-dealt: +X% PvP damage dealt (percent, 0 or higher).
+#   mob-damage-dealt: +X% damage dealt to mobs (percent, 0 or higher).
+#   damage-taken: -Y% damage taken from entity hits while holding it (percent, 0-100).
+#   potion-effects: list of TYPE:level, same format as effects.potion-effects.
+#   enchantments: list of NAME:level custom enchantments granted while held (level 1 or higher;
+#     names are case-insensitive, spaces and underscores are equivalent, no duplicates). Not checked
+#     at load: use the registered name (e.g. "Ice Aspect"); unknown names are ignored in combat.
+#     Higher level wins over the same enchant stored on the item. Enchants already on the item
+#     always work, set or no set. These virtual enchants only affect combat/hit listeners (melee,
+#     bow, trident); REFORGED (tool enchants) and HELLFORGED (armor processing) do not see them.
+#   suppress-victim-enchants: list of custom enchantment names that do not trigger on the victim
+#     while this weapon hits them (must be a list of non-blank text). PvP only.
+#   ignore-reduction: percent (0-100) of the victim's damage reduction ignored by the hit (CE
+#     Heavy/Armored/Tank + Valor reduction and GearSets damage-taken). PvP only.
 # display.color: hex colour used by the aura, item names and leather tint.
 # display.particles.interval-ticks: aura interval per player, in 10-tick task steps (minimum 10).
 # display.leather-tint: dye leather pieces with the set colour when given.
@@ -208,3 +233,22 @@ sets:
         interval-ticks: 10
       leather-tint: true
       item-name-color: true
+
+# Example set weapon (commented out; no weapons ship by default). Add under any set, next to
+# "display:", at the same indentation:
+#
+#     weapons:
+#       frostbrand:
+#         material: DIAMOND_SWORD
+#         name: Frostbrand
+#         effects:
+#           damage-dealt: 10.0
+#           mob-damage-dealt: 5.0
+#           damage-taken: 0.0
+#           potion-effects:
+#             - "SPEED:1"
+#           enchantments:
+#             - "Ice Aspect:2"
+#           suppress-victim-enchants:
+#             - "Valor"
+#           ignore-reduction: 15.0

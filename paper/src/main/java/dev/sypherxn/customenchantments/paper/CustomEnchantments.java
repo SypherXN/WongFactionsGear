@@ -20,6 +20,7 @@ import dev.sypherxn.customenchantments.paper.enchantments.HoeEnchantments;
 import dev.sypherxn.customenchantments.paper.api.utils.AutoSellSupport;
 import dev.sypherxn.customenchantments.paper.api.utils.BlightState;
 import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
+import dev.sypherxn.customenchantments.paper.api.utils.HitOverrides;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcNotify;
 import dev.sypherxn.customenchantments.paper.api.utils.ProcTest;
 import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
@@ -55,6 +56,7 @@ import org.bukkit.Server;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.plugin.PluginManager;
@@ -84,6 +86,12 @@ public class CustomEnchantments extends JavaPlugin {
     @Override
     public void onEnable() {
         LegacyMigration.run(this);
+
+        // Isolate synchronous child hits, even if no override provider handles them.
+        final Listener hitOverrides = new Listener() {};
+        this.pluginManager.registerEvent(EntityDamageEvent.class, hitOverrides, EventPriority.LOWEST, (listener, event) -> {
+            if (event instanceof EntityDamageEvent hit) HitOverrides.isolateNested(hit);
+        }, this, false);
 
         this.platform = new CustomPlatform();
         this.platform.init();
@@ -317,6 +325,11 @@ public class CustomEnchantments extends JavaPlugin {
 
         // Last HIGHEST handler: GearSets is the last lane, this writes the one total once.
         this.pluginManager.registerEvents(new DamageFinalizerListener(), this);
+
+        // Keep overrides through all MONITOR procs; clear them even on cancelled hits.
+        this.pluginManager.registerEvent(EntityDamageEvent.class, hitOverrides, EventPriority.MONITOR, (listener, event) -> {
+            if (event instanceof EntityDamageEvent hit) HitOverrides.finish(hit);
+        }, this, false);
     }
 
     @Override

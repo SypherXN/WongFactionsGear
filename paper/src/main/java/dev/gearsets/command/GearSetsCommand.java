@@ -11,6 +11,7 @@ import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
@@ -101,10 +102,25 @@ public final class GearSetsCommand implements BasicCommand {
             List<Component> lore = ItemFactory.lore(set);
             if (lore.isEmpty()) {
                 sender.sendMessage(Component.text(" - no bonuses configured", NamedTextColor.GRAY));
-                continue;
+            } else {
+                for (int i = 2; i < lore.size(); i++) {
+                    sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY).append(lore.get(i)));
+                }
             }
+            sendWeapons(sender, set, " - ", "     ");
+        }
+    }
+
+    /** One header line per configured weapon followed by its bonus lines; nothing for weaponless sets. */
+    private static void sendWeapons(CommandSender sender, GearSet set, String headerPrefix, String linePrefix) {
+        for (GearSet.Weapon weapon : set.weapons().values()) {
+            sender.sendMessage(Component.text(headerPrefix, NamedTextColor.DARK_GRAY)
+                    .append(Component.text("Weapon: ", NamedTextColor.GRAY))
+                    .append(Component.text(weapon.name(), set.display().color()))
+                    .append(Component.text(" (" + weapon.id() + ")", NamedTextColor.DARK_GRAY)));
+            List<Component> lore = ItemFactory.weaponLore(set, weapon);
             for (int i = 2; i < lore.size(); i++) {
-                sender.sendMessage(Component.text(" - ", NamedTextColor.DARK_GRAY).append(lore.get(i)));
+                sender.sendMessage(Component.text(linePrefix, NamedTextColor.DARK_GRAY).append(lore.get(i)));
             }
         }
     }
@@ -129,7 +145,7 @@ public final class GearSetsCommand implements BasicCommand {
             return matching(service.sets().keySet(), args[2]);
         }
         if (args.length == 4) {
-            return matching(PIECE_ARGS, args[3]);
+            return matching(giveSuggestions(service.sets().get(args[2].toLowerCase(Locale.ROOT))), args[3]);
         }
         return List.of();
     }
@@ -151,23 +167,18 @@ public final class GearSetsCommand implements BasicCommand {
             return;
         }
 
-        List<GearSet.Piece> pieces = new ArrayList<>();
-        String pieceArg = args.length > 3 ? args[3] : "all";
-        if (pieceArg.equalsIgnoreCase("all")) {
-            pieces.addAll(set.pieces().values());
-        } else {
-            EquipmentSlot slot = slotOf(pieceArg);
-            if (slot == null) {
-                sender.sendMessage(Component.text("Unknown piece '" + pieceArg + "'. Use all, head, chest, legs or feet.",
-                        NamedTextColor.RED));
-                return;
-            }
-            pieces.add(set.pieces().get(slot));
+        GiveSelection selection = resolveGive(set, args.length > 3 ? args[3] : null);
+        if (selection.error() != null) {
+            sender.sendMessage(Component.text(selection.error(), NamedTextColor.RED));
+            return;
         }
 
         List<ItemStack> items = new ArrayList<>();
-        for (GearSet.Piece piece : pieces) {
+        for (GearSet.Piece piece : selection.pieces()) {
             items.add(ItemFactory.create(set, piece, service.setKey(), service.pieceKey()));
+        }
+        for (GearSet.Weapon weapon : selection.weapons()) {
+            items.add(ItemFactory.createWeapon(set, weapon, service.setKey(), service.weaponKey()));
         }
         try {
             target.getScheduler().run(this.plugin, task -> {
@@ -179,12 +190,11 @@ public final class GearSetsCommand implements BasicCommand {
                     target.getWorld().dropItemNaturally(target.getLocation(), drop);
                 }
                 sender.sendMessage(Component.text("Gave ", NamedTextColor.GRAY)
-                        .append(Component.text(pieceArg.equalsIgnoreCase("all") ? "the full " + set.name() + " set" : pieces.get(0).name(),
-                                set.display().color()))
+                        .append(Component.text(selection.label(), set.display().color()))
                         .append(Component.text(" to " + target.getName() + ".", NamedTextColor.GRAY)));
                 if (!leftover.isEmpty()) {
                     sender.sendMessage(Component.text(leftover.size()
-                            + " piece(s) did not fit and were dropped at the player.", NamedTextColor.YELLOW));
+                            + " item(s) did not fit and were dropped at the player.", NamedTextColor.YELLOW));
                 }
             }, null);
         } catch (final IllegalPluginAccessException exception) {
@@ -208,6 +218,7 @@ public final class GearSetsCommand implements BasicCommand {
             for (int i = 2; i < lore.size(); i++) {
                 sender.sendMessage(Component.text("     ", NamedTextColor.DARK_GRAY).append(lore.get(i)));
             }
+            sendWeapons(sender, set, "     ", "       ");
         }
     }
 
@@ -237,6 +248,18 @@ public final class GearSetsCommand implements BasicCommand {
             sender.sendMessage(Component.text("Active set: ", NamedTextColor.GRAY)
                     .append(Component.text(active.id() + " (" + active.name() + ")", active.display().color())));
         }
+
+        ItemStack mainHand = inventory.getItemInMainHand();
+        GearSet.Weapon weapon = service.heldWeaponFor(player);
+        if (weapon != null) {
+            sender.sendMessage(Component.text("Active weapon: ", NamedTextColor.GRAY)
+                    .append(Component.text(weapon.id() + " (" + weapon.name() + ")",
+                            active != null ? active.display().color() : NamedTextColor.GRAY)));
+        } else {
+            sender.sendMessage(Component.text("Active weapon: none (" + inactiveWeaponReason(active,
+                    service.weaponTagsOf(mainHand), mainHand == null ? null : mainHand.getType()) + ")",
+                    NamedTextColor.GRAY));
+        }
     }
 
     private void debugSlot(CommandSender sender, String slot, ItemStack item) {
@@ -251,12 +274,117 @@ public final class GearSetsCommand implements BasicCommand {
 
     private void usage(CommandSender sender) {
         sender.sendMessage(Component.text(
-                "Usage: /gearsets info [set] | give <player> <set> [piece|all] | list | reload | debug",
+                "Usage: /gearsets info [set] | give <player> <set> [piece|weapon|all|full] | list | reload | debug",
                 NamedTextColor.GRAY));
     }
 
     private static EquipmentSlot slotOf(String arg) {
         return SetConfig.lookupSlot(arg);
+    }
+
+    /**
+     * What a {@code give} argument resolves to: the armor pieces and weapons to hand over plus the
+     * label for the confirmation message, or an {@code error} (pieces/weapons then empty).
+     */
+    record GiveSelection(List<GearSet.Piece> pieces, List<GearSet.Weapon> weapons, String label, String error) {
+        static GiveSelection failure(String message) {
+            return new GiveSelection(List.of(), List.of(), null, message);
+        }
+    }
+
+    /** Armor pieces in fixed head-to-feet order (the set's piece map has no defined order). */
+    private static List<GearSet.Piece> armorOf(GearSet set) {
+        List<GearSet.Piece> pieces = new ArrayList<>(4);
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+            GearSet.Piece piece = set.pieces().get(slot);
+            if (piece != null) {
+                pieces.add(piece);
+            }
+        }
+        return pieces;
+    }
+
+    /**
+     * Resolves the optional fourth {@code give} argument: null/{@code all} = armor only (the
+     * pre-weapon behaviour), {@code full} = armor plus every configured weapon, a slot name or
+     * alias = that piece, otherwise a weapon id of the set (case-insensitive). Pure; no Bukkit state.
+     */
+    static GiveSelection resolveGive(GearSet set, String arg) {
+        String key = arg == null ? "all" : arg.trim().toLowerCase(Locale.ROOT);
+        if (key.equals("all")) {
+            return new GiveSelection(armorOf(set), List.of(), "the full " + set.name() + " set", null);
+        }
+        if (key.equals("full")) {
+            if (set.weapons().isEmpty()) {
+                return new GiveSelection(armorOf(set), List.of(), "the full " + set.name() + " set", null);
+            }
+            return new GiveSelection(armorOf(set), List.copyOf(set.weapons().values()),
+                    "the full " + set.name() + " set with its weapons", null);
+        }
+        EquipmentSlot slot = slotOf(key);
+        if (slot != null) {
+            GearSet.Piece piece = set.pieces().get(slot);
+            if (piece == null) {
+                return GiveSelection.failure("Set '" + set.id() + "' has no " + key + " piece.");
+            }
+            return new GiveSelection(List.of(piece), List.of(), piece.name(), null);
+        }
+        GearSet.Weapon weapon = set.weapons().get(key);
+        if (weapon != null) {
+            return new GiveSelection(List.of(), List.of(weapon), weapon.name(), null);
+        }
+        return GiveSelection.failure(unknownGiveMessage(set, arg));
+    }
+
+    static String unknownGiveMessage(GearSet set, String arg) {
+        String message = "Unknown piece or weapon '" + arg + "'. Use all, full, head, chest, legs or feet";
+        if (set.weapons().isEmpty()) {
+            return message + ".";
+        }
+        return message + ", or a weapon: " + String.join(", ", set.weapons().keySet()) + ".";
+    }
+
+    /** Fourth-argument completions for {@code give}; {@code full} only when the set has weapons. */
+    static List<String> giveSuggestions(GearSet set) {
+        List<String> options = new ArrayList<>(PIECE_ARGS);
+        if (set != null && !set.weapons().isEmpty()) {
+            options.add("full");
+            options.addAll(set.weapons().keySet());
+        }
+        return options;
+    }
+
+    /**
+     * Why a main-hand item is not an active set weapon, mirroring the checks in
+     * {@code GearSetsService.weaponFor}. Pure; {@code material} may be null for an empty hand.
+     */
+    static String inactiveWeaponReason(GearSet active, GearSetsService.WeaponTag tag, Material material) {
+        if (material == null || material == Material.AIR) {
+            return "main hand is empty";
+        }
+        if (tag == null || tag.weapon() == null) {
+            return "main hand item has no weapon tags";
+        }
+        if (active == null) {
+            return "no full armor set is active";
+        }
+        if (active.weapons().isEmpty()) {
+            return "set " + active.id() + " has no weapons";
+        }
+        if (tag.set() == null || !tag.set().equals(active.id())) {
+            return "weapon belongs to set " + tag.set() + ", active set is " + active.id();
+        }
+        if (tag.weapon() == null || tag.weapon().isBlank()) {
+            return "weapon tag has no id";
+        }
+        GearSet.Weapon configured = active.weapons().get(tag.weapon().trim().toLowerCase(Locale.ROOT));
+        if (configured == null) {
+            return "unknown weapon id " + tag.weapon() + " for set " + active.id();
+        }
+        if (configured.material() != material) {
+            return "material " + material + " does not match configured " + configured.material();
+        }
+        return "weapon did not match";
     }
 
     private static List<String> matching(Collection<String> options, String prefix) {

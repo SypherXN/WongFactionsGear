@@ -18,9 +18,11 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -34,12 +36,16 @@ public final class SetConfig {
     private static final List<EquipmentSlot> REQUIRED_SLOTS =
             List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
     private static final Pattern ID_PATTERN = Pattern.compile("[a-z0-9_-]{1,32}");
+    /** Weapon ids that would collide with piece/slot tokens in give commands and tab completion. */
+    private static final Set<String> RESERVED_WEAPON_IDS = Set.of("all", "full", "head", "chest", "legs",
+            "feet", "helmet", "chestplate", "leggings", "boots");
 
     private final Plugin plugin;
     private final File file;
     private final Predicate<Material> itemCheck;
     private final Function<Material, EquipmentSlot> slotLookup;
     private volatile Map<String, GearSet> sets = Map.of();
+    private volatile boolean hasWeapons;
 
     public SetConfig(Plugin plugin) {
         this(plugin, Material::isItem, Material::getEquipmentSlot);
@@ -59,6 +65,20 @@ public final class SetConfig {
 
     public Map<String, GearSet> sets() {
         return sets;
+    }
+
+    /** O(1): true iff any loaded set defines weapons. Lets combat hot paths skip all weapon work. */
+    public boolean hasWeapons() {
+        return hasWeapons;
+    }
+
+    static boolean anyWeapons(Map<String, GearSet> loaded) {
+        for (GearSet set : loaded.values()) {
+            if (!set.weapons().isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean reload() {
@@ -94,6 +114,7 @@ public final class SetConfig {
                 return false;
             }
             sets = Collections.unmodifiableMap(new LinkedHashMap<>(loaded));
+            hasWeapons = anyWeapons(loaded);
             plugin.getLogger().info("Loaded " + loaded.size() + " gear set(s).");
             return true;
         } catch (Exception ex) {
@@ -126,7 +147,130 @@ public final class SetConfig {
         Map<EquipmentSlot, GearSet.Piece> pieces = parsePieces(section, name);
         GearSet.Effects effects = parseEffects(id, section.get("effects"), section.isSet("effects"));
         GearSet.Display display = parseDisplay(id, section.get("display"), section.isSet("display"));
-        return new GearSet(id, name, pieces, effects, display);
+        Map<String, GearSet.Weapon> weapons = parseWeapons(id, name, section);
+        return new GearSet(id, name, pieces, effects, display, weapons);
+    }
+
+    private Map<String, GearSet.Weapon> parseWeapons(String setId, String setName, ConfigurationSection set) {
+        if (!set.isSet("weapons")) {
+            return Map.of();
+        }
+        Object rawWeapons = set.get("weapons");
+        if (!(rawWeapons instanceof ConfigurationSection root)) {
+            throw new IllegalArgumentException("weapons must be a mapping of weapon id to weapon definition");
+        }
+        Map<String, GearSet.Weapon> weapons = new LinkedHashMap<>();
+        for (String rawId : root.getKeys(false)) {
+            String weaponId = rawId.toLowerCase(Locale.ROOT);
+            String path = "weapons." + rawId;
+            if (!ID_PATTERN.matcher(weaponId).matches()) {
+                throw new IllegalArgumentException(path + ": weapon id must match [a-z0-9_-] and be 1-32 characters");
+            }
+            if (RESERVED_WEAPON_IDS.contains(weaponId)) {
+                throw new IllegalArgumentException(path + ": '" + weaponId + "' is a reserved word and cannot be a weapon id");
+            }
+            if (weapons.containsKey(weaponId)) {
+                throw new IllegalArgumentException(path + ": duplicate weapon id (ids are case-insensitive)");
+            }
+            if (!(root.get(rawId) instanceof ConfigurationSection weaponSection)) {
+                throw new IllegalArgumentException(path + " must be a mapping");
+            }
+            weapons.put(weaponId, parseWeapon(setId, setName, weaponId, path, weaponSection));
+        }
+        return weapons;
+    }
+
+    private GearSet.Weapon parseWeapon(String setId, String setName, String weaponId, String path,
+            ConfigurationSection section) {
+        String materialText = text(section.get("material"), path + ".material");
+        if (materialText == null || materialText.isBlank()) {
+            throw new IllegalArgumentException(path + " is missing material");
+        }
+        Material material = Material.matchMaterial(materialText.trim());
+        if (material == null || material == Material.AIR || !itemCheck.test(material)) {
+            throw new IllegalArgumentException(path + ": unknown or non-item weapon material '" + materialText + "'");
+        }
+        String name = text(section.get("name"), path + ".name");
+        if (name == null || name.isBlank()) {
+            name = setName + " " + weaponId;
+        }
+
+        ConfigurationSection effects = null;
+        if (section.isSet("effects")) {
+            if (!(section.get("effects") instanceof ConfigurationSection configured)) {
+                throw new IllegalArgumentException(path + ".effects must be a mapping");
+            }
+            effects = configured;
+        }
+        String effectsPath = path + ".effects.";
+        double dealt = readFiniteDouble(effects, "damage-dealt", 0.0, effectsPath + "damage-dealt");
+        if (dealt < 0.0) {
+            throw new IllegalArgumentException(effectsPath + "damage-dealt must be 0 or higher");
+        }
+        double mobDealt = readFiniteDouble(effects, "mob-damage-dealt", 0.0, effectsPath + "mob-damage-dealt");
+        if (mobDealt < 0.0) {
+            throw new IllegalArgumentException(effectsPath + "mob-damage-dealt must be 0 or higher");
+        }
+        double taken = readPercentage(effects, "damage-taken", effectsPath + "damage-taken");
+        double ignore = readPercentage(effects, "ignore-reduction", effectsPath + "ignore-reduction");
+        List<GearSet.SetPotion> potions = parsePotions(setId, effects);
+        Map<String, Integer> enchantments = parseWeaponEnchantments(effects, effectsPath + "enchantments");
+        Set<String> suppress = parseSuppressedEnchants(effects, effectsPath + "suppress-victim-enchants");
+        return new GearSet.Weapon(weaponId, material, name,
+                new GearSet.WeaponEffects(dealt, mobDealt, taken, potions, enchantments, suppress, ignore));
+    }
+
+    private static Map<String, Integer> parseWeaponEnchantments(ConfigurationSection section, String path) {
+        if (section == null || section.get("enchantments") == null) {
+            return Map.of();
+        }
+        if (!(section.get("enchantments") instanceof List<?> list)) {
+            throw new IllegalArgumentException(path + " must be a list of NAME:level entries");
+        }
+        Map<String, Integer> enchantments = new LinkedHashMap<>();
+        for (Object item : list) {
+            if (!(item instanceof String entry)) {
+                throw new IllegalArgumentException(path + " entries must be text such as NAME:level");
+            }
+            int separator = entry.lastIndexOf(':');
+            if (separator < 0) {
+                throw new IllegalArgumentException(path + ": entry '" + entry + "' must be NAME:level");
+            }
+            String name = entry.substring(0, separator);
+            if (name.isBlank()) {
+                throw new IllegalArgumentException(path + ": entry '" + entry + "' has a blank enchantment name");
+            }
+            int level;
+            try {
+                level = Integer.parseInt(entry.substring(separator + 1).trim());
+            } catch (NumberFormatException ex) {
+                throw new IllegalArgumentException(path + ": entry '" + entry + "' level is not a whole number");
+            }
+            if (level < 1) {
+                throw new IllegalArgumentException(path + ": entry '" + entry + "' level must be 1 or higher");
+            }
+            if (enchantments.putIfAbsent(GearSet.normalizeEnchantKey(name), level) != null) {
+                throw new IllegalArgumentException(path + ": duplicate enchantment '" + name.trim() + "'");
+            }
+        }
+        return enchantments;
+    }
+
+    private static Set<String> parseSuppressedEnchants(ConfigurationSection section, String path) {
+        if (section == null || section.get("suppress-victim-enchants") == null) {
+            return Set.of();
+        }
+        if (!(section.get("suppress-victim-enchants") instanceof List<?> list)) {
+            throw new IllegalArgumentException(path + " must be a list of enchantment names");
+        }
+        Set<String> suppressed = new LinkedHashSet<>();
+        for (Object item : list) {
+            if (!(item instanceof String entry) || entry.isBlank()) {
+                throw new IllegalArgumentException(path + " entries must be non-blank text");
+            }
+            suppressed.add(GearSet.normalizeEnchantKey(entry));
+        }
+        return suppressed;
     }
 
     private Map<EquipmentSlot, GearSet.Piece> parsePieces(ConfigurationSection section, String setName) {

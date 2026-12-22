@@ -55,6 +55,7 @@ public class EnchantUtils {
         final Integer level = key == null ? null : enchants.get(key);
 
         return level != null && level > 0 && enchant.isActivated()
+                && !HitOverrides.isSuppressed(player.getUniqueId(), enchant.getName())
                 && (player.isOp() || !player.hasPermission(enchant.getDenyPermission()));
     }
 
@@ -81,13 +82,12 @@ public class EnchantUtils {
     }
 
     /**
-     * Whether the denier explicitly refuses {@code enchant}. Operators hold every
-     * permission implicitly, so a plain check would silently disable the proc for
-     * them; they bypass the deny node, exactly as {@link #isActive} and
-     * {@link #isArmorEventActive} already do.
+     * Whether {@code enchant} is suppressed this hit or the player has its deny
+     * permission. Operators bypass the permission check, not hit suppression.
      */
     public static boolean denied(Player player, CEnchantments enchant) {
-        return !player.isOp() && player.hasPermission(enchant.getDenyPermission());
+        return HitOverrides.isSuppressed(player.getUniqueId(), enchant.getName())
+                || (!player.isOp() && player.hasPermission(enchant.getDenyPermission()));
     }
 
     /**
@@ -103,6 +103,7 @@ public class EnchantUtils {
     private static boolean isActive(Player player, CEnchantments enchant, Map<CEnchantment, Integer> enchants, double multiplier) {
         //if (CustomEnchantments.getPlugin().getStarter().getCustomManager().getCEPlayer(player.getUniqueId()).onEnchantCooldown(enchant)) return false;
         return enchants.containsKey(enchant.getEnchantment())
+                && !HitOverrides.isSuppressed(player.getUniqueId(), enchant.getName())
                 && (player.isOp() || !player.hasPermission(enchant.getDenyPermission()))
                 && (!enchant.hasChanceSystem() || ProcTest.isEnabled(player.getUniqueId())
                         || enchant.chanceSuccessful(enchants.get(enchant.getEnchantment()), multiplier));
@@ -128,6 +129,7 @@ public class EnchantUtils {
     }
 
     public static boolean isArmorEventActive(Player player, CEnchantments enchant, ItemStack item) {
+        if (HitOverrides.isSuppressed(player.getUniqueId(), enchant.getName())) return false;
         if (player.isOp()) return true;
 
         if (player.hasPermission(enchant.getDenyPermission())) return false;

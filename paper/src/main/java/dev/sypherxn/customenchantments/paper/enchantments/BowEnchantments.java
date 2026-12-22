@@ -193,7 +193,7 @@ public class BowEnchantments implements Listener {
 
         if (bow == null || bow.isEmpty()) return;
 
-        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(bow);
+        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(player, bow);
         final int level = storedLevel(CEnchantments.QUICKDRAW, enchantments);
 
         if (level <= 0) return;
@@ -293,7 +293,7 @@ public class BowEnchantments implements Listener {
         // harmless ones like Multi Arrow. Each damaging path still checks the
         // impact location before it hurts anyone.
 
-        Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(bow);
+        Map<CEnchantment, Integer> enchants = this.enchantmentBookSettings.getEnchantments(player, bow);
         if (enchants.isEmpty()) {
             return;
         }
@@ -1113,7 +1113,7 @@ public class BowEnchantments implements Listener {
         if (this.support.isFriendly(attacker, shooter)) return;
         if (!this.support.isCombatEnabled(shooter.getLocation())) return;
 
-        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(weapon);
+        final Map<CEnchantment, Integer> enchantments = this.enchantmentBookSettings.getEnchantments(shooter, weapon);
         if (enchantments.isEmpty()) return;
 
         final FarcastSettings settings = TuningConfig.farcast();
