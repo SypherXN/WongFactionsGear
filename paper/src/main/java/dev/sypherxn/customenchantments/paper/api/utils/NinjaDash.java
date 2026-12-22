@@ -365,10 +365,7 @@ public final class NinjaDash implements Listener {
         }
 
         synchronized void land() {
-            this.armed = false;
-            this.used = false;
-            this.groundPress = false;
-            this.awaitingFirstInput = false;
+            disarm();
         }
 
         synchronized void disarm() {

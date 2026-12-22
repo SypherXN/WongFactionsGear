@@ -519,7 +519,7 @@ public class ArmorEnchantments implements Listener {
                 // result cannot depend on iteration order. The stored level stays "amplifier + 1",
                 // the value updateEffects turns back into the amplifier.
                 if (type.equals(PotionEffectType.JUMP_BOOST) || type.equals(PotionEffectType.HEALTH_BOOST)) {
-                    final int amplifier = jumpAmplifier(level, offset);
+                    final int amplifier = wornBoostAmplifier(level, offset);
 
                     if (current == null || current.level() - 1 < amplifier) {
                         topPotions.put(type, new WornPotion(amplifier + 1, false));
@@ -545,7 +545,7 @@ public class ArmorEnchantments implements Listener {
      * Health Boost level maps the same way. Anti Gravity's offset is what makes it start
      * two Jump Boost levels higher than a Springs of its own level.
      */
-    static int jumpAmplifier(final int level, final int offset) {
+    static int wornBoostAmplifier(final int level, final int offset) {
         return level + offset;
     }
 
@@ -891,14 +891,7 @@ public class ArmorEnchantments implements Listener {
 
             // Full health cannot be healed: reject it before the roll and the use event.
             if (player.getHealth() >= maxHealth) continue;
-            // On cooldown: the same, and the claim is the authoritative check below.
-            if (!settings.ready(this.bloodLustCooldowns, player.getUniqueId(), now)) continue;
-
-            if (!EnchantUtils.isEventActive(CEnchantments.BLOODLUST, player, chestplate, enchantments, settings.chanceMultiplier())) continue;
-
-            if (!settings.claim(this.bloodLustCooldowns, player.getUniqueId(), now)) continue;
-
-            player.setHealth(Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal)));
+            procBloodLust(player, chestplate, enchantments, settings, now, maxHealth, heal);
         }
     }
 
@@ -947,8 +940,14 @@ public class ArmorEnchantments implements Listener {
 
         final long now = Cooldowns.nowMillis();
 
+        procBloodLust(player, chestplate, enchantments, settings, now, maxHealth, heal);
+    }
+
+    private void procBloodLust(final Player player, final ItemStack chestplate,
+                               final Map<CEnchantment, Integer> enchantments, final BloodLustSettings settings,
+                               final long now, final double maxHealth, final double heal) {
         if (!settings.ready(this.bloodLustCooldowns, player.getUniqueId(), now)) return;
-        if (!EnchantUtils.isEventActive(enchant, player, chestplate, enchantments, settings.chanceMultiplier())) return;
+        if (!EnchantUtils.isEventActive(CEnchantments.BLOODLUST, player, chestplate, enchantments, settings.chanceMultiplier())) return;
         if (!settings.claim(this.bloodLustCooldowns, player.getUniqueId(), now)) return;
 
         player.setHealth(Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal)));

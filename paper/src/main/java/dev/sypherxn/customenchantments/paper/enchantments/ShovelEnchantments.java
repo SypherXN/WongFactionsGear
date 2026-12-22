@@ -109,7 +109,7 @@ public class ShovelEnchantments implements Listener {
 
         blockList.removeIf(block -> !Bukkit.isOwnedByCurrentRegion(block.getLocation()));
 
-        if (massBlockBreakCheck(player, blockList)) return;
+        if (ToolAreaSupport.isVetoed(this.plugin.getServer().getPluginManager(), player, blockList)) return;
 
         event.setCancelled(true);
 
@@ -130,10 +130,6 @@ public class ShovelEnchantments implements Listener {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
         this.blocks.remove(event.getPlayer().getUniqueId());
-    }
-
-    private boolean massBlockBreakCheck(final Player player, final HashSet<Block> blockList) {
-        return ToolAreaSupport.isVetoed(this.plugin.getServer().getPluginManager(), player, blockList);
     }
 
     private boolean isShovelBlock(final Material material) {

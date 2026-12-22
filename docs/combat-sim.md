@@ -10,10 +10,10 @@ Model version string: `combat-sim-v1 (melee, bow)`.
 - The jar and `shadowJar` are built from `main` only. Tests see the sim through `testImplementation(sim.output)`; the sim tests are in `paper/src/test/java/dev/sypherxn/customenchantments/sim`. Probes see `main` and `sim` through the `probes` source set and run with `:paper:probe`, outside `:paper:test`.
 - `:paper:simulate` is a `JavaExec` task with `workingDir` = repository root, so example paths are written `paper/sim-examples/...`.
 - Tuning is read from the real plugin resources (`Enchantments.yml`, `config.yml`, `strength.yml`, `sets.yml` in `paper/src/main/resources`), so the sim follows config changes.
-- Jar exclusion is verified by hand, not by a test. After a build, inspect the versioned artifact (for example `paper-2.8.1.jar`; the local `paper.jar` may be stale):
+- Jar exclusion is verified by hand, not by a test. After a build:
 
 ```powershell
-jar tf (Get-ChildItem paper/build/libs/paper-*.jar | Sort-Object LastWriteTime | Select-Object -Last 1).FullName | Select-String "customenchantments/sim/|sim-examples"
+jar tf paper/build/libs/paper.jar | Select-String "customenchantments/sim/|sim-examples"
 # prints nothing
 ```
 
@@ -437,5 +437,5 @@ Validation (full suite and build):
 
 ```powershell
 .\gradlew.bat :paper:cleanTest :paper:test :paper:build --no-daemon --console=plain
-jar tf (Get-ChildItem paper/build/libs/paper-*.jar | Sort-Object LastWriteTime | Select-Object -Last 1).FullName | Select-String "customenchantments/sim/|sim-examples"   # must print nothing
+jar tf paper/build/libs/paper.jar | Select-String "customenchantments/sim/|sim-examples"   # must print nothing
 ```

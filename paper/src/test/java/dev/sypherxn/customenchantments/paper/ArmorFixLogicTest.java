@@ -230,22 +230,25 @@ class ArmorFixLogicTest {
         final String source = read(ARMOR);
         final String landed = method(source, "onBleedTickLanded");
         final String melee = method(source, "onBloodLustHit");
+        final String proc = method(source, "procBloodLust");
 
         assertFalse(source.contains("onBleedTick(final BleedTickEvent"), "the pre-damage event no longer heals");
         assertTrue(landed.contains("BleedTickLandedEvent"), "the landed event drives the heal");
         assertTrue(landed.contains("healForStacks(event.getStacks())"));
         assertTrue(melee.contains("healForStacks(BleedSystem.stacks(victim))"));
         for (final String trigger : List.of(landed, melee)) {
-            assertTrue(trigger.contains("settings.claim(this.bloodLustCooldowns"));
-            assertTrue(trigger.contains("Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal))"));
+            assertTrue(trigger.contains("procBloodLust(player, chestplate, enchantments, settings, now, maxHealth, heal)"));
+            assertTrue(trigger.indexOf("player.getHealth() >= maxHealth") >= 0
+                    && trigger.indexOf("player.getHealth() >= maxHealth") < trigger.indexOf("procBloodLust("),
+                    "full health is rejected before the roll and the use event");
         }
+        assertTrue(proc.contains("settings.claim(this.bloodLustCooldowns"));
+        assertTrue(proc.contains("Math.min(maxHealth, player.getHealth() + BlightState.reduced(player, heal))"));
         assertTrue(landed.contains("bloodLust.isActivated()"), "activation is checked before any scan");
         assertTrue(landed.contains("getNearbyPlayers("), "only players near the victim are scanned");
-        assertTrue(landed.indexOf("player.getHealth() >= maxHealth") < landed.indexOf("isEventActive("),
-                "full health is rejected before the roll and the use event");
-        assertTrue(landed.indexOf("settings.ready(") < landed.indexOf("isEventActive("),
+        assertTrue(proc.indexOf("settings.ready(") >= 0 && proc.indexOf("settings.ready(") < proc.indexOf("isEventActive("),
                 "a wearer on cooldown neither rolls nor fires the use event");
-        assertTrue(landed.indexOf("isEventActive(") < landed.indexOf("settings.claim("),
+        assertTrue(proc.indexOf("isEventActive(") >= 0 && proc.indexOf("isEventActive(") < proc.indexOf("settings.claim("),
                 "the cooldown is claimed only after the proc was accepted");
     }
 

@@ -386,7 +386,7 @@ public class Methods {
         for (final Entity entity : getNearbyEntities(blast.radius(), player)) {
             if (!isBlastCandidate(entity)) continue;
 
-            if (entity.getType() == EntityType.ITEM) { //todo() why?
+            if (entity.getType() == EntityType.ITEM) {
                 entity.remove();
 
                 continue;
@@ -447,7 +447,7 @@ public class Methods {
         for (final Entity entity : world.getNearbyEntities(center, settings.radius(), settings.radius(), settings.radius())) {
             if (!isBlastCandidate(entity)) continue;
 
-            if (entity.getType() == EntityType.ITEM) { //todo() why?
+            if (entity.getType() == EntityType.ITEM) {
                 entity.remove();
 
                 continue;

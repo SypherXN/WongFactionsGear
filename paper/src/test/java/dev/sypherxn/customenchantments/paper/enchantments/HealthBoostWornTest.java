@@ -40,8 +40,8 @@ class HealthBoostWornTest {
         final int overload = healthBoostOffset(manager, "OVERLOAD");
 
         assertEquals(-1, overload, "Overload I is Health Boost I");
-        assertEquals(0, ArmorEnchantments.jumpAmplifier(1, overload), "Overload I is amplifier 0");
-        assertEquals(2, ArmorEnchantments.jumpAmplifier(3, overload), "Overload III is amplifier 2");
+        assertEquals(0, ArmorEnchantments.wornBoostAmplifier(1, overload), "Overload I is amplifier 0");
+        assertEquals(2, ArmorEnchantments.wornBoostAmplifier(3, overload), "Overload III is amplifier 2");
 
         // Ninja's old infinite Speed and Health Boost are gone: it is a double-jump dash now.
         assertFalse(manager.contains("CEnchantments.NINJA"), "Ninja must have no worn potion mapping");

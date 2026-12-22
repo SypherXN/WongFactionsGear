@@ -52,6 +52,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
@@ -84,7 +85,6 @@ public class ItemBuilder {
     private boolean glowing;
 
     // Entities
-    private final boolean isMobEgg;
     private EntityType entityType;
 
     // Potions
@@ -146,7 +146,6 @@ public class ItemBuilder {
         this.hideItemFlags = false;
         this.glowing = false;
 
-        this.isMobEgg = false;
         this.entityType = EntityType.BAT;
 
         this.potionType = null;
@@ -211,7 +210,6 @@ public class ItemBuilder {
         this.hideItemFlags = itemBuilder.hideItemFlags;
         this.glowing = itemBuilder.glowing;
 
-        this.isMobEgg = itemBuilder.isMobEgg;
         this.entityType = itemBuilder.entityType;
 
         this.potionType = itemBuilder.potionType;
@@ -254,13 +252,6 @@ public class ItemBuilder {
      */
     public boolean isShield() {
         return isShield;
-    }
-
-    /**
-     * Checks if the item is a spawn mob egg.
-     */
-    public boolean isMobEgg() {
-        return this.isMobEgg;
     }
 
     /**
@@ -508,10 +499,6 @@ public class ItemBuilder {
         item.addUnsafeEnchantments(this.enchantments);
 
         addGlow(item);
-
-        if (this.isMobEgg && itemMeta instanceof SpawnEggMeta) {
-            ((SpawnEggMeta) itemMeta).setCustomSpawnedType(this.entityType);
-        }
 
         if (this.itemModel != null) {
             item.setData(DataComponentTypes.ITEM_MODEL, this.itemModel);
@@ -1161,7 +1148,7 @@ public class ItemBuilder {
     }
 
     private static int getRandom(int min, int max) {
-        Random random = new Random();
+        Random random = ThreadLocalRandom.current();
         return min + random.nextInt(++max - min);
     }
 

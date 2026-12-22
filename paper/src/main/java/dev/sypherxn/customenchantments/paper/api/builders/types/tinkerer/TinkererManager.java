@@ -134,38 +134,8 @@ public class TinkererManager {
         return total;
     }
 
-    private static String convertLegacy(String from) { // Stolen from Enchantment class -TDL
-        if (from == null) {
-            return null;
-        }
-
-        return switch (from.toLowerCase()) {
-            case "protection_environmental" -> "protection";
-            case "protection_fire" -> "fire_protection";
-            case "protection_fall" -> "feather_falling";
-            case "protection_explosions" -> "blast_protection";
-            case "protection_projectile" -> "projectile_protection";
-            case "oxygen" -> "respiration";
-            case "water_worker" -> "aqua_affinity";
-            case "damage_all" -> "sharpness";
-            case "damage_undead" -> "smite";
-            case "damage_arthropods" -> "bane_of_arthropods";
-            case "loot_bonus_mobs" -> "looting";
-            case "sweeping_edge" -> "sweeping";
-            case "dig_speed" -> "efficiency";
-            case "durability" -> "unbreaking";
-            case "loot_bonus_blocks" -> "fortune";
-            case "arrow_damage" -> "power";
-            case "arrow_knockback" -> "punch";
-            case "arrow_fire" -> "flame";
-            case "arrow_infinite" -> "infinity";
-            case "luck" -> "luck_of_the_sea";
-            default -> from;
-        };
-
-    }
-
-    private static String convertToLegacy(String from) { // Stolen inverse of the above method. -TDL
+    /** Maps a modern enchantment key to the legacy name used in the Tinker config. Adapted from Bukkit's Enchantment class. -TDL */
+    private static String convertToLegacy(String from) {
         if (from == null) {
             return null;
         }

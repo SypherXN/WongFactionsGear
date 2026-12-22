@@ -122,7 +122,7 @@ public class ScramblerListener implements Listener {
 
         setGlass(inventory);
 
-        for (int slot = 9; slot > 8 && slot < 18; slot++) {
+        for (int slot = 9; slot < 18; slot++) {
             inventory.setItem(slot, this.enchantmentBookSettings.getNewScrambledBook(book));
         }
 
@@ -283,15 +283,10 @@ public class ScramblerListener implements Listener {
 
     private static List<Integer> slowSpin() {
         List<Integer> slow = new ArrayList<>();
-        int full = 120;
-        int cut = 15;
 
-        for (int amount = 120; cut > 0; full--) {
-            if (full <= amount - cut || full >= amount - cut) {
-                slow.add(amount);
-                amount = amount - cut;
-                cut--;
-            }
+        // Gaps between spins shrink 15, 14, ... 1 starting from tick 120.
+        for (int amount = 120, cut = 15; cut > 0; amount -= cut, cut--) {
+            slow.add(amount);
         }
 
         return List.copyOf(slow);
@@ -300,7 +295,7 @@ public class ScramblerListener implements Listener {
     private void moveItems(Inventory inv, ItemStack book) {
         List<ItemStack> items = new ArrayList<>();
 
-        for (int slot = 9; slot > 8 && slot < 17; slot++) {
+        for (int slot = 9; slot < 17; slot++) {
             items.add(inv.getItem(slot));
         }
 
@@ -356,15 +351,6 @@ public class ScramblerListener implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true)
-    public void onScramblerClick(PlayerInteractEvent event) {
-        ItemStack item = this.methods.getItemInHand(event.getPlayer());
-
-        if (item.isEmpty()) return;
-
-        if (item.getPersistentDataContainer().has(DataKeys.scrambler.getNamespacedKey())) event.setCancelled(true);
-    }
-
-    @EventHandler(ignoreCancelled = true)
     public void onPlayerLeave(PlayerQuitEvent event) {
         final Player player = event.getPlayer();
 
@@ -372,9 +358,13 @@ public class ScramblerListener implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true)
-    public void onScrollClick(PlayerInteractEvent event) {
-        Player player = event.getPlayer();
+    public void onScramblerClick(PlayerInteractEvent event) {
+        final Player player = event.getPlayer();
+        final ItemStack mainHand = player.getInventory().getItemInMainHand();
+        final ItemStack offHand = player.getInventory().getItemInOffHand();
 
-        if (isScrambler(player.getInventory().getItemInMainHand()) || isScrambler(player.getInventory().getItemInOffHand())) event.setCancelled(true);
+        if ((!mainHand.isEmpty() && isScrambler(mainHand)) || (!offHand.isEmpty() && isScrambler(offHand))) {
+            event.setCancelled(true);
+        }
     }
 }

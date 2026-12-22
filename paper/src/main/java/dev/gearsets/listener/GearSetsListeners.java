@@ -32,8 +32,8 @@ import java.util.List;
 
 /**
  * Re-evaluates sets on every equip path and applies combat modifiers. Damage runs at HIGHEST so the
- * set percentage composes after ordinary handlers; CustomEnchantments also uses HIGHEST, so live
- * ordering between the two plugins cannot be guaranteed by unit tests.
+ * set percentage composes after ordinary handlers; the host plugin's enchantment listeners also use
+ * HIGHEST, so live ordering between the two modules cannot be guaranteed by unit tests.
  *
  * <p>Combat effects read worn armour through {@link GearSetsService#setFor(Player)} at event time,
  * so there is no cached-state window where a removed piece still counts. Spawner-spawned mobs are

@@ -20,7 +20,7 @@ A list of things necessary to make sure you can build WongFactionsGear properly.
    ```gradle
    ./gradlew :paper:shadowJar
    ```
-4. Look in `paper/build/libs/` for the versioned `paper-<version>.jar` file
+4. Look in `paper/build/libs/` for `paper.jar`
 
 ### You should always create the fork as a personal repository not in an organization.
 Any pull request made by a fork in an organization prevents modifications. Everyone has their own way of doing things and rather asking you to change that. A personal fork lets us change the things

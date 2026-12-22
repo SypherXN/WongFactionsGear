@@ -951,7 +951,7 @@ public class CustomManager {
      * Force an update of a players armor potion effects.
      * @param player The player you are updating the effects of.
      */
-    public void updatePlayerEffects(Player player) { // TODO Remove this method.
+    public void updatePlayerEffects(Player player) {
         if (player == null) return;
         Set<CEnchantments> allEnchantPotionEffects = getEnchantmentPotions().keySet();
 
@@ -966,7 +966,7 @@ public class CustomManager {
         }
     }
 
-    public void checkPotions(Map<PotionEffectType, Integer> effects, Player player) { //TODO Remove this Method
+    public void checkPotions(Map<PotionEffectType, Integer> effects, Player player) {
         checkPotions(effects, player, Set.of(), false);
     }
 
@@ -1017,7 +1017,7 @@ public class CustomManager {
      * @param enchantment The enchantment you want the max level effects from.
      * @return The list of all the max potion effects based on all the armor on the player.
      */
-    public Map<PotionEffectType, Integer> getUpdatedEffects(Player player, ItemStack includedItem, ItemStack excludedItem, CEnchantments enchantment) { //TODO Remove this method.
+    public Map<PotionEffectType, Integer> getUpdatedEffects(Player player, ItemStack includedItem, ItemStack excludedItem, CEnchantments enchantment) {
         return getUpdatedEffects(player, includedItem, excludedItem, enchantment, new HashSet<>());
     }
 

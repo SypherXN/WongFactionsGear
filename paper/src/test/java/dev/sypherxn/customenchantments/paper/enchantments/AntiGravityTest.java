@@ -32,11 +32,11 @@ class AntiGravityTest {
         final int springs = jumpOffset(manager, "SPRINGS");
         final int antiGravity = jumpOffset(manager, "ANTIGRAVITY");
 
-        assertEquals(0, ArmorEnchantments.jumpAmplifier(1, springs), "Springs I is Jump Boost I");
-        assertEquals(2, ArmorEnchantments.jumpAmplifier(3, springs), "Springs III is Jump Boost III");
-        assertEquals(2, ArmorEnchantments.jumpAmplifier(1, antiGravity), "Anti Gravity I is Jump Boost III");
-        assertEquals(3, ArmorEnchantments.jumpAmplifier(2, antiGravity), "Anti Gravity II is Jump Boost IV");
-        assertEquals(4, ArmorEnchantments.jumpAmplifier(3, antiGravity), "Anti Gravity III is Jump Boost V");
+        assertEquals(0, ArmorEnchantments.wornBoostAmplifier(1, springs), "Springs I is Jump Boost I");
+        assertEquals(2, ArmorEnchantments.wornBoostAmplifier(3, springs), "Springs III is Jump Boost III");
+        assertEquals(2, ArmorEnchantments.wornBoostAmplifier(1, antiGravity), "Anti Gravity I is Jump Boost III");
+        assertEquals(3, ArmorEnchantments.wornBoostAmplifier(2, antiGravity), "Anti Gravity II is Jump Boost IV");
+        assertEquals(4, ArmorEnchantments.wornBoostAmplifier(3, antiGravity), "Anti Gravity III is Jump Boost V");
     }
 
     @Test
@@ -58,7 +58,7 @@ class AntiGravityTest {
 
         // Jump Boost: the strongest effective amplifier wins.
         assertTrue(armor.contains("PotionEffectType.JUMP_BOOST"), "Jump Boost is a branch the offset decides");
-        assertTrue(armor.contains("jumpAmplifier(level, offset)"), "Jump Boost uses the effective amplifier");
+        assertTrue(armor.contains("wornBoostAmplifier(level, offset)"), "Jump Boost uses the effective amplifier");
         assertTrue(armor.contains("current.level() - 1 < amplifier"), "the strongest effective Jump Boost wins");
 
         // Every other effect keeps the pre-change worn selection: raw level, first entry wins.

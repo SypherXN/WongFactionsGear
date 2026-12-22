@@ -3,7 +3,6 @@ package dev.sypherxn.customenchantments.paper.enchantments;
 import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.Methods;
 import dev.sypherxn.customenchantments.paper.Starter;
-import dev.sypherxn.customenchantments.paper.api.CustomManager;
 import dev.sypherxn.customenchantments.paper.api.CustomPlatform;
 import dev.sypherxn.customenchantments.paper.api.enums.CEnchantments;
 import dev.sypherxn.customenchantments.paper.api.objects.CEnchantment;
@@ -54,9 +53,6 @@ public class HoeEnchantments implements Listener {
 
     @NotNull
     private final Methods methods = this.starter.getMethods();
-
-    @NotNull
-    private final CustomManager customManager = this.starter.getCustomManager();
 
     // Settings.
     @NotNull
@@ -176,22 +172,14 @@ public class HoeEnchantments implements Listener {
         seedType = getPlanterSeed(player.getEquipment().getItemInOffHand());
         playerSeedItem = player.getEquipment().getItemInOffHand();
 
-        if (isSoulSand) { // If on soul sand we want it to plant Nether Warts not normal seeds.
-            if (playerSeedItem.getType() != Material.NETHER_WART) seedType = null;
-        } else {
-            if (playerSeedItem.getType() == Material.NETHER_WART) seedType = null;
-        }
+        if (!isCompatibleSeed(playerSeedItem, isSoulSand)) seedType = null;
 
         if (seedType == null) {
             for (int slot = 0; slot < 9; slot++) {
                 seedType = getPlanterSeed(player.getInventory().getItem(slot));
                 playerSeedItem = player.getInventory().getItem(slot);
 
-                if (isSoulSand) { // If on soul sand we want it to plant Nether Warts not normal seeds.
-                    if (playerSeedItem != null && playerSeedItem.getType() != Material.NETHER_WART) seedType = null;
-                } else {
-                    if (playerSeedItem != null && playerSeedItem.getType() == Material.NETHER_WART) seedType = null; // Makes sure nether warts are not put on soil.
-                }
+                if (playerSeedItem != null && !isCompatibleSeed(playerSeedItem, isSoulSand)) seedType = null;
 
                 if (seedType != null) break;
             }
@@ -204,12 +192,16 @@ public class HoeEnchantments implements Listener {
 
             plant.setType(seedType);
 
-            if (hasGreenThumb) fullyGrowPlant(plant); // TODO re-add enchant check
+            if (hasGreenThumb) fullyGrowPlant(plant);
 
             return true;
         }
 
         return false;
+    }
+
+    private boolean isCompatibleSeed(ItemStack item, boolean isSoulSand) {
+        return (item.getType() == Material.NETHER_WART) == isSoulSand;
     }
 
     private final Map<Material, Material> planterSeeds = Map.of(
