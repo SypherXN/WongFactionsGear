@@ -64,13 +64,13 @@ public class ScramblerListener implements Listener {
         final FileConfiguration config = FileKeys.CONFIG.getConfiguration();
 
         this.scramblerItem = new ItemBuilder().setMaterial(config.getString("Settings.Scrambler.Item", "SUNFLOWER"))
-        .setItemModel(config.getString("Settings.Scrambler.Item.Model.Namespace", ""), config.getString("Settings.Scrambler.Item.Model.Key", ""))
+        .setItemModel(config.getString("Settings.Scrambler.Model.Namespace", ""), config.getString("Settings.Scrambler.Model.Key", ""))
         .setName(config.getString("Settings.Scrambler.Name", "Error getting name."))
         .setLore(config.getStringList("Settings.Scrambler.Lore"))
         .setGlow(config.getBoolean("Settings.Scrambler.Glowing", false));
 
         this.pointer = new ItemBuilder().setMaterial(config.getString("Settings.Scrambler.GUI.Pointer.Item", "REDSTONE_TORCH"))
-        .setItemModel(config.getString("Settings.Scrambler.GUI.Pointer.Item.Model.Namespace", ""), config.getString("Settings.Scrambler.GUI.Pointer.Item.Model.Key", ""))
+        .setItemModel(config.getString("Settings.Scrambler.GUI.Pointer.Model.Namespace", ""), config.getString("Settings.Scrambler.GUI.Pointer.Model.Key", ""))
         .setName(config.getString("Settings.Scrambler.GUI.Pointer.Name", "Error getting name."))
         .setLore(config.getStringList("Settings.Scrambler.GUI.Pointer.Lore"));
 
@@ -184,21 +184,24 @@ public class ScramblerListener implements Listener {
                             // A task cancelled by a re-roll or quit must not pay out its book.
                             if (!ScramblerListener.this.roll.finish(playerId, getTask())) return;
 
-                            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1);
-
                             final ItemStack item = inventory.getItem(13);
 
-                            if (item != null) {
-                                ItemStack clone;
-
-                                clone = item.withType(enchantmentBookSettings.getEnchantmentBookItem().getType());
-
-                                methods.setDurability(item, methods.getDurability(enchantmentBookSettings.getEnchantmentBookItem()));
-
-                                methods.addItemToInventory(player, clone);
-                            } else {
+                            // No result to hand out: give the consumed book back instead of losing it.
+                            if (item == null || item.isEmpty()) {
                                 logger.error("The item at slot 13 is null, We cannot continue!");
+
+                                refundBook(player, refundCopy);
+
+                                return;
                             }
+
+                            player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1);
+
+                            final ItemStack clone = item.withType(enchantmentBookSettings.getEnchantmentBookItem().getType());
+
+                            methods.setDurability(clone, methods.getDurability(enchantmentBookSettings.getEnchantmentBookItem()));
+
+                            methods.addItemToInventory(player, clone);
 
                         } else if (this.time > 60) { // Just in case the cancel fails.
                             cancel();
@@ -335,13 +338,19 @@ public class ScramblerListener implements Listener {
         }
 
         event.setCancelled(true);
+
+        // An unknown or removed enchant yields no new book; keep the scrambler and the book.
+        final ItemStack scrambled = this.enchantmentBookSettings.getNewScrambledBook(book);
+
+        if (scrambled == null) return;
+
         player.setItemOnCursor(new ItemStack(Material.AIR));
 
         if (this.animationToggle) {
             event.setCurrentItem(new ItemStack(Material.AIR));
             openScrambler(player, book);
         } else {
-            event.setCurrentItem(this.enchantmentBookSettings.getNewScrambledBook(book));
+            event.setCurrentItem(scrambled);
         }
     }
 

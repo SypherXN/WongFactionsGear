@@ -226,7 +226,11 @@ public class EnchantCommand extends dev.sypherxn.customenchantments.paper.comman
             return;
         }
 
-        world.dropItemNaturally(location, itemStack);
+        // The command can run on another region's thread (or the console), so the
+        // drop is handed to the region that owns the target location.
+        final Location dropLocation = location.clone();
+
+        this.server.getRegionScheduler().execute(this.plugin, dropLocation, () -> world.dropItemNaturally(dropLocation, itemStack));
 
         placeholders.put("%World%", location.getWorld().getName());
         placeholders.put("%X%", String.valueOf(location.getBlockX()));

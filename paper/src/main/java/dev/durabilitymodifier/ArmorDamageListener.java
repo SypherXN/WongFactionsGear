@@ -1,6 +1,8 @@
 package dev.durabilitymodifier;
 
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -9,6 +11,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -36,6 +39,9 @@ public final class ArmorDamageListener implements Listener {
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerItemDamage(PlayerItemDamageEvent event) {
         Player player = event.getPlayer();
+        if (!Bukkit.isOwnedByCurrentRegion(player)) {
+            return;
+        }
         ItemStack item = event.getItem();
         int incoming = event.getDamage();
         if (incoming <= 0 || item == null || item.getType().isAir()) {
@@ -71,10 +77,29 @@ public final class ArmorDamageListener implements Listener {
             }
             cap = DurabilityMath.smallestCap(cap, pdc.get(ItemTags.MAX_LOSS, PersistentDataType.INTEGER));
 
-            for (Rule rule : settings.rules()) {
-                if (rule.matches(item.getType(), meta)) {
-                    itemMultiplier *= Math.max(0, rule.multiplier());
-                    cap = DurabilityMath.smallestCap(cap, rule.maxLoss());
+            List<Rule> rules = settings.rules();
+            if (!rules.isEmpty()) {
+                boolean nameComputed = false;
+                String plainNameLower = null;
+                boolean loreComputed = false;
+                List<String> plainLoreLower = null;
+                Material type = item.getType();
+                for (Rule rule : rules) {
+                    if (!rule.matchesMaterial(type)) {
+                        continue;
+                    }
+                    if (rule.needsName() && !nameComputed) {
+                        plainNameLower = Rule.extractPlainNameLower(meta);
+                        nameComputed = true;
+                    }
+                    if (rule.needsLore() && !loreComputed) {
+                        plainLoreLower = Rule.extractPlainLoreLower(meta);
+                        loreComputed = true;
+                    }
+                    if (rule.matches(type, meta, plainNameLower, plainLoreLower)) {
+                        itemMultiplier *= Math.max(0, rule.multiplier());
+                        cap = DurabilityMath.smallestCap(cap, rule.maxLoss());
+                    }
                 }
             }
         }
@@ -96,38 +121,46 @@ public final class ArmorDamageListener implements Listener {
 
         if (this.plugin.isDebugging(player.getUniqueId())) {
             String vulnInfo = vuln != null ? " vuln=x" + vuln.multiplierFactor() + "/+" + vuln.capBonus() : "";
-            debug(player, "in=" + incoming + " cap=" + cap + " global=" + effectiveGlobal
-                    + " item=" + itemMultiplier + " floor=" + settings.floor() + vulnInfo
-                    + " scaled=" + scaled + " out=" + result + " item=" + item.getType());
+            this.plugin.getLogger().info("[debug] " + player.getName() + ": in=" + incoming + " cap=" + cap
+                    + " global=" + effectiveGlobal + " item=" + itemMultiplier + " floor=" + settings.floor()
+                    + vulnInfo + " scaled=" + scaled + " out=" + result + " item=" + item.getType());
         }
     }
 
     private static boolean isArmorInArmorSlot(ItemStack item, Player player, Settings settings) {
         Material type = item.getType();
-        if (settings.skipShields() && type == Material.SHIELD) {
-            return false;
-        }
         if (settings.skipElytra() && type == Material.ELYTRA) {
             return false;
         }
-        if (!isArmorType(type)) {
+        EquipmentSlot slot = armorSlot(type);
+        if (slot == null) {
             return false;
         }
-        for (ItemStack armor : player.getInventory().getArmorContents()) {
-            if (armor != null && armor.isSimilar(item)) {
-                return true;
-            }
-        }
-        return false;
+        ItemStack equipped = player.getEquipment().getItem(slot);
+        return equipped != null && equipped.isSimilar(item);
     }
 
-    private static boolean isArmorType(Material type) {
-        if (type == Material.ELYTRA || type == Material.TURTLE_HELMET) {
-            return true;
+    private static EquipmentSlot armorSlot(Material type) {
+        if (type == Material.ELYTRA) {
+            return EquipmentSlot.CHEST;
+        }
+        if (type == Material.TURTLE_HELMET) {
+            return EquipmentSlot.HEAD;
         }
         String name = type.name();
-        return name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE")
-                || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS");
+        if (name.endsWith("_HELMET")) {
+            return EquipmentSlot.HEAD;
+        }
+        if (name.endsWith("_CHESTPLATE")) {
+            return EquipmentSlot.CHEST;
+        }
+        if (name.endsWith("_LEGGINGS")) {
+            return EquipmentSlot.LEGS;
+        }
+        if (name.endsWith("_BOOTS")) {
+            return EquipmentSlot.FEET;
+        }
+        return null;
     }
 
     private void debug(Player player, String message) {

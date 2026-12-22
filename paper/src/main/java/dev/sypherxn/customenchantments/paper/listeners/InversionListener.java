@@ -101,13 +101,13 @@ public class InversionListener implements Listener {
         final UUID wearerId = victim.getUniqueId();
         final long now = System.nanoTime() / 1_000_000L;
 
-        if (inversion.onCooldown(this.inversionCooldowns, wearerId, now)) return;
-        if (!EnchantUtils.isEventActive(CEnchantments.INVERSION, victim, item, enchantments)) return;
-        if (!inversion.claim(this.inversionCooldowns, wearerId, now)) return;
-
         final AttributeInstance maxHealth = victim.getAttribute(Attribute.MAX_HEALTH);
 
         if (maxHealth == null) return;
+
+        if (inversion.onCooldown(this.inversionCooldowns, wearerId, now)) return;
+        if (!EnchantUtils.isEventActive(CEnchantments.INVERSION, victim, item, enchantments)) return;
+        if (!inversion.claim(this.inversionCooldowns, wearerId, now)) return;
 
         event.setCancelled(true);
 

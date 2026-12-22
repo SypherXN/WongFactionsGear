@@ -61,6 +61,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -72,6 +73,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class CustomManager {
 
@@ -125,6 +127,7 @@ public class CustomManager {
     private final Map<UUID, CEPlayer> players = new ConcurrentHashMap<>();
     private volatile List<Material> blockList = List.of();
     private volatile Map<Material, Double> headMap = Map.of();
+    private volatile Map<CEnchantments, HashMap<PotionEffectType, Integer>> enchantmentPotions;
     private final ThreadLocal<List<CEnchantment>> registrationBatch = new ThreadLocal<>();
     private final Object playerDataLock = new Object();
     private ScheduledTask backupTask;
@@ -133,25 +136,26 @@ public class CustomManager {
     private volatile ScheduledTask pendingDataSave;
     private volatile boolean dataDirty;
 
-    private int rageMaxLevel;
-    private boolean gkitzToggle;
-    private boolean useUnsafeEnchantments;
-    private boolean breakRageOnDamage;
-    private boolean useRageBossBar;
+    // Rewritten by /ce reload and read from region threads, hence volatile.
+    private volatile int rageMaxLevel;
+    private volatile boolean gkitzToggle;
+    private volatile boolean useUnsafeEnchantments;
+    private volatile boolean breakRageOnDamage;
+    private volatile boolean useRageBossBar;
 
-    private double rageIncrement;
-    private boolean maxEnchantmentCheck;
-    private boolean checkVanillaLimit;
+    private volatile double rageIncrement;
+    private volatile boolean maxEnchantmentCheck;
+    private volatile boolean checkVanillaLimit;
 
-    private boolean dropBlocksBlast;
-    private boolean dropBlocksVeinMiner;
-    private int defaultLimit;
-    private int defaultBaseLimit;
-    private boolean useEnchantmentLimiter;
-    private boolean useConfigLimits;
+    private volatile boolean dropBlocksBlast;
+    private volatile boolean dropBlocksVeinMiner;
+    private volatile int defaultLimit;
+    private volatile int defaultBaseLimit;
+    private volatile boolean useEnchantmentLimiter;
+    private volatile boolean useConfigLimits;
 
-    private int CESuccessOverride;
-    private int CEFailureOverride;
+    private volatile int CESuccessOverride;
+    private volatile int CEFailureOverride;
 
     /**
      * Loads everything for the Custom Enchantments plugin.
@@ -238,7 +242,7 @@ public class CustomManager {
         this.defaultBaseLimit = config.getInt("Settings.EnchantmentOptions.Limit.Default-Base-Limit", 0);
         this.useEnchantmentLimiter = config.getBoolean("Settings.EnchantmentOptions.Limit.Enable-SlotCrystal", true);
         this.checkVanillaLimit = config.getBoolean("Settings.EnchantmentOptions.IncludeVanillaEnchantments", false);
-        this.gkitzToggle = !config.contains("Settings.GKitz.Enabled") || config.getBoolean("Settings.GKitz.Enabled", true);
+        this.gkitzToggle = config.getBoolean("Settings.GKitz.Enabled", true);
         this.rageMaxLevel = config.getInt("Settings.EnchantmentOptions.MaxRageLevel", 4);
         this.breakRageOnDamage = config.getBoolean("Settings.EnchantmentOptions.Break-Rage-On-Damage", true);
         this.useRageBossBar = config.getBoolean("Settings.EnchantmentOptions.Rage-Boss-Bar", false);
@@ -805,7 +809,8 @@ public class CustomManager {
     private CEBook buildRandomEnchantmentBook(Category category, Random random) {
         try {
             List<CEnchantment> enchantments = category.getEnabledEnchantments();
-            CEnchantment enchantment = enchantments.get(new Random().nextInt(enchantments.size()));
+            final Random source = random != null ? random : ThreadLocalRandom.current();
+            CEnchantment enchantment = enchantments.get(source.nextInt(enchantments.size()));
             int level = randomLevel(enchantment, category);
 
             if (random == null) return new CEBook(enchantment, level, 1, category);
@@ -884,7 +889,9 @@ public class CustomManager {
      */
     public void addEnchantments(final ItemStack itemStack, final Map<CEnchantment, Integer> enchantments) {
         String data = itemStack.getPersistentDataContainer().get(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
-        final Enchant enchantData = data != null ? Enchant.fromJson(data) : new Enchant(new HashMap<>());
+        final Enchant parsed = data != null ? Enchant.fromJson(data) : null;
+        // An empty, invalid or "null" stored string parses to null: start from a fresh payload.
+        final Enchant enchantData = parsed != null ? parsed : new Enchant(new HashMap<>());
 
         final List<Component> lore = new ArrayList<>(itemStack.lore() != null ? itemStack.lore() : List.of());
 
@@ -1055,8 +1062,12 @@ public class CustomManager {
             }
         }
 
-        for (PotionEffectType type : armorEffects.get(enchantment).keySet()) {
-            if (!effects.containsKey(type)) effects.put(type, 0); // -1 is now Infinity.
+        final Map<PotionEffectType, Integer> enchantmentEffects = armorEffects.get(enchantment);
+
+        if (enchantmentEffects != null) {
+            for (PotionEffectType type : enchantmentEffects.keySet()) {
+                if (!effects.containsKey(type)) effects.put(type, 0); // -1 is now Infinity.
+            }
         }
 
         return effects;
@@ -1067,6 +1078,19 @@ public class CustomManager {
      * @return All the effects for each enchantment that needs it.
      */
     public Map<CEnchantments, HashMap<PotionEffectType, Integer>> getEnchantmentPotions() {
+        // Built once: the table is constant and this runs on every armor update. Built lazily
+        // because PotionEffectType needs the server registry, which is not up in unit tests.
+        Map<CEnchantments, HashMap<PotionEffectType, Integer>> cached = this.enchantmentPotions;
+
+        if (cached == null) {
+            cached = Collections.unmodifiableMap(buildEnchantmentPotions());
+            this.enchantmentPotions = cached;
+        }
+
+        return cached;
+    }
+
+    private static Map<CEnchantments, HashMap<PotionEffectType, Integer>> buildEnchantmentPotions() {
         Map<CEnchantments, HashMap<PotionEffectType, Integer>> enchants = new HashMap<>();
 
         enchants.put(CEnchantments.GLOWING, new HashMap<>());
@@ -1203,7 +1227,7 @@ public class CustomManager {
         // FORK: book levels roll across the enchant's own 1..MaxPower range, not the tier's LvlRange, so each
         // enchant's full range is reachable regardless of which category it is in.
         int enchantmentMax = Math.max(1, enchantment.getMaxLevel());
-        return 1 + new Random().nextInt(enchantmentMax);
+        return 1 + ThreadLocalRandom.current().nextInt(enchantmentMax);
     }
 
     /**
@@ -1351,7 +1375,7 @@ public class CustomManager {
     }
 
     public int pickLevel(int min, int max) {
-        return min + new Random().nextInt((max + 1) - min);
+        return min + ThreadLocalRandom.current().nextInt((max + 1) - min);
     }
 
     /** Gets the success override from the config. Default -1 means no override should be used */

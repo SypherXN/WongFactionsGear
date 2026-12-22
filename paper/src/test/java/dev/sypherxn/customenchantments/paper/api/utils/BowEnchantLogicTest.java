@@ -553,7 +553,10 @@ class BowEnchantLogicTest {
         assertTrue(body.contains("gainedRageMultiplier(cePlayer.getRageMultiplier(),"),
                 "Rage gain is hard-capped at MaxRageLevel");
         assertTrue(body.contains("cePlayer.setRageMultiplier(gained);"));
-        assertTrue(body.contains("cePlayer.getRageTask().cancel()"));
+        assertTrue(body.contains("final var task = cePlayer.getRageTask();"));
+        assertTrue(body.contains("if (task != null) task.cancel();"));
+        assertTrue(body.indexOf("if (task != null) task.cancel();") < body.indexOf("cePlayer.setRageTask("),
+                "previous rage task is cancelled before scheduling the new one");
         assertTrue(body.indexOf("if (frozenMillis > 0L)") < body.indexOf("cePlayer.setRageMultiplier(0.0)"));
         assertTrue(body.contains("cePlayer.setRageTask(damager.getScheduler().runDelayed("));
     }

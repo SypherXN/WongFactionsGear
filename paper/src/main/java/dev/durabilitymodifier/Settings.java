@@ -9,10 +9,9 @@ public record Settings(
         double floor,
         double skipChance,
         boolean skipElytra,
-        boolean skipShields,
         List<Rule> rules
 ) {
     public static Settings defaults() {
-        return new Settings(-1, 0.15, 1.0, 0.0, true, true, List.of());
+        return new Settings(-1, 0.15, 1.0, 0.0, true, List.of());
     }
 }

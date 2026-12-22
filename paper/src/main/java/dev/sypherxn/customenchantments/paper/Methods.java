@@ -150,7 +150,7 @@ public class Methods {
                     if ((amount - offHand.getAmount()) >= 0) {
                         player.getEquipment().setItemInOffHand(new ItemStack(Material.AIR, 1));
                     } else {
-                        item.setAmount(offHand.getAmount() - amount);
+                        offHand.setAmount(offHand.getAmount() - amount);
                     }
                 }
             }
@@ -356,8 +356,8 @@ public class Methods {
                 final int level = item.getEnchantmentLevel(Enchantment.UNBREAKING);
 
                 if (randomPicker(1, 1 + level)) {
-                    if (durability > maxDurability) {
-                        player.getInventory().remove(item);
+                    if (durability + 1 >= maxDurability) {
+                        item.setAmount(0);
                     } else {
                         setDurability(item, durability + 1);
                     }
@@ -367,8 +367,8 @@ public class Methods {
             }
         }
 
-        if (durability > maxDurability) {
-            player.getInventory().remove(item);
+        if (durability + 1 >= maxDurability) {
+            item.setAmount(0);
         } else {
             setDurability(item, durability + 1);
         }
@@ -392,7 +392,8 @@ public class Methods {
                 continue;
             }
 
-            if (!(entity instanceof LivingEntity livingEntity)) continue;
+            if (!(entity instanceof LivingEntity livingEntity) || livingEntity instanceof ArmorStand) continue;
+            if (livingEntity.isDead() || !livingEntity.isValid()) continue;
 
             if (this.support.isFriendly(player, livingEntity)) continue;
 
@@ -400,10 +401,15 @@ public class Methods {
 
             if (uuid.equals(entityUUID)) continue;
 
-            livingEntity.damage(blast.damageHp());
+            SyntheticHit.damageBlast(player, livingEntity, blast.damageHp());
 
-            livingEntity.setVelocity(livingEntity.getLocation().toVector().subtract(vector).normalize()
-                    .multiply(blast.knockbackStrength()).setY(blast.knockbackUpward()));
+            if (!Bukkit.isOwnedByCurrentRegion(livingEntity) || livingEntity.isDead()) continue;
+
+            Vector push = livingEntity.getLocation().toVector().subtract(vector);
+            if (push.lengthSquared() < 1.0E-4) push = new Vector(0, 0, 0);
+            else push.normalize();
+
+            livingEntity.setVelocity(push.multiply(blast.knockbackStrength()).setY(blast.knockbackUpward()));
         }
     }
 
@@ -512,6 +518,8 @@ public class Methods {
     }
 
     public void entityEvent(@NotNull Player damager, @NotNull LivingEntity entity, @NotNull EntityDamageEvent damageByEntityEvent) {
+        if (!Bukkit.isOwnedByCurrentRegion(entity)) return;
+
         final UUID damagerId = damager.getUniqueId();
 
         EventUtils.addIgnoredEvent(damageByEntityEvent);
@@ -528,7 +536,7 @@ public class Methods {
             final Location location = entity.getLocation();
 
             if (this.support.isCombatEnabled(location) && !this.support.isFriendly(damager, entity)) {
-                entity.damage(damageByEntityEvent.getDamage());
+                entity.damage(damageByEntityEvent.getDamage(), damageByEntityEvent.getDamageSource());
             }
         } finally {
             EventUtils.removeIgnoredEvent(damageByEntityEvent);

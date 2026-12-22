@@ -154,34 +154,26 @@ public class AllyEnchantments implements Listener {
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onAllyTarget(EntityTargetEvent event) {
-        final Entity source = event.getTarget();
+        final Entity targetEntity = event.getTarget();
 
-        if (source == null) return; // For when the entity forgets.
+        if (targetEntity == null) return; // For when the entity forgets.
 
         final AllyMob allyMob = this.allyManager.getAllyMob(event.getEntity());
-        final AllyMob target = this.allyManager.getAllyMob(source);
+        if (allyMob == null) return;
 
-        if (allyMob == null || target == null) {
+        // Stop your pets from targeting you or party members.
+        if (targetEntity instanceof Player playerTarget) {
+            if (playerTarget.getUniqueId().equals(allyMob.getOwner().getUniqueId())
+                    || this.support.isFriendly(allyMob.getOwner(), playerTarget)) {
+                event.setCancelled(true);
+            }
             return;
         }
 
         // Stop mob from attacking other mobs owned by the player.
-        if (allyMob.getOwner().getUniqueId().equals(target.getOwner().getUniqueId())) {
+        final AllyMob targetAlly = this.allyManager.getAllyMob(targetEntity);
+        if (targetAlly != null && allyMob.getOwner().getUniqueId().equals(targetAlly.getOwner().getUniqueId())) {
             event.setCancelled(true);
-
-            return;
-        }
-
-        // Stop mob from targeting party members.
-        if (target instanceof Player playerTarget && this.support.isFriendly(allyMob.getOwner(), playerTarget)) {
-            return;
-        }
-
-        // Stop your pets from targeting you.
-        if (source instanceof Player player) {
-            if (player.getUniqueId().equals(allyMob.getOwner().getUniqueId())) {
-                event.setCancelled(true);
-            }
         }
     }
 
@@ -200,13 +192,18 @@ public class AllyEnchantments implements Listener {
         for (Entity entity : event.getChunk().getEntities()) {
             if (!(entity instanceof LivingEntity livingEntity)) continue;
 
-            if (this.allyManager.isAllyMob(livingEntity)) this.allyManager.getAllyMob(livingEntity).forceRemoveAlly();
+            final AllyMob ally = this.allyManager.getAllyMob(livingEntity);
+            if (ally != null) ally.forceRemoveAlly();
         }
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
     public void onPlayerLeave(PlayerQuitEvent event) {
-        this.allyManager.forceRemoveAllies(event.getPlayer());
+        final Player player = event.getPlayer();
+        final String prefix = player.getUniqueId() + ":";
+        final long now = Cooldowns.nowMillis();
+        this.allyCoolDown.entrySet().removeIf(entry -> entry.getKey().startsWith(prefix) && entry.getValue() <= now);
+        this.allyManager.forceRemoveAllies(player);
     }
 
     private void spawnAllies(Player player, LivingEntity enemy, AllyType allyType, int amount, int durationSeconds) {

@@ -80,7 +80,7 @@ public class PickaxeEnchantments implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onObsidianDamage(BlockDamageEvent event) {
-        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) return;
+        if (EventUtils.isIgnoredEvent(event)) return;
 
         final Player player = event.getPlayer();
         final Block block = event.getBlock();
@@ -113,11 +113,13 @@ public class PickaxeEnchantments implements Listener {
     @EventHandler
     public void onObsidianWorldChange(PlayerChangedWorldEvent event) {
         this.obsidianAttempts.clear(event.getPlayer().getUniqueId());
+        this.blocks.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
     public void onObsidianTeleport(PlayerTeleportEvent event) {
         this.obsidianAttempts.clear(event.getPlayer().getUniqueId());
+        this.blocks.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler

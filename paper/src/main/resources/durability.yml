@@ -1,7 +1,7 @@
 # DurabilityModifier configuration
 #
-# All values apply to armor pieces in the four armor slots only. Elytra and
-# shields are skipped by default (see skip-elytra / skip-shields).
+# All values apply to armor pieces in the four armor slots only. Elytra is
+# skipped by default (see skip-elytra).
 #
 # Vanilla fires PlayerItemDamageEvent once per armor piece, so a single hit can
 # produce up to four events. Every piece is handled independently; there is no
@@ -30,9 +30,6 @@ skip-chance: 0.0
 
 # Skip elytra even though it occupies the chest armor slot.
 skip-elytra: true
-
-# Explicit shield skip; shields are never eligible even when this is false.
-skip-shields: true
 
 # Config rules let you target items whose PDC tag was lost or never set, e.g.
 # custom armor from CustomEnchantments or CustomCrafting. A rule matches when

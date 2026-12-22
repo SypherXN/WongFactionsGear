@@ -50,12 +50,14 @@ public class SupportUtils {
 
     private final ServicesManager servicesManager = this.server.getServicesManager();
 
-    private VanishSupport vanishSupport;
-    private CropSupport cropSupport;
+    private volatile VanishSupport vanishSupport = new GenericVanishSupport();
+    private volatile CropSupport cropSupport;
 
     public void init() {
         final ComponentLogger logger = this.plugin.getComponentLogger();
         final boolean isVerbose = this.fusion.isVerbose();
+
+        unregisterTerritorySupport();
 
         List.of(
                 // protection plugins
@@ -94,19 +96,37 @@ public class SupportUtils {
 
         final CommentedConfigurationNode configuration = FileKeys.SUPPORT.getConfigurationNode();
 
-        switch (configuration.node("vanish-support", "plugin").getString("none").toLowerCase()) {
-            case "essentials" -> {
-                final FusionKey key = Support.essentials;
+        // Never leave the provider null: an unknown value or an Essentials that is not
+        // ready falls back to the generic invisibility check.
+        VanishSupport vanish = null;
 
-                if (this.fusion.isModReady(key)) {
-                    this.vanishSupport = new EssentialsSupport(key);
+        if ("essentials".equals(configuration.node("vanish-support", "plugin").getString("none").toLowerCase())) {
+            final FusionKey key = Support.essentials;
+
+            if (this.fusion.isModReady(key)) {
+                try {
+                    vanish = new EssentialsSupport(key);
+                } catch (final RuntimeException | LinkageError exception) {
+                    logger.warn("Essentials vanish support could not be loaded, using the generic provider.", exception);
                 }
             }
-
-            case "none" -> this.vanishSupport = new GenericVanishSupport();
         }
 
+        this.vanishSupport = vanish != null ? vanish : new GenericVanishSupport();
+
         this.cropSupport = new VanillaCropSupport();
+    }
+
+    /**
+     * Mod.init() runs on every addMod call and builds fresh support instances, so a reload
+     * would stack another provider on top of the previous ones. Drop ours first.
+     */
+    private void unregisterTerritorySupport() {
+        for (final RegisteredServiceProvider<TerritorySupport> registration : List.copyOf(this.servicesManager.getRegistrations(TerritorySupport.class))) {
+            if (registration.getPlugin() != this.plugin) continue;
+
+            this.servicesManager.unregister(TerritorySupport.class, registration.getProvider());
+        }
     }
 
     public final VanishSupport getVanishSupport() {

@@ -17,7 +17,7 @@ public class MigrateManager {
 
     private static final CustomPlatform platform = plugin.getPlatform();
 
-    private static final FusionPaper fusion = platform.getFusion();;
+    private static final FusionPaper fusion = platform.getFusion();
 
     public static void convert() {
         double tinkerVersion = 1.1;
@@ -31,18 +31,20 @@ public class MigrateManager {
         if (TINKER.getDouble("Settings.Tinker-Version") >= tinkerVersion) {
             plugin.getLogger().info("Tinker.yml is up to date.");
             return;
-        } else {
-            plugin.getLogger().warning("Updating Tinker.yml version.");
-
-            TINKER.set("Settings.Tinker-Version", tinkerVersion);
-            FileKeys.TINKER.save();
         }
 
-        if (firstFile.renameTo(secondFile)) {
-            plugin.getLogger().warning("Renamed " + firstFile.getName() + " to Tinker-v1.yml");
+        plugin.getLogger().warning("Updating Tinker.yml version.");
 
-            FileKeys.TINKER.save();
+        // The version is only bumped once the old file is safely out of the way; a failed
+        // rename leaves it untouched so the next start retries the migration.
+        if (!firstFile.renameTo(secondFile)) {
+            plugin.getLogger().warning("Could not rename " + firstFile.getName() + " to " + secondFile.getName()
+                    + "; Tinker.yml was not migrated and will be retried on the next start.");
+
+            return;
         }
+
+        plugin.getLogger().warning("Renamed " + firstFile.getName() + " to Tinker-v1.yml");
 
         YamlConfiguration secondConfiguration = YamlConfiguration.loadConfiguration(secondFile);
 
@@ -80,7 +82,7 @@ public class MigrateManager {
                 final ConfigurationSection type = custom.getConfigurationSection(enchantment);
 
                 if (type == null) {
-                    fusion.log(Level.WARNING, "The enchantment {} could not be found in the tinker.yml", enchantment);
+                    fusion.log(Level.WARNING, "The enchantment %s could not be found in the tinker.yml", enchantment);
 
                     continue;
                 }
@@ -92,6 +94,9 @@ public class MigrateManager {
                 }
             }
         }
+
+        // Set after the settings copy above, which would otherwise restore the old version.
+        TINKER.set("Settings.Tinker-Version", tinkerVersion);
 
         FileKeys.TINKER.save();
 

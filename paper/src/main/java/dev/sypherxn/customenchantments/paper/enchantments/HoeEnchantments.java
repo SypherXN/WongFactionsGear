@@ -12,6 +12,7 @@ import dev.sypherxn.customenchantments.paper.api.utils.TuningConfig;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import dev.sypherxn.customenchantments.paper.support.api.interfaces.CropSupport;
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -23,6 +24,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -117,10 +119,17 @@ public class HoeEnchantments implements Listener {
             }
         } else if (event.getAction() == Action.LEFT_CLICK_BLOCK && CEnchantments.HARVESTER.isActivated()
                 && this.enchantmentBookSettings.getEnchantments(this.methods.getItemInHand(player)).containsKey(CEnchantments.HARVESTER.getEnchantment())) {
+            final Block clicked = event.getClickedBlock();
+            if (clicked == null || !Bukkit.isOwnedByCurrentRegion(clicked.getLocation())) return;
             HashMap<Block, BlockFace> blockFace = new HashMap<>();
-            blockFace.put(event.getClickedBlock(), event.getBlockFace());
+            blockFace.put(clicked, event.getBlockFace());
             this.blocks.put(player.getUniqueId(), blockFace);
         }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldChange(final PlayerChangedWorldEvent event) {
+        this.blocks.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

@@ -79,6 +79,7 @@ public class CustomEnchantments extends JavaPlugin {
     private volatile DurabilityModule durabilityModule;
     private GearSetsModule gearSetsModule;
     private StrengthModule strengthModule;
+    private Metrics metrics;
 
     @Override
     public void onEnable() {
@@ -131,7 +132,7 @@ public class CustomEnchantments extends JavaPlugin {
             FileKeys.CONFIG.save();
         }
 
-        if (config.getBoolean("Settings.Toggle-Metrics", false)) new Metrics(this, 4494);
+        if (config.getBoolean("Settings.Toggle-Metrics", false)) this.metrics = new Metrics(this, 4494);
 
         this.pluginManager.registerEvents(this.fireworkDamageListener = new FireworkDamageListener(), this);
         this.pluginManager.registerEvents(new ShopListener(), this);
@@ -282,9 +283,11 @@ public class CustomEnchantments extends JavaPlugin {
 
         if (this.starter.getCustomManager().isGkitzEnabled()) {
             this.platform.getFusion().log(Level.WARNING, "G-Kitz Support is now enabled!");
-
-            this.pluginManager.registerEvents(new KitsMenu.KitsListener(), this);
         }
+
+        // Registered regardless of the toggle: it only reacts to GKitz menu holders, which
+        // are never opened while disabled, so enabling GKitz through /ce reload just works.
+        this.pluginManager.registerEvents(new KitsMenu.KitsListener(), this);
 
         CommandManager.load();
 
@@ -342,6 +345,16 @@ public class CustomEnchantments extends JavaPlugin {
     }
 
     private void disableCustomEnchantments() {
+        if (this.metrics != null) {
+            try {
+                this.metrics.shutdown();
+            } catch (final RuntimeException exception) {
+                getLogger().log(java.util.logging.Level.WARNING, "Failed to shut down bStats metrics during disable", exception);
+            } finally {
+                this.metrics = null;
+            }
+        }
+
         if (this.starter != null && this.starter.getScramblerListener() != null) {
             try {
                 this.starter.getScramblerListener().refundActiveRolls();

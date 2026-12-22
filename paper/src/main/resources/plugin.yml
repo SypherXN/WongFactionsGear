@@ -16,6 +16,7 @@ website: '${website}'
 provides: [CustomEnchantments, GearSets, DurabilityModifier, StrengthModifier]
 
 softdepend:
+  - Essentials
   - WorldGuard
   - WorldEdit
   - PlotSquared
@@ -72,6 +73,32 @@ permissions:
       customenchantments.bypass.gkitz: true
       customenchantments.bypass.protectioncrystal: true
       customenchantments.admin: true
+      customenchantments.tinker.others: true
+      customenchantments.add: true
+      customenchantments.spawn: true
+      customenchantments.remove: true
+      customenchantments.dust: true
+      customenchantments.scroll: true
+      customenchantments.reload: true
+      customenchantments.fix: true
+      customenchantments.randomgear: true
+      customenchantments.debug: true
+      customenchantments.proctest: true
+      customenchantments.bowdebug: true
+      customenchantments.nametag: true
+      customenchantments.book: true
+      customenchantments.bottle: true
+      customenchantments.convert: true
+      customenchantments.lostbook: true
+      customenchantments.check: true
+      customenchantments.crystal: true
+      customenchantments.slotcrystal: true
+      customenchantments.scrambler: true
+      customenchantments.gkitz.give: true
+      customenchantments.gkitz.reset: true
+      customenchantments.gkitz.use: true
+      customenchantments.reset: true
+      customenchantments.access: true
 
   customenchantments.admin:
     default: false

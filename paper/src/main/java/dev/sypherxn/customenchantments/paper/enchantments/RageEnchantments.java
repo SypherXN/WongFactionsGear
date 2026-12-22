@@ -21,6 +21,7 @@ import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBoo
 import dev.sypherxn.customenchantments.paper.support.SupportUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -74,7 +75,7 @@ public class RageEnchantments implements Listener {
         if (hit == null || en.isDead()) return;
 
         final Player damager = hit.attacker();
-        if (EventUtils.isIgnoredUUID(damager.getUniqueId())) return;
+        if (!Bukkit.isOwnedByCurrentRegion(damager) || EventUtils.isIgnoredUUID(damager.getUniqueId())) return;
         if (event.getDamager() instanceof AbstractArrow arrow) {
             if (EventUtils.isIgnoredUUID(arrow.getUniqueId())) return;
             if (!this.support.isCombatEnabled(arrow.getLocation())) return;
@@ -91,7 +92,8 @@ public class RageEnchantments implements Listener {
                     () -> EnchantUtils.isEventActive(CEnchantments.RAGE, damager, item, enchantments));
             if (rageHit != PacifySettings.RageHit.NONE) {
                 if (cePlayer.hasRage()) {
-                    cePlayer.getRageTask().cancel();
+                    final var task = cePlayer.getRageTask();
+                    if (task != null) task.cancel();
 
                     if (rageHit == PacifySettings.RageHit.GAIN) {
                         final double rageMax = this.customManager.getRageMaxLevel();
@@ -135,7 +137,7 @@ public class RageEnchantments implements Listener {
 
                         rageInformPlayer(damager, Messages.RAGE_COOLED_DOWN, 0f);
                     }
-                }.runDelayed(TuningConfig.classic().rage().decayTicks())); // Two seconds at 20 TPS.
+                }.runDelayed(TuningConfig.classic().rage().decayTicks()));
             }
         });
     }

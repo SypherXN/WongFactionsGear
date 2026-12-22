@@ -143,7 +143,6 @@ public final class DurabilityModule {
                 Math.max(0.0, ConfigParsers.parseFiniteDouble(config.get("floor"), 1.0, "floor", warn)),
                 ConfigParsers.parseSkipChance(config.get("skip-chance"), 0.0, "skip-chance", warn),
                 config.getBoolean("skip-elytra", true),
-                config.getBoolean("skip-shields", true),
                 List.copyOf(rules)
         );
         return new ReloadResult(true, rules.size(), skippedRules, null);

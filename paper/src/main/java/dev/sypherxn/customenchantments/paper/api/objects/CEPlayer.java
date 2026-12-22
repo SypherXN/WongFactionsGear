@@ -35,10 +35,10 @@ public class CEPlayer {
 
     private final UUID uuid;
     private final List<GkitCoolDown> gkitCoolDowns;
-    private Double rageMultiplier;
-    private boolean hasRage;
-    private int rageLevel;
-    private ScheduledTask rageTask;
+    private volatile Double rageMultiplier;
+    private volatile boolean hasRage;
+    private volatile int rageLevel;
+    private volatile ScheduledTask rageTask;
     private final ConcurrentHashMap<CEnchantments, Long> onCooldown = new ConcurrentHashMap<>();
     
     /**
@@ -79,28 +79,28 @@ public class CEPlayer {
                 if (kit.canAutoEquip()) {
                     switch (item.getType().toString().contains("_") ? item.getType().toString().toLowerCase().split("_")[1] : "No") {
                         case "helmet" -> {
-                            if (equipment.getHelmet().isEmpty()) break;
+                            if (isOccupied(equipment.getHelmet())) break;
 
                             equipment.setHelmet(item);
 
                             continue;
                         }
                         case "chestplate" -> {
-                            if (equipment.getChestplate().isEmpty()) break;
+                            if (isOccupied(equipment.getChestplate())) break;
 
                             equipment.setChestplate(item);
 
                             continue;
                         }
                         case "leggings" -> {
-                            if (equipment.getLeggings().isEmpty()) break;
+                            if (isOccupied(equipment.getLeggings())) break;
 
                             equipment.setLeggings(item);
 
                             continue;
                         }
                         case "boots" -> {
-                            if (equipment.getBoots().isEmpty()) break;
+                            if (isOccupied(equipment.getBoots())) break;
 
                             equipment.setBoots(item);
 
@@ -128,6 +128,10 @@ public class CEPlayer {
         });
     }
     
+    private static boolean isOccupied(final ItemStack armor) {
+        return armor != null && !armor.isEmpty();
+    }
+
     /**
      * If the player has permission to use the gkit.
      * @param kit The gkit you are checking.
@@ -222,16 +226,25 @@ public class CEPlayer {
         Calendar coolDown = Calendar.getInstance();
 
         for (String i : kit.getCooldown().toLowerCase().split(" ")) {
-            if (i.contains("d")) coolDown.add(Calendar.DATE, Integer.parseInt(i.replace("d", "")));
+            if (i.contains("d")) addCoolDownPart(coolDown, Calendar.DATE, i.replace("d", ""), kit);
 
-            if (i.contains("h")) coolDown.add(Calendar.HOUR, Integer.parseInt(i.replace("h", "")));
+            if (i.contains("h")) addCoolDownPart(coolDown, Calendar.HOUR, i.replace("h", ""), kit);
 
-            if (i.contains("m")) coolDown.add(Calendar.MINUTE, Integer.parseInt(i.replace("m", "")));
+            if (i.contains("m")) addCoolDownPart(coolDown, Calendar.MINUTE, i.replace("m", ""), kit);
 
-            if (i.contains("s")) coolDown.add(Calendar.SECOND, Integer.parseInt(i.replace("s", "")));
+            if (i.contains("s")) addCoolDownPart(coolDown, Calendar.SECOND, i.replace("s", ""), kit);
         }
 
         addCoolDown(new GkitCoolDown(kit, coolDown));
+    }
+
+    // A malformed config token is skipped instead of failing the whole kit claim.
+    private void addCoolDownPart(final Calendar coolDown, final int field, final String amount, final GKitz kit) {
+        try {
+            coolDown.add(field, Integer.parseInt(amount.trim()));
+        } catch (final NumberFormatException exception) {
+            this.plugin.getLogger().warning("Ignoring invalid cooldown value '" + amount + "' for gkit " + kit.getName());
+        }
     }
     
     /**

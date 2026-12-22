@@ -30,6 +30,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.persistence.PersistentDataType;
@@ -188,13 +189,14 @@ public class DustControlListener implements Listener {
 
     @EventHandler
     public void openDust(PlayerInteractEvent event) {
+        final EquipmentSlot hand = event.getHand();
+        if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) return;
+
         Player player = event.getPlayer();
 
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
-        if (openAnyHandDust(player, event, true)) return;
-
-        openAnyHandDust(player, event, false);
+        openAnyHandDust(player, event, hand == EquipmentSlot.HAND);
     }
 
     private boolean openAnyHandDust(final Player player, final PlayerInteractEvent event, final boolean mainHand) {

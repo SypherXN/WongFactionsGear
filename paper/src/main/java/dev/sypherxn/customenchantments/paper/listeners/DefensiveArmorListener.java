@@ -34,8 +34,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class DefensiveArmorListener implements Listener {
@@ -44,7 +46,7 @@ public class DefensiveArmorListener implements Listener {
     private final SupportUtils support = this.plugin.getPlatform().getSupport();
     private final EnchantmentBookSettings books = this.plugin.getStarter().getEnchantmentBookSettings();
     private final Map<UUID, Long> nextArrowHit = new ConcurrentHashMap<>();
-    private final Map<EntityDamageByEntityEvent, Integer> pendingArrowHits = new ConcurrentHashMap<>();
+    private final Map<EntityDamageByEntityEvent, Integer> pendingArrowHits = Collections.synchronizedMap(new WeakHashMap<>());
     private final Map<UUID, Long> lastEnderHeal = new ConcurrentHashMap<>();
 
     // The reload epoch this listener's per-player state was built under. A completed reload

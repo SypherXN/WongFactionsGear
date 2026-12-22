@@ -1,12 +1,14 @@
 package dev.durabilitymodifier;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.inventory.meta.ItemMeta;
 
 /**
- * One entry of the {@code rules} list in config.yml. A rule matches when every
+ * One entry of the {@code rules} list in durability.yml. A rule matches when every
  * field it specifies matches; unspecified fields are ignored.
  */
 public final class Rule {
@@ -38,30 +40,73 @@ public final class Rule {
         return this.maxLoss;
     }
 
+    public boolean matchesMaterial(Material type) {
+        return this.material == null || this.material == type;
+    }
+
+    public boolean needsName() {
+        return this.nameContains != null;
+    }
+
+    public boolean needsLore() {
+        return this.loreContains != null;
+    }
+
+    public static String extractPlainNameLower(ItemMeta meta) {
+        if (meta == null || !meta.hasCustomName()) {
+            return null;
+        }
+        Component name = meta.customName();
+        return name == null ? null : PLAIN.serialize(name).toLowerCase();
+    }
+
+    public static List<String> extractPlainLoreLower(ItemMeta meta) {
+        if (meta == null || !meta.hasLore()) {
+            return null;
+        }
+        var lore = meta.lore();
+        if (lore == null || lore.isEmpty()) {
+            return null;
+        }
+        List<String> lines = new ArrayList<>(lore.size());
+        for (Component line : lore) {
+            lines.add(PLAIN.serialize(line).toLowerCase());
+        }
+        return lines;
+    }
+
     public boolean matches(Material type, ItemMeta meta) {
+        String plainNameLower = this.nameContains != null ? extractPlainNameLower(meta) : null;
+        List<String> plainLoreLower = this.loreContains != null ? extractPlainLoreLower(meta) : null;
+        return matches(type, meta, plainNameLower, plainLoreLower);
+    }
+
+    public boolean matches(Material type, ItemMeta meta, String plainNameLower, List<String> plainLoreLower) {
         if (this.material != null && this.material != type) {
             return false;
         }
-        if (this.nameContains != null) {
-            if (meta == null || !meta.hasCustomName()) {
+        if (this.customModelData != null) {
+            if (meta == null || !hasCustomModelData(meta) || getCustomModelData(meta) != this.customModelData) {
                 return false;
             }
-            Component name = meta.customName();
-            if (name == null || !PLAIN.serialize(name).toLowerCase().contains(this.nameContains)) {
+        }
+        if (this.nameContains != null) {
+            if (plainNameLower == null || !plainNameLower.contains(this.nameContains)) {
                 return false;
             }
         }
         if (this.loreContains != null) {
-            if (meta == null || !meta.hasLore()) {
+            if (plainLoreLower == null) {
                 return false;
             }
-            var lore = meta.lore();
-            if (lore == null || lore.stream().noneMatch(line -> PLAIN.serialize(line).toLowerCase().contains(this.loreContains))) {
-                return false;
+            boolean found = false;
+            for (String line : plainLoreLower) {
+                if (line.contains(this.loreContains)) {
+                    found = true;
+                    break;
+                }
             }
-        }
-        if (this.customModelData != null) {
-            if (meta == null || !hasCustomModelData(meta) || getCustomModelData(meta) != this.customModelData) {
+            if (!found) {
                 return false;
             }
         }

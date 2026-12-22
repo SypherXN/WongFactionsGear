@@ -108,7 +108,7 @@ tasks {
         }
     }
 
-    configurations.all { //todo() FIX ME later, fucking forced dependencies, give me a fucking break
+    configurations.all { // Temporary forced versions for transitive dependency alignment.
         resolutionStrategy {
             force("org.apache.logging.log4j:log4j-bom:2.24.1")
             force("com.google.guava:guava:33.3.1-jre")

@@ -50,8 +50,9 @@ public class ShackleListener implements Listener {
 
         // Crossbow rockets don't expose their firing weapon through the projectile API.
         final ItemStack weapon = event.getBow();
-        if (weapon != null && !weapon.isEmpty()
-                && this.books.getEnchantments(weapon).containsKey(CEnchantments.SHACKLE.getEnchantment())) {
+        final var shackle = CEnchantments.SHACKLE.getEnchantment();
+        if (shackle != null && weapon != null && !weapon.isEmpty()
+                && this.books.getEnchantments(weapon).containsKey(shackle)) {
             firework.getPersistentDataContainer().set(this.fireworkWeapon, PersistentDataType.BYTE_ARRAY, weapon.serializeAsBytes());
         }
     }

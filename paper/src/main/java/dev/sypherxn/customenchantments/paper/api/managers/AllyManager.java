@@ -6,6 +6,7 @@ import dev.sypherxn.customenchantments.paper.api.objects.AllyMob;
 import dev.sypherxn.customenchantments.paper.api.objects.AllyMob.AllyType;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
@@ -19,13 +20,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class AllyManager {
 
     @NotNull
     private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
-    private final List<AllyMob> allyMobs = new ArrayList<>();
-    private final Map<UUID, List<AllyMob>> allyOwners = new HashMap<>();
+    private final List<AllyMob> allyMobs = new CopyOnWriteArrayList<>();
+    private final Map<UUID, List<AllyMob>> allyOwners = new ConcurrentHashMap<>();
     private final Map<AllyType, String> allyTypeNameCache = new HashMap<>();
     
     public void load() {
@@ -45,26 +48,20 @@ public class AllyManager {
         if (allyMob != null) {
             this.allyMobs.add(allyMob);
             UUID owner = allyMob.getOwner().getUniqueId();
-
-            if (this.allyOwners.containsKey(owner)) {
-                this.allyOwners.get(owner).add(allyMob);
-            } else {
-                List<AllyMob> allies = new ArrayList<>();
-                allies.add(allyMob);
-                this.allyOwners.put(owner, allies);
-            }
+            this.allyOwners.computeIfAbsent(owner, key -> new CopyOnWriteArrayList<>()).add(allyMob);
         }
     }
-    
+
     public void removeAllyMob(AllyMob allyMob) {
         if (allyMob != null) {
             this.allyMobs.remove(allyMob);
             UUID owner = allyMob.getOwner().getUniqueId();
+            List<AllyMob> allies = this.allyOwners.get(owner);
 
-            if (this.allyOwners.containsKey(owner)) {
-                this.allyOwners.get(owner).remove(allyMob);
+            if (allies != null) {
+                allies.remove(allyMob);
 
-                if (this.allyOwners.get(owner).isEmpty()) this.allyOwners.remove(owner);
+                if (allies.isEmpty()) this.allyOwners.remove(owner, allies);
             }
         }
     }
@@ -78,14 +75,14 @@ public class AllyManager {
                     new FoliaScheduler(this.plugin, null, entity) {
                         @Override
                         public void run() {
-                            entity.remove();;
+                            entity.remove();
                         }
                     }.runNextTick();
                 } catch (final IllegalPluginAccessException ignored) {
                     // Called from onDisable: the plugin is already disabled, so the
                     // scheduler refuses new work. Remove the ally directly instead of
                     // aborting the rest of the shutdown.
-                    entity.remove();
+                    if (Bukkit.isOwnedByCurrentRegion(entity)) entity.remove();
                 }
             }
 
@@ -112,11 +109,14 @@ public class AllyManager {
     }
 
     public void setEnemy(final Player owner, final Entity enemy) {
-        this.allyOwners.getOrDefault(owner.getUniqueId(), new ArrayList<>()).forEach(ally -> {
+        if (!(enemy instanceof LivingEntity livingEnemy)) return;
+
+        this.allyOwners.getOrDefault(owner.getUniqueId(), List.of()).forEach(ally -> {
             new FoliaScheduler(this.plugin, null, ally.getAlly()) {
                 @Override
                 public void run() {
-                    ally.attackEnemy((LivingEntity) enemy);
+                    if (!Bukkit.isOwnedByCurrentRegion(livingEnemy) || !livingEnemy.isValid() || livingEnemy.isDead()) return;
+                    ally.attackEnemy(livingEnemy);
                 }
             }.runNextTick();
         });
@@ -127,26 +127,22 @@ public class AllyManager {
     }
     
     public boolean isAlly(Player player, Entity livingEntity) {
-        if (isAllyMob(livingEntity)) return isAlly(player, getAllyMob(livingEntity));
-
-        return false;
+        final AllyMob ally = getAllyMob(livingEntity);
+        return ally != null && isAlly(player, ally);
     }
     
     public boolean isAlly(Player player, AllyMob ally) {
-        return ally.getOwner().getUniqueId() == player.getUniqueId();
+        return ally.getOwner().getUniqueId().equals(player.getUniqueId());
     }
     
     public boolean isAllyMob(Entity livingEntity) {
-        for (AllyMob ally : this.allyMobs) {
-            if (ally.getAlly().getUniqueId() == livingEntity.getUniqueId()) return true;
-        }
-
-        return false;
+        return getAllyMob(livingEntity) != null;
     }
     
     public AllyMob getAllyMob(Entity livingEntity) {
+        final UUID id = livingEntity.getUniqueId();
         for (AllyMob ally : this.allyMobs) {
-            if (ally.getAlly().getUniqueId() == livingEntity.getUniqueId()) return ally;
+            if (ally.getAlly().getUniqueId().equals(id)) return ally;
         }
 
         return null;

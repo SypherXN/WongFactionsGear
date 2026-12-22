@@ -241,6 +241,7 @@ public class SwordEnchantments implements Listener {
         if (isDebuffActive(CEnchantments.PARALYZE, damager, item, enchantments, shortDebuffTicks, debuffTargetReady)) {
 
             for (LivingEntity entity : this.methods.getNearbyLivingEntities(paralyze.radius(), damager)) {
+                if (!Bukkit.isOwnedByCurrentRegion(entity)) continue;
                 EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(entity, EntityDamageEvent.DamageCause.MAGIC, DamageSource.builder(DamageType.INDIRECT_MAGIC).withDirectEntity(damager).build(), paralyze.damageHp());
                 this.methods.entityEvent(damager, entity, damageByEntityEvent);
             }

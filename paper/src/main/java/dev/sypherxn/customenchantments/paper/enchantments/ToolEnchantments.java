@@ -80,7 +80,6 @@ public class ToolEnchantments implements Listener {
         final boolean empty = item.isEmpty();
 
         boolean unbreakable = false;
-        boolean applicable = false;
         boolean liveHand = false;
 
         if (owned && !empty) {
@@ -96,7 +95,6 @@ public class ToolEnchantments implements Listener {
             if (!hasPayload) return false;
 
             unbreakable = item.hasData(DataComponentTypes.UNBREAKABLE);
-            applicable = reforged != null;
 
             // Either hand. Paper returns different Bukkit mirrors for the same live stack, so compare the
             // underlying stack by identity: value equality would also match an identical stack that is not held.
@@ -105,7 +103,7 @@ public class ToolEnchantments implements Listener {
                     CraftItemStack.unwrap(player.getInventory().getItemInOffHand()));
         }
 
-        if (!ToolEnchantLogic.reforgedMayRoll(SyntheticHit.isBleedTick(), owned, empty, unbreakable, applicable, liveHand)) return false;
+        if (!ToolEnchantLogic.reforgedMayRoll(SyntheticHit.isBleedTick(), owned, empty, unbreakable, true, liveHand)) return false;
 
         return EnchantUtils.isEventActive(CEnchantments.REFORGED, player, item,
                 enchantments == null ? books.getEnchantments(item) : enchantments);

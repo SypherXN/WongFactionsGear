@@ -16,7 +16,6 @@ Embedded armor-durability scaling module wired into `CustomEnchantments` (`Durab
 | `floor` | `1.0` | Minimum wear before final cap/rounding, clamped to `>= 0`. |
 | `skip-chance` | `0.0` | Probability in `[0, 1]` to skip durability loss completely. |
 | `skip-elytra` | `true` | Elytra is only eligible when `false`. |
-| `skip-shields` | `true` | Shields are never eligible even when `false`. |
 | `rules` | `[]` | List of conditional modifier rules (see below). |
 
 ### Rules

@@ -107,7 +107,6 @@ public class ArmorEnchantments implements Listener {
 
     private final SupportUtils support = this.platform.getSupport();
 
-    private final VanishSupport vanishSupport = this.support.getVanishSupport();
 
     @NotNull
     private final Starter starter = this.plugin.getStarter();
@@ -772,15 +771,20 @@ public class ArmorEnchantments implements Listener {
                 if (Bukkit.isOwnedByCurrentRegion(damager)
                         && stormcaller.claim(this.stormcallerCooldowns, stormWearer, System.nanoTime())) {
                     Entity lightning = this.methods.lightning(damager);
+                    boolean hitDamager = false;
 
                     for (LivingEntity en : this.methods.getNearbyLivingEntities(stormcaller.radius(), player)) {
                         if (!Bukkit.isOwnedByCurrentRegion(en)) continue;
+                        if (en.getUniqueId().equals(damager.getUniqueId())) hitDamager = true;
 
                         EntityDamageEvent damageByEntityEvent = new EntityDamageEvent(en, DamageCause.LIGHTNING, DamageSource.builder(DamageType.LIGHTNING_BOLT).withCausingEntity(player).withDirectEntity(lightning).build(), stormcaller.damageHp());
                         this.methods.entityEvent(player, en, damageByEntityEvent);
                     }
 
-                    damager.damage(stormcaller.damageHp());
+                    if (!hitDamager && Bukkit.isOwnedByCurrentRegion(damager) && damager.isValid() && !damager.isDead()) {
+                        EntityDamageEvent damagerEvent = new EntityDamageEvent(damager, DamageCause.LIGHTNING, DamageSource.builder(DamageType.LIGHTNING_BOLT).withCausingEntity(player).withDirectEntity(lightning).build(), stormcaller.damageHp());
+                        this.methods.entityEvent(player, damager, damagerEvent);
+                    }
                 }
             }
         }
@@ -1025,7 +1029,8 @@ public class ArmorEnchantments implements Listener {
 
         // The wearer's own side of the gate, including the aura roll and its cooldown, is read
         // here, on the thread that fired the event. Only the other player's side is deferred.
-        if (this.vanishSupport.isVanished(player) || !player.canSee(other)) return;
+        final VanishSupport vanishSupport = this.support.getVanishSupport();
+        if ((vanishSupport != null && vanishSupport.isVanished(player)) || !player.canSee(other)) return;
         if (!EnchantUtils.isAuraActive(player, enchant, enchantments)) return;
         final var settings = TuningConfig.fork().auras().get(enchant.getName());
         if (settings == null) return;
@@ -1036,7 +1041,8 @@ public class ArmorEnchantments implements Listener {
 
             if (!other.canSee(player) || !player.hasLineOfSight(other) || !other.hasLineOfSight(player)) return;
 
-            if (this.vanishSupport.isVanished(other)) return;
+            final VanishSupport currentVanish = this.support.getVanishSupport();
+            if (currentVanish != null && currentVanish.isVanished(other)) return;
 
             if (!this.support.isCombatEnabled(other.getLocation()) || this.support.isFriendly(player, other) || this.methods.hasPermission(other, "bypass.aura", false)) return;
 
@@ -1085,8 +1091,11 @@ public class ArmorEnchantments implements Listener {
 
             if (EnchantUtils.isEventActive(CEnchantments.RECOVER, player, item, enchantments)) {
                 final var recover = TuningConfig.fork().recover();
-                killer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, recover.absorption().durationTicks(), recover.absorption().amplifier()));
-                killer.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, recover.regeneration().durationTicks(), recover.regeneration().amplifier()));
+                runOnOwner(killer, () -> {
+                    if (!killer.isOnline() || killer.isDead()) return;
+                    killer.addPotionEffect(new PotionEffect(PotionEffectType.ABSORPTION, recover.absorption().durationTicks(), recover.absorption().amplifier()));
+                    killer.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, recover.regeneration().durationTicks(), recover.regeneration().amplifier()));
+                });
             }
         }
     }

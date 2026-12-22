@@ -70,13 +70,11 @@ public final class ExplosionHelper {
     public static double explode(final Player source, final Location impact, final List<Blast> blasts,
                                  final LivingEntity directTarget, final double arrowDamage, final SupportUtils support,
                                  final Predicate<LivingEntity> included) {
-        final boolean combat = support.isCombatEnabled(impact);
-
         if (blasts.isEmpty() || SyntheticHit.isSynthetic() || !Bukkit.isOwnedByCurrentRegion(source)
                 || !Bukkit.isOwnedByCurrentRegion(impact)) {
             return arrowDamage;
         }
-        if (!source.isOnline() || EventUtils.isIgnoredUUID(source.getUniqueId()) || !combat) {
+        if (!source.isOnline() || EventUtils.isIgnoredUUID(source.getUniqueId()) || !support.isCombatEnabled(impact)) {
             return arrowDamage;
         }
 
@@ -103,8 +101,13 @@ public final class ExplosionHelper {
         hits.bystanders().forEach((target, hit) -> {
             // A plugin handling a previous hit may have moved or removed a later target.
             if (!eligible(source, target, world, support, included)) return;
-            ignite(target, hit.fireTicks());
-            if (hit.damageHp() > 0.0) SyntheticHit.damageBlast(source, target, hit.damageHp());
+            if (hit.damageHp() > 0.0) {
+                if (SyntheticHit.damageBlast(source, target, hit.damageHp()) && Bukkit.isOwnedByCurrentRegion(target)) {
+                    ignite(target, hit.fireTicks());
+                }
+            } else {
+                ignite(target, hit.fireTicks());
+            }
         });
         // Bow/armor follow-up: expose the folded blast component on the arrow event, not as a second hit.
         return hits.arrowDamage(arrowDamage);

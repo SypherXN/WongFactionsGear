@@ -37,9 +37,6 @@ public final class GearSetsService {
     /** Short enough that it expires on its own soon after the set is removed. */
     static final int PULSE_DURATION_TICKS = 120;
 
-    private static final List<EquipmentSlot> SLOTS =
-            List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-
     private final Plugin plugin;
     private final SetConfig config;
     private final NamespacedKey setKey;
@@ -84,31 +81,43 @@ public final class GearSetsService {
     /** Direct armour read used by combat and debug; never consults the cached active state. */
     public GearSet setFor(Player player) {
         PlayerInventory inventory = player.getInventory();
-        ItemStack[] worn = {
-                inventory.getHelmet(), inventory.getChestplate(),
-                inventory.getLeggings(), inventory.getBoots()
-        };
-        SetDetector.Tag[] tags = new SetDetector.Tag[4];
-        for (int i = 0; i < worn.length; i++) {
-            tags[i] = tagsOf(worn[i]);
-
-            // Stop at the first piece that cannot be part of a set instead of inspecting all slots.
-            if (tags[i] == null || tags[i].set() == null || tags[i].set().isBlank()
-                    || tags[i].piece() == null || tags[i].piece().isBlank()) {
-                return null;
-            }
+        ItemStack helmet = inventory.getHelmet();
+        SetDetector.Tag helmetTag = tagsOf(helmet);
+        if (!hasRequiredTags(helmetTag)) {
+            return null;
         }
-        String id = SetDetector.resolve(tags[0], tags[1], tags[2], tags[3]);
+        ItemStack chest = inventory.getChestplate();
+        SetDetector.Tag chestTag = tagsOf(chest);
+        if (!hasRequiredTags(chestTag)) {
+            return null;
+        }
+        ItemStack legs = inventory.getLeggings();
+        SetDetector.Tag legsTag = tagsOf(legs);
+        if (!hasRequiredTags(legsTag)) {
+            return null;
+        }
+        ItemStack boots = inventory.getBoots();
+        SetDetector.Tag bootsTag = tagsOf(boots);
+        if (!hasRequiredTags(bootsTag)) {
+            return null;
+        }
+        String id = SetDetector.resolve(helmetTag, chestTag, legsTag, bootsTag);
         GearSet set = id == null ? null : config.sets().get(id);
         if (set == null) {
             return null;
         }
-        for (int i = 0; i < worn.length; i++) {
-            if (worn[i].getType() != set.pieces().get(SLOTS.get(i)).material()) {
-                return null;
-            }
+        if (helmet.getType() != set.pieces().get(EquipmentSlot.HEAD).material()
+                || chest.getType() != set.pieces().get(EquipmentSlot.CHEST).material()
+                || legs.getType() != set.pieces().get(EquipmentSlot.LEGS).material()
+                || boots.getType() != set.pieces().get(EquipmentSlot.FEET).material()) {
+            return null;
         }
         return set;
+    }
+
+    private static boolean hasRequiredTags(SetDetector.Tag tag) {
+        return tag != null && tag.set() != null && !tag.set().isBlank()
+                && tag.piece() != null && !tag.piece().isBlank();
     }
 
     /** Re-evaluates the four armour slots; state changes are idempotent. */

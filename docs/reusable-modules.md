@@ -87,7 +87,7 @@ All three namespaces coexist safely on the same `ItemStack`.
 - **Proc & permission gate:** `EnchantUtils.isEventActive(...)` (checks active state + `ProcTest` bypass + deny permission + `CEnchantments.chanceSuccessful` + cancellable `EnchantmentUseEvent` + `ProcNotify`). `EnchantUtils.isAuraActive` adds a 3s per-enchant cooldown.
 - **Cooldown convention:** `api/utils/Cooldowns.java` provides a monotonic millisecond clock, inclusive readiness and atomic claims. Settings define timing; the listener owns storage and decides what survives reload or reconnect. Keep clock units consistent and leave staged hit reservations and success-only commits in their own paths.
 - **Testing & feedback:** `ProcTest` (atomic forced-proc toggle) and `ProcNotify` (`OFF`/`ACTIONBAR`/`CHAT`, 100ms dedupe).
-- **Visuals:** `Methods.spawnExplodeParticles`, `Methods.fireWork`, `Methods.playItemBreak`, and `GearSetsModule.spawnAura` (feet-level `DUST` or configured particle). *(Note: `dev/gearsets/visual/GlowManager.java` is a comment-only placeholder; scoreboard glow is intentionally omitted to avoid name-tag team conflicts.)*
+- **Visuals:** `Methods.spawnExplodeParticles`, `Methods.fireWork`, `Methods.playItemBreak`, and `GearSetsModule.spawnAura` (feet-level `DUST` or configured particle). *(Scoreboard glow is intentionally omitted to avoid name-tag team conflicts.)*
 
 ---
 

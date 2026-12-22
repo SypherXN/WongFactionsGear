@@ -5,10 +5,13 @@ import dev.gearsets.config.GearSet;
 import dev.gearsets.logic.DamageMath;
 import dev.gearsets.logic.MobRewards;
 import dev.gearsets.service.GearSetsService;
+import dev.sypherxn.customenchantments.paper.api.utils.EventUtils;
 import dev.sypherxn.customenchantments.paper.api.utils.HitAccumulator;
+import dev.sypherxn.customenchantments.paper.api.utils.SyntheticHit;
 import io.papermc.paper.event.entity.EntityEquipmentChangedEvent;
 import io.papermc.paper.event.entity.EntityKnockbackEvent;
 import com.destroystokyo.paper.event.player.PlayerArmorChangeEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.AbstractArrow;
@@ -83,10 +86,18 @@ public final class GearSetsListeners implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
+        if (SyntheticHit.isBleedTick() || EventUtils.isIgnoredEvent(event)) {
+            return;
+        }
         Player attacker = resolveAttacker(event.getDamager());
+        boolean attackerOwned = attacker != null && Bukkit.isOwnedByCurrentRegion(attacker);
+        if (attackerOwned && EventUtils.isIgnoredUUID(attacker.getUniqueId())) {
+            return;
+        }
 
         if (event.getEntity() instanceof Player victim) {
-            GearSet victimSet = service.setFor(victim);
+            boolean victimOwned = Bukkit.isOwnedByCurrentRegion(victim);
+            GearSet victimSet = victimOwned ? service.setFor(victim) : null;
             double taken = victimSet == null ? 0.0 : victimSet.effects().damageTaken();
             if (attacker == null || attacker == victim) {
                 // Mob hits and self-hits still get the victim's reduction, but no attacker bonus.
@@ -96,7 +107,7 @@ public final class GearSetsListeners implements Listener {
                 }
                 return;
             }
-            GearSet attackerSet = service.setFor(attacker);
+            GearSet attackerSet = attackerOwned ? service.setFor(attacker) : null;
             if (attackerSet == null && victimSet == null) {
                 return;
             }
@@ -117,7 +128,7 @@ public final class GearSetsListeners implements Listener {
             HitAccumulator.clampNonNegative(event);
             return;
         }
-        if (attacker != null && event.getEntity() instanceof Mob) {
+        if (attackerOwned && event.getEntity() instanceof Mob) {
             GearSet attackerSet = service.setFor(attacker);
             if (attackerSet == null) {
                 return;

@@ -97,10 +97,31 @@ class GearSetsFoliaSafetyTest {
 
         assertTrue(source.contains("item.getPersistentDataContainer()"), "reads the Paper PDC view directly");
         assertFalse(source.contains("getItemMeta()"), "no ItemMeta copy per slot");
-        assertTrue(source.contains("if (tags[i] == null || tags[i].set() == null || tags[i].set().isBlank()"),
-                "setFor returns early at the first piece missing required tags");
-        assertTrue(source.indexOf("if (tags[i] == null") < source.indexOf("SetDetector.resolve("),
+        assertTrue(source.contains("if (!hasRequiredTags(helmetTag))"),
+                "setFor returns early when helmet is missing required tags");
+        assertTrue(source.contains("if (!hasRequiredTags(chestTag))"),
+                "setFor returns early when chestplate is missing required tags");
+        assertTrue(source.contains("if (!hasRequiredTags(legsTag))"),
+                "setFor returns early when leggings are missing required tags");
+        assertTrue(source.contains("if (!hasRequiredTags(bootsTag))"),
+                "setFor returns early when boots are missing required tags");
+        assertTrue(source.indexOf("hasRequiredTags(") < source.indexOf("SetDetector.resolve("),
                 "the early exit happens before resolution");
+    }
+
+    @Test
+    void onDamageChecksSyntheticBleedIgnoredAndRegionOwnership() throws IOException {
+        final String source = read(LISTENERS);
+        final int start = source.indexOf("public void onDamage(EntityDamageByEntityEvent event)");
+        assertTrue(start >= 0);
+        final String body = source.substring(start, source.indexOf("\n    }\n", start));
+
+        assertTrue(body.contains("SyntheticHit.isBleedTick()"), "skips bleed tick synthetic hits");
+        assertTrue(body.contains("EventUtils.isIgnoredEvent(event)"), "skips ignored events");
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(attacker)"),
+                "checks region ownership for attacker");
+        assertTrue(body.contains("Bukkit.isOwnedByCurrentRegion(victim)"),
+                "checks region ownership for victim");
     }
 
     @Test

@@ -3,6 +3,7 @@ package dev.sypherxn.customenchantments.paper.controllers;
 import dev.sypherxn.customenchantments.paper.CustomEnchantments;
 import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
+import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
@@ -15,6 +16,7 @@ import java.util.logging.Level;
 public class BossBarController {
 
     private final ConcurrentHashMap<UUID, BossBar> bossBars = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, ScheduledTask> removalTasks = new ConcurrentHashMap<>();
     private final CustomEnchantments plugin;
 
     public BossBarController(CustomEnchantments plugin) {
@@ -52,12 +54,19 @@ public class BossBarController {
 
         if (previous != null) return previous;
 
-        new FoliaScheduler(this.plugin, null, player) {
+        // A stale timer must never remove a bar created after the one it was set for.
+        final ScheduledTask removal = new FoliaScheduler(this.plugin, null, player) {
             @Override
             public void run() {
-                removeBossBar(player);
+                if (bossBars.get(uuid) == bossBar) removeBossBar(player);
             }
         }.runDelayed(600L);
+
+        if (removal != null) {
+            final ScheduledTask old = removalTasks.put(uuid, removal);
+
+            if (old != null) old.cancel();
+        }
 
         return bossBar;
     }
@@ -96,6 +105,10 @@ public class BossBarController {
      * @param player the {@link Player} whose boss bar you wish to remove
      */
     public void removeBossBar(Player player) {
+        final ScheduledTask removal = removalTasks.remove(player.getUniqueId());
+
+        if (removal != null) removal.cancel();
+
         final BossBar bossBar = bossBars.remove(player.getUniqueId());
 
         if (bossBar != null && player.isOnline()) player.hideBossBar(bossBar);
@@ -122,6 +135,9 @@ public class BossBarController {
             }
         } finally {
             bossBars.clear();
+
+            removalTasks.values().forEach(ScheduledTask::cancel);
+            removalTasks.clear();
         }
     }
 }

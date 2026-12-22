@@ -10,6 +10,7 @@ import dev.sypherxn.customenchantments.paper.api.enums.keys.FileKeys;
 import dev.sypherxn.customenchantments.paper.api.enums.pdc.DataKeys;
 import dev.sypherxn.customenchantments.paper.api.objects.CEBook;
 import dev.sypherxn.customenchantments.paper.api.builders.ItemBuilder;
+import dev.sypherxn.customenchantments.paper.api.utils.ColorUtils;
 import dev.sypherxn.customenchantments.paper.controllers.settings.EnchantmentBookSettings;
 import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import org.bukkit.Material;
@@ -27,6 +28,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -36,14 +38,14 @@ public class TinkererMenu extends InventoryBuilder {
         super(player, size, title);
     }
 
-    private final FileConfiguration configuration = FileKeys.TINKER.getConfiguration();
-
     @Override
     public InventoryBuilder build() {
-        final ItemStack button = new ItemBuilder().setMaterial(this.configuration.getString("Settings.TradeButton-Type", "RED_STAINED_GLASS_PANE"))
-                .setName(this.configuration.getString("Settings.TradeButton", "&eClick to accept the trade"))
-                .setLore(this.configuration.getStringList("Settings.TradeButton-Lore"))
-                .setItemModel(this.configuration.getString("Settings.TradeButton-Model.Namespace", ""), this.configuration.getString("Settings.TradeButton-Model.Key", ""))
+        final FileConfiguration configuration = FileKeys.TINKER.getConfiguration();
+
+        final ItemStack button = new ItemBuilder().setMaterial(configuration.getString("Settings.TradeButton-Type", "RED_STAINED_GLASS_PANE"))
+                .setName(configuration.getString("Settings.TradeButton", "&eClick to accept the trade"))
+                .setLore(configuration.getStringList("Settings.TradeButton-Lore"))
+                .setItemModel(configuration.getString("Settings.TradeButton-Model.Namespace", ""), configuration.getString("Settings.TradeButton-Model.Key", ""))
                 .addKey(DataKeys.trade_button.getNamespacedKey(), "").build();
 
         getInventory().setItem(0, button);
@@ -58,14 +60,10 @@ public class TinkererMenu extends InventoryBuilder {
 
     public static class TinkererListener implements Listener {
 
-        private final FileConfiguration configuration = FileKeys.TINKER.getConfiguration();
-
         @NotNull
         private final CustomEnchantments plugin = JavaPlugin.getPlugin(CustomEnchantments.class);
 
         private final CurrencyAPI api = this.plugin.getStarter().getCurrencyAPI();
-
-        private final Map<Integer, Integer> slots = TinkererManager.getSlots();
 
         @EventHandler
         public void onExperienceUse(PlayerInteractEvent event) {
@@ -73,9 +71,16 @@ public class TinkererMenu extends InventoryBuilder {
 
             Player player = event.getPlayer();
 
-            if (TinkererManager.useExperience(player, event, true, this.configuration)) return;
+            final FileConfiguration configuration = FileKeys.TINKER.getConfiguration();
 
-            TinkererManager.useExperience(player, event, false, this.configuration);
+            if (TinkererManager.useExperience(player, event, true, configuration)) return;
+
+            TinkererManager.useExperience(player, event, false, configuration);
+        }
+
+        // Hands an item back, dropping whatever does not fit.
+        private static void giveBack(final Player player, final ItemStack item) {
+            player.getInventory().addItem(item).values().forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
         }
 
         @NotNull
@@ -95,16 +100,19 @@ public class TinkererMenu extends InventoryBuilder {
 
             Inventory inventory = holder.getInventory();
             Inventory topInventory = player.getOpenInventory().getTopInventory();
-            Inventory bottomInventory = player.getOpenInventory().getBottomInventory();
+
+            final FileConfiguration configuration = FileKeys.TINKER.getConfiguration();
+            final Map<Integer, Integer> slots = TinkererManager.getSlots();
 
             // Recycling things.
             if (current.getPersistentDataContainer().has(DataKeys.trade_button.getNamespacedKey())) {
                 int total = 0;
                 boolean toggle = false;
 
-                final Currency currency = Currency.getCurrency(this.configuration.getString("Settings.Currency", "Vault"));
+                final List<ItemStack> paidItems = new ArrayList<>();
+                final Currency currency = Currency.getCurrency(configuration.getString("Settings.Currency", "Vault"));
 
-                for (Map.Entry<Integer, Integer> slot : this.slots.entrySet()) {
+                for (Map.Entry<Integer, Integer> slot : slots.entrySet()) {
                     ItemStack reward = inventory.getItem(slot.getValue());
 
                     if (reward != null) {
@@ -113,9 +121,10 @@ public class TinkererMenu extends InventoryBuilder {
                         // Vault pays equipment in currency. A book's reward is the dust itself, so
                         // hand it back instead of letting the previewed dust vanish with the book.
                         if (currency == Currency.VAULT && source != null && !this.enchantmentBookSettings.isEnchantmentBook(source)) {
-                            total = TinkererManager.getTotalXP(source, this.configuration);
+                            total += TinkererManager.getTotalXP(source, configuration);
+                            paidItems.add(source);
                         } else {
-                            bottomInventory.addItem(reward).values().forEach(item -> player.getWorld().dropItem(player.getLocation(), item));
+                            giveBack(player, reward);
                         }
 
                         toggle = true;
@@ -127,8 +136,13 @@ public class TinkererMenu extends InventoryBuilder {
 
                 player.closeInventory();
 
-                if (total != 0) {
-                    this.api.giveCurrency(player, currency, total);
+                // A failed payout (no Vault, rejected deposit) must not eat the items.
+                if (total != 0 && !this.api.tryGiveCurrency(player, currency, total)) {
+                    paidItems.forEach(item -> giveBack(player, item));
+
+                    player.sendMessage(ColorUtils.getPrefix("&cThe payout failed, so your items were returned."));
+
+                    return;
                 }
 
                 if (toggle) player.sendMessage(Messages.TINKER_SOLD_MESSAGE.getMessage());
@@ -148,8 +162,8 @@ public class TinkererMenu extends InventoryBuilder {
 
                 if (event.getClickedInventory() == topInventory) { // Clicking in the tinkers.
                     event.setCurrentItem(null);
-                    bottomInventory.addItem(current);
-                    inventory.setItem(this.slots.get(event.getRawSlot()), null);
+                    giveBack(player, current);
+                    inventory.setItem(slots.get(event.getRawSlot()), null);
                 } else { // Clicking in their inventory.
                     if (!hasRoomFor(player, current, topInventory)) return;
 
@@ -162,7 +176,7 @@ public class TinkererMenu extends InventoryBuilder {
 
                     // Only take the book once its reward exists, so a bad value cannot eat it.
                     event.setCurrentItem(null);
-                    inventory.setItem(this.slots.get(inventory.firstEmpty()), dust);
+                    inventory.setItem(slots.get(inventory.firstEmpty()), dust);
                     inventory.setItem(inventory.firstEmpty(), current);
                 }
 
@@ -171,25 +185,25 @@ public class TinkererMenu extends InventoryBuilder {
                 return;
             }
 
-            int totalXP = TinkererManager.getTotalXP(current, this.configuration);
+            int totalXP = TinkererManager.getTotalXP(current, configuration);
 
             if (totalXP > 0) {
                 // Adding an item.
                 if (event.getClickedInventory() == topInventory) { // Clicking in the tinkers.
-                    if (this.slots.containsKey(event.getRawSlot())) {
+                    if (slots.containsKey(event.getRawSlot())) {
                         event.setCurrentItem(null);
-                        player.getInventory().addItem(current);
-                        inventory.setItem(this.slots.get(event.getRawSlot()), null);
+                        giveBack(player, current);
+                        inventory.setItem(slots.get(event.getRawSlot()), null);
                     }
                 } else {
                     // Clicking in their inventory.
                     if (!hasRoomFor(player, current, topInventory)) return;
 
-                    final ItemStack bottle = TinkererManager.getXPBottle(String.valueOf(totalXP), this.configuration);
+                    final ItemStack bottle = TinkererManager.getXPBottle(String.valueOf(totalXP), configuration);
 
                     // Only take the item once its reward exists.
                     event.setCurrentItem(null);
-                    inventory.setItem(this.slots.get(inventory.firstEmpty()), bottle);
+                    inventory.setItem(slots.get(inventory.firstEmpty()), bottle);
                     inventory.setItem(inventory.firstEmpty(), current);
                 }
 
@@ -224,7 +238,7 @@ public class TinkererMenu extends InventoryBuilder {
                 public void run() {
                     final Inventory inventory = holder.getInventory();
 
-                    for (final int slot : slots.keySet()) {
+                    for (final int slot : TinkererManager.getSlots().keySet()) {
                         final ItemStack item = inventory.getItem(slot);
 
                         if (item == null || item.isEmpty()) continue;

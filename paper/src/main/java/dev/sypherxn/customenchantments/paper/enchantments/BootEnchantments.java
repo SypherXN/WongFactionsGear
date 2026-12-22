@@ -76,9 +76,12 @@ public class BootEnchantments implements Listener {
         if (!this.wingsManager.isWingsEnabled() || !event.hasChangedBlock()) return;
 
         Player player = event.getPlayer();
-        boolean isFlying = player.isFlying(); // TODO implement single method for all enchantment checks. #EnchantUtils
+        final var boots = player.getEquipment().getBoots();
+        if (!ArmorPieces.hasEnchantData(boots)) return;
 
-        if (this.enchantmentBookSettings.getEnchantments(player.getEquipment().getBoots()).containsKey(CEnchantments.WINGS.getEnchantment())) {
+        boolean isFlying = player.isFlying();
+
+        if (this.enchantmentBookSettings.getEnchantments(boots).containsKey(CEnchantments.WINGS.getEnchantment())) {
             if (WingsUtils.canFly(player)) {
                 player.setAllowFlight(true);
             } else {
@@ -95,7 +98,7 @@ public class BootEnchantments implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
 
@@ -110,7 +113,7 @@ public class BootEnchantments implements Listener {
         this.wingsManager.addFlyingPlayer(player);
     }
 
-    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerLeave(PlayerQuitEvent event) {
         Player player = event.getPlayer();
 

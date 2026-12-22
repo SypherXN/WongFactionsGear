@@ -30,7 +30,7 @@ Embedded full-armor set bonus module wired into `CustomEnchantments` (`GearSetsM
 - `display.color` — required hex color.
 - `particles.enabled` (`true`), `particles.type` (`DUST`, unknown falls back to `DUST`), `particles.count` (`8`, clamped `[0, 200]`), `particles.interval-ticks` (`10`, clamped `[10, 1200]`).
 - `leather-tint` (`false`), `item-name-color` (`true`).
-- Scoreboard glow (`GlowManager`) is intentionally absent.
+- Scoreboard glow is intentionally absent.
 
 ### Bundled Sets (`sets.yml`)
 

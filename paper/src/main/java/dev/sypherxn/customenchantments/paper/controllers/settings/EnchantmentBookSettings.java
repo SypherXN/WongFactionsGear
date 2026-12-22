@@ -315,13 +315,6 @@ public class EnchantmentBookSettings {
     }
 
     /**
-     * Loads in all config options.
-     */
-    public synchronized void populateMaps() {
-        this.registry = new Registry(this.registry.enchantments(), List.copyOf(buildCategories(rarities())));
-    }
-
-    /**
      * @return The vocabulary one load reads both files with.
      */
     public TuningConfig.Rarities rarities() {
@@ -435,7 +428,11 @@ public class EnchantmentBookSettings {
     public int getLevel(@NotNull final ItemStack item, @NotNull final CEnchantment enchant) {
         final String data = item.getPersistentDataContainer().get(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING);
 
-        int level = data == null ? 0 : Enchant.fromJson(data).getLevel(enchant.getName());
+        final Enchant stored = data == null ? null : Enchant.fromJson(data);
+        final Integer storedLevel = stored == null ? null : stored.getLevel(enchant.getName());
+
+        // Absent enchant (or an unreadable payload) is level 0; never unbox a null.
+        int level = storedLevel == null ? 0 : storedLevel;
 
         if (!useUnsafeEnchantments() && level > enchant.getMaxLevel()) level = enchant.getMaxLevel();
 
@@ -512,13 +509,11 @@ public class EnchantmentBookSettings {
     public void removeEnchantments(@NotNull ItemStack itemStack, @NotNull List<CEnchantment> enchants) {
         final PersistentDataContainerView view = itemStack.getPersistentDataContainer();
 
-        final Enchant data;
+        final boolean hadKey = view.has(DataKeys.enchantments.getNamespacedKey());
 
-        if (view.has(DataKeys.enchantments.getNamespacedKey())) {
-            data = Enchant.fromJson(view.get(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING));
-        } else {
-            data = new Enchant(new HashMap<>());
-        }
+        // An empty, invalid or "null" payload parses to null; treat it as nothing stored.
+        final Enchant parsed = hadKey ? Enchant.fromJson(view.get(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING)) : null;
+        final Enchant data = parsed != null ? parsed : new Enchant(new HashMap<>());
 
         final List<Component> lore = itemStack.lore();
         boolean loreChanged = false;
@@ -530,10 +525,14 @@ public class EnchantmentBookSettings {
             itemStack.setData(DataComponentTypes.LORE, ItemLore.lore().addLines(lore).build());
         }
 
-        if (data.isEmpty() && view.has(DataKeys.enchantments.getNamespacedKey())) {
-            itemStack.editPersistentDataContainer(container -> {
-                container.remove(DataKeys.enchantments.getNamespacedKey());
-            });
+        if (data.isEmpty()) {
+            // Never write an empty payload: it would stamp an item that never had the key
+            // and stop it stacking. Only drop the key when it was there.
+            if (hadKey) {
+                itemStack.editPersistentDataContainer(container -> {
+                    container.remove(DataKeys.enchantments.getNamespacedKey());
+                });
+            }
         } else {
             itemStack.editPersistentDataContainer(container -> {
                 container.set(DataKeys.enchantments.getNamespacedKey(), PersistentDataType.STRING, Methods.getGson().toJson(data));
